@@ -1,0 +1,30 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+app.use(cors());
+app.use(express.json());
+
+// Routes
+app.use('/api/dashboard', require('./routes/dashboard'));
+app.use('/api/accounts', require('./routes/accounts'));
+app.use('/api/contacts', require('./routes/contacts'));
+app.use('/api/opportunities', require('./routes/opportunities'));
+app.use('/api/activities', require('./routes/activities'));
+app.use('/api/products', require('./routes/products'));
+
+// Serve static frontend in production
+if (process.env.NODE_ENV === 'production') {
+  const clientBuild = path.join(__dirname, '..', 'client', 'dist');
+  app.use(express.static(clientBuild));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(clientBuild, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`Jack's CRM server running on http://localhost:${PORT}`);
+});
