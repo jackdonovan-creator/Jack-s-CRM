@@ -2,6 +2,14 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
+// Auto-seed if database is empty
+const db = require('./db');
+const accountCount = db.prepare('SELECT COUNT(*) as count FROM accounts').get();
+if (accountCount.count === 0) {
+  console.log('Empty database detected — running seed...');
+  require('./seed');
+}
+
 const app = express();
 const PORT = process.env.PORT || 3001;
 
