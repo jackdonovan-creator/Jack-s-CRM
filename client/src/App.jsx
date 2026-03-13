@@ -8,6 +8,12 @@ import Opportunities from './pages/Opportunities';
 import OpportunityDetail from './pages/OpportunityDetail';
 import Activities from './pages/Activities';
 import Products from './pages/Products';
+import Manufacturers from './pages/Manufacturers';
+import Distributors from './pages/Distributors';
+import Campaigns from './pages/Campaigns';
+import TradeShows from './pages/TradeShows';
+import Goals from './pages/Goals';
+import Reports from './pages/Reports';
 
 export default function App() {
   return (
@@ -21,6 +27,12 @@ export default function App() {
         <Route path="opportunities/:id" element={<OpportunityDetail />} />
         <Route path="activities" element={<Activities />} />
         <Route path="products" element={<Products />} />
+        <Route path="manufacturers" element={<Manufacturers />} />
+        <Route path="distributors" element={<Distributors />} />
+        <Route path="campaigns" element={<Campaigns />} />
+        <Route path="trade-shows" element={<TradeShows />} />
+        <Route path="goals" element={<Goals />} />
+        <Route path="reports" element={<Reports />} />
       </Route>
     </Routes>
   );

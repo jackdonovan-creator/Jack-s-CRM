@@ -23,6 +23,12 @@ app.use('/api/contacts', require('./routes/contacts'));
 app.use('/api/opportunities', require('./routes/opportunities'));
 app.use('/api/activities', require('./routes/activities'));
 app.use('/api/products', require('./routes/products'));
+app.use('/api/manufacturers', require('./routes/manufacturers'));
+app.use('/api/distributors', require('./routes/distributors'));
+app.use('/api/campaigns', require('./routes/campaigns'));
+app.use('/api/trade-shows', require('./routes/trade-shows'));
+app.use('/api/goals', require('./routes/goals'));
+app.use('/api/reports', require('./routes/reports'));
 
 // Serve static frontend in production
 if (process.env.NODE_ENV === 'production') {

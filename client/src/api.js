@@ -41,6 +41,7 @@ export const api = {
 
   // Activities
   getActivities: (params = {}) => request(`/activities?${new URLSearchParams(params)}`),
+  getActivity: (id) => request(`/activities/${id}`),
   createActivity: (data) => request('/activities', { method: 'POST', body: data }),
   updateActivity: (id, data) => request(`/activities/${id}`, { method: 'PUT', body: data }),
   deleteActivity: (id) => request(`/activities/${id}`, { method: 'DELETE' }),
@@ -51,4 +52,48 @@ export const api = {
   createProduct: (data) => request('/products', { method: 'POST', body: data }),
   updateProduct: (id, data) => request(`/products/${id}`, { method: 'PUT', body: data }),
   deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+
+  // Manufacturers
+  getManufacturers: (params = {}) => request(`/manufacturers?${new URLSearchParams(params)}`),
+  getManufacturer: (id) => request(`/manufacturers/${id}`),
+  createManufacturer: (data) => request('/manufacturers', { method: 'POST', body: data }),
+  updateManufacturer: (id, data) => request(`/manufacturers/${id}`, { method: 'PUT', body: data }),
+  deleteManufacturer: (id) => request(`/manufacturers/${id}`, { method: 'DELETE' }),
+
+  // Distributors
+  getDistributors: (params = {}) => request(`/distributors?${new URLSearchParams(params)}`),
+  getDistributor: (id) => request(`/distributors/${id}`),
+  createDistributor: (data) => request('/distributors', { method: 'POST', body: data }),
+  updateDistributor: (id, data) => request(`/distributors/${id}`, { method: 'PUT', body: data }),
+  deleteDistributor: (id) => request(`/distributors/${id}`, { method: 'DELETE' }),
+
+  // Campaigns
+  getCampaigns: (params = {}) => request(`/campaigns?${new URLSearchParams(params)}`),
+  getCampaign: (id) => request(`/campaigns/${id}`),
+  createCampaign: (data) => request('/campaigns', { method: 'POST', body: data }),
+  updateCampaign: (id, data) => request(`/campaigns/${id}`, { method: 'PUT', body: data }),
+  deleteCampaign: (id) => request(`/campaigns/${id}`, { method: 'DELETE' }),
+  addCampaignRecipients: (id, data) => request(`/campaigns/${id}/recipients`, { method: 'POST', body: data }),
+  removeCampaignRecipient: (campaignId, recipientId) => request(`/campaigns/${campaignId}/recipients/${recipientId}`, { method: 'DELETE' }),
+
+  // Trade Shows
+  getTradeShows: (params = {}) => request(`/trade-shows?${new URLSearchParams(params)}`),
+  getTradeShow: (id) => request(`/trade-shows/${id}`),
+  createTradeShow: (data) => request('/trade-shows', { method: 'POST', body: data }),
+  updateTradeShow: (id, data) => request(`/trade-shows/${id}`, { method: 'PUT', body: data }),
+  deleteTradeShow: (id) => request(`/trade-shows/${id}`, { method: 'DELETE' }),
+  addTradeShowAttendee: (id, data) => request(`/trade-shows/${id}/attendees`, { method: 'POST', body: data }),
+  removeTradeShowAttendee: (showId, attendeeId) => request(`/trade-shows/${showId}/attendees/${attendeeId}`, { method: 'DELETE' }),
+  addTradeShowProduct: (id, data) => request(`/trade-shows/${id}/products`, { method: 'POST', body: data }),
+  removeTradeShowProduct: (showId, productId) => request(`/trade-shows/${showId}/products/${productId}`, { method: 'DELETE' }),
+
+  // Goals
+  getGoals: (params = {}) => request(`/goals?${new URLSearchParams(params)}`),
+  getActuals: (params = {}) => request(`/goals/actuals?${new URLSearchParams(params)}`),
+  createGoal: (data) => request('/goals', { method: 'POST', body: data }),
+  updateGoal: (id, data) => request(`/goals/${id}`, { method: 'PUT', body: data }),
+  deleteGoal: (id) => request(`/goals/${id}`, { method: 'DELETE' }),
+
+  // Reports
+  getManufacturerReport: (id, params = {}) => request(`/reports/manufacturer/${id}?${new URLSearchParams(params)}`),
 };

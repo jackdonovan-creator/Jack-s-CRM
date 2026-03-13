@@ -4,7 +4,7 @@ const db = require('../db');
 
 // GET all activities
 router.get('/', (req, res) => {
-  const { account_id, contact_id, opportunity_id, type, limit } = req.query;
+  const { account_id, contact_id, opportunity_id, type, manufacturer_id, limit } = req.query;
   let query = `
     SELECT a.*,
       acc.name as account_name,
@@ -22,12 +22,42 @@ router.get('/', (req, res) => {
   if (contact_id) { query += ` AND a.contact_id = ?`; params.push(contact_id); }
   if (opportunity_id) { query += ` AND a.opportunity_id = ?`; params.push(opportunity_id); }
   if (type) { query += ` AND a.type = ?`; params.push(type); }
+  if (manufacturer_id) {
+    query += ` AND a.id IN (
+      SELECT DISTINCT ap.activity_id FROM activity_products ap
+      JOIN products p ON p.id = ap.product_id WHERE p.manufacturer_id = ?
+    )`;
+    params.push(manufacturer_id);
+  }
 
   query += ` ORDER BY a.activity_date DESC, a.created_at DESC`;
-
   if (limit) { query += ` LIMIT ?`; params.push(parseInt(limit)); }
 
   const activities = db.prepare(query).all(...params);
+
+  // Attach products shown for each activity
+  const activityIds = activities.map(a => a.id);
+  if (activityIds.length > 0) {
+    const productsShown = db.prepare(`
+      SELECT ap.activity_id, p.id as product_id, p.name as product_name,
+        p.category, m.name as manufacturer_name, ap.notes
+      FROM activity_products ap
+      JOIN products p ON p.id = ap.product_id
+      LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+      WHERE ap.activity_id IN (${activityIds.map(() => '?').join(',')})
+    `).all(...activityIds);
+
+    const productsByActivity = productsShown.reduce((acc, p) => {
+      if (!acc[p.activity_id]) acc[p.activity_id] = [];
+      acc[p.activity_id].push(p);
+      return acc;
+    }, {});
+
+    activities.forEach(a => { a.products_shown = productsByActivity[a.id] || []; });
+  } else {
+    activities.forEach(a => { a.products_shown = []; });
+  }
+
   res.json(activities);
 });
 
@@ -46,28 +76,41 @@ router.get('/:id', (req, res) => {
   `).get(req.params.id);
 
   if (!activity) return res.status(404).json({ error: 'Activity not found' });
+
+  activity.products_shown = db.prepare(`
+    SELECT ap.*, p.name as product_name, p.category, p.sku, m.name as manufacturer_name
+    FROM activity_products ap
+    JOIN products p ON p.id = ap.product_id
+    LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+    WHERE ap.activity_id = ?
+  `).all(req.params.id);
+
   res.json(activity);
 });
 
 // POST create activity
 router.post('/', (req, res) => {
-  const { account_id, contact_id, opportunity_id, type, subject, description, outcome, activity_date, duration_minutes } = req.body;
+  const { account_id, contact_id, opportunity_id, type, subject, description, outcome, activity_date, duration_minutes, product_ids } = req.body;
   if (!subject) return res.status(400).json({ error: 'Subject is required' });
 
   const result = db.prepare(`
     INSERT INTO activities (account_id, contact_id, opportunity_id, type, subject, description, outcome, activity_date, duration_minutes)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    account_id || null,
-    contact_id || null,
-    opportunity_id || null,
-    type || 'call',
-    subject,
-    description,
-    outcome,
+    account_id || null, contact_id || null, opportunity_id || null,
+    type || 'call', subject, description, outcome,
     activity_date || new Date().toISOString().slice(0, 10),
     duration_minutes || null
   );
+
+  const activityId = result.lastInsertRowid;
+
+  // Link products if provided
+  if (Array.isArray(product_ids) && product_ids.length > 0) {
+    const insertProduct = db.prepare(`INSERT INTO activity_products (activity_id, product_id) VALUES (?, ?)`);
+    const insertMany = db.transaction((ids) => { ids.forEach(pid => insertProduct.run(activityId, pid)); });
+    insertMany(product_ids);
+  }
 
   const activity = db.prepare(`
     SELECT a.*, acc.name as account_name, c.first_name || ' ' || c.last_name as contact_name
@@ -75,7 +118,13 @@ router.post('/', (req, res) => {
     LEFT JOIN accounts acc ON acc.id = a.account_id
     LEFT JOIN contacts c ON c.id = a.contact_id
     WHERE a.id = ?
-  `).get(result.lastInsertRowid);
+  `).get(activityId);
+
+  activity.products_shown = db.prepare(`
+    SELECT ap.*, p.name as product_name, p.category, m.name as manufacturer_name
+    FROM activity_products ap JOIN products p ON p.id = ap.product_id
+    LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE ap.activity_id = ?
+  `).all(activityId);
 
   res.status(201).json(activity);
 });
@@ -85,7 +134,7 @@ router.put('/:id', (req, res) => {
   const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
   if (!activity) return res.status(404).json({ error: 'Activity not found' });
 
-  const { account_id, contact_id, opportunity_id, type, subject, description, outcome, activity_date, duration_minutes } = req.body;
+  const { account_id, contact_id, opportunity_id, type, subject, description, outcome, activity_date, duration_minutes, product_ids } = req.body;
 
   db.prepare(`
     UPDATE activities SET
@@ -105,14 +154,30 @@ router.put('/:id', (req, res) => {
     req.params.id
   );
 
-  res.json(db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id));
+  // Update products if provided
+  if (Array.isArray(product_ids)) {
+    db.prepare('DELETE FROM activity_products WHERE activity_id = ?').run(req.params.id);
+    if (product_ids.length > 0) {
+      const insertProduct = db.prepare(`INSERT INTO activity_products (activity_id, product_id) VALUES (?, ?)`);
+      const insertMany = db.transaction((ids) => { ids.forEach(pid => insertProduct.run(req.params.id, pid)); });
+      insertMany(product_ids);
+    }
+  }
+
+  const updated = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
+  updated.products_shown = db.prepare(`
+    SELECT ap.*, p.name as product_name, p.category, m.name as manufacturer_name
+    FROM activity_products ap JOIN products p ON p.id = ap.product_id
+    LEFT JOIN manufacturers m ON m.id = p.manufacturer_id WHERE ap.activity_id = ?
+  `).all(req.params.id);
+
+  res.json(updated);
 });
 
 // DELETE activity
 router.delete('/:id', (req, res) => {
   const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
   if (!activity) return res.status(404).json({ error: 'Activity not found' });
-
   db.prepare('DELETE FROM activities WHERE id = ?').run(req.params.id);
   res.json({ success: true });
 });

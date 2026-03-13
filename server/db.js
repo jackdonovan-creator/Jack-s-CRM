@@ -7,8 +7,38 @@ const db = new Database(path.join(__dirname, 'crm.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-// Create tables
+// Create core tables
 db.exec(`
+  CREATE TABLE IF NOT EXISTS manufacturers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    contact_name TEXT,
+    contact_email TEXT,
+    contact_phone TEXT,
+    website TEXT,
+    notes TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS distributors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    territory TEXT,
+    contact_name TEXT,
+    contact_email TEXT,
+    contact_phone TEXT,
+    address TEXT,
+    city TEXT,
+    state TEXT,
+    zip TEXT,
+    notes TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -24,8 +54,10 @@ db.exec(`
     employee_count INTEGER,
     notes TEXT,
     status TEXT NOT NULL DEFAULT 'prospect',
+    distributor_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL
   );
 
   CREATE TABLE IF NOT EXISTS contacts (
@@ -54,8 +86,10 @@ db.exec(`
     list_price REAL,
     cost REAL,
     active INTEGER NOT NULL DEFAULT 1,
+    manufacturer_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE SET NULL
   );
 
   CREATE TABLE IF NOT EXISTS opportunities (
@@ -100,6 +134,92 @@ db.exec(`
     FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
     FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
   );
+
+  CREATE TABLE IF NOT EXISTS activity_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    activity_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    notes TEXT,
+    FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS campaigns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'email',
+    subject TEXT,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'draft',
+    sent_date TEXT,
+    manufacturer_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS campaign_recipients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL,
+    account_id INTEGER,
+    contact_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'sent',
+    sent_at TEXT,
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS trade_shows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    distributor_id INTEGER,
+    location TEXT,
+    show_date TEXT,
+    description TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS trade_show_attendees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trade_show_id INTEGER NOT NULL,
+    account_id INTEGER,
+    contact_id INTEGER,
+    notes TEXT,
+    FOREIGN KEY (trade_show_id) REFERENCES trade_shows(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS trade_show_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trade_show_id INTEGER NOT NULL,
+    product_id INTEGER,
+    manufacturer_id INTEGER,
+    notes TEXT,
+    FOREIGN KEY (trade_show_id) REFERENCES trade_shows(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manufacturer_id INTEGER,
+    goal_type TEXT NOT NULL,
+    period TEXT NOT NULL,
+    target_value REAL NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE
+  );
 `);
+
+// Migrate: add distributor_id to accounts if missing
+try { db.exec(`ALTER TABLE accounts ADD COLUMN distributor_id INTEGER REFERENCES distributors(id) ON DELETE SET NULL`); } catch (_) {}
+// Migrate: add manufacturer_id to products if missing
+try { db.exec(`ALTER TABLE products ADD COLUMN manufacturer_id INTEGER REFERENCES manufacturers(id) ON DELETE SET NULL`); } catch (_) {}
 
 module.exports = db;
