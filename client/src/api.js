@@ -103,4 +103,11 @@ export const api = {
   // Sales Targets
   getSalesTargets: (params = {}) => request(`/sales-targets?${new URLSearchParams(params)}`),
   upsertSalesTarget: (data) => request('/sales-targets', { method: 'PUT', body: data }),
+
+  // Sales Logs (structured activity logging)
+  getSalesLogs: (params = {}) => request(`/sales-logs?${new URLSearchParams(params)}`),
+  getSalesLog: (id) => request(`/sales-logs/${id}`),
+  createSalesLog: (data) => request('/sales-logs', { method: 'POST', body: data }),
+  updateSalesLog: (id, data) => request(`/sales-logs/${id}`, { method: 'PUT', body: data }),
+  deleteSalesLog: (id) => request(`/sales-logs/${id}`, { method: 'DELETE' }),
 };

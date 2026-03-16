@@ -1,0 +1,515 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../api';
+import { useUser } from '../context/UserContext';
+
+// ── Constants ────────────────────────────────────────────────────────────────
+const TYPE_OPTIONS = [
+  {
+    value: 'operator_call',
+    label: 'Sales Call',
+    sub: 'Operator',
+    icon: '🍽️',
+    desc: 'Visit to a restaurant, hotel, school, or other food service operator',
+  },
+  {
+    value: 'distributor_call',
+    label: 'Sales Call',
+    sub: 'Distributor',
+    icon: '🚚',
+    desc: 'Meeting with a distributor sales rep, buyer, or category manager',
+  },
+  {
+    value: 'trade_show',
+    label: 'Trade Show',
+    sub: '',
+    icon: '🎪',
+    desc: 'Distributor or industry trade show event',
+  },
+];
+
+const STAGES = [
+  { value: 'planning',   label: 'Planning' },
+  { value: 'in_process', label: 'In Process' },
+  { value: 'complete',   label: 'Complete' },
+];
+
+const RESULT_OPTIONS = [
+  { value: 'pending',  label: 'Pending',  cls: 'bg-gray-100 text-gray-600 border-gray-300' },
+  { value: 'sale',     label: 'Sale ✓',   cls: 'bg-green-100 text-green-700 border-green-400' },
+  { value: 'no_sale',  label: 'No Sale',  cls: 'bg-red-100 text-red-600 border-red-400' },
+];
+
+function emptyProduct() {
+  return { product_name: '', result: 'pending', weekly_volume: '' };
+}
+
+function emptyClient(n) {
+  return { client_number: n, client_name: '', products: [emptyProduct()] };
+}
+
+// ── Sub-components ───────────────────────────────────────────────────────────
+function SectionHeader({ children }) {
+  return (
+    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 mt-6 first:mt-0">
+      {children}
+    </h3>
+  );
+}
+
+function Field({ label, required, children }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">
+        {label}{required && <span className="text-red-500 ml-0.5">*</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const inputCls = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent';
+const selectCls = inputCls;
+
+// ── Product row ──────────────────────────────────────────────────────────────
+function ProductRow({ product, onChange, onRemove, canRemove }) {
+  return (
+    <div className="flex gap-2 items-start">
+      <input
+        type="text"
+        placeholder="Product name"
+        value={product.product_name}
+        onChange={e => onChange('product_name', e.target.value)}
+        className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+      />
+      <div className="flex gap-1">
+        {RESULT_OPTIONS.map(opt => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange('result', opt.value)}
+            className={`text-xs px-2 py-1.5 rounded-lg border font-medium transition-colors ${
+              product.result === opt.value
+                ? opt.cls + ' ring-2 ring-offset-1 ring-green-400'
+                : 'bg-white text-gray-500 border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      <input
+        type="number"
+        min="0"
+        step="0.5"
+        placeholder="Cases/wk"
+        value={product.weekly_volume}
+        onChange={e => onChange('weekly_volume', e.target.value)}
+        className="w-24 border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 text-right"
+      />
+      {canRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-gray-400 hover:text-red-500 transition-colors px-1 py-1.5 text-lg leading-none"
+          title="Remove product"
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ── Client block ─────────────────────────────────────────────────────────────
+function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel }) {
+  const updateProduct = (pi, field, val) => {
+    const updated = client.products.map((p, i) => i === pi ? { ...p, [field]: val } : p);
+    onUpdate('products', updated);
+  };
+  const addProduct = () => onUpdate('products', [...client.products, emptyProduct()]);
+  const removeProduct = (pi) => onUpdate('products', client.products.filter((_, i) => i !== pi));
+
+  return (
+    <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-semibold text-gray-700">
+          {typeLabel} {client.client_number}
+        </span>
+        {canRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs text-red-400 hover:text-red-600 transition-colors"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+
+      <input
+        type="text"
+        placeholder={`Name of ${typeLabel.toLowerCase()} contact`}
+        value={client.client_name}
+        onChange={e => onUpdate('client_name', e.target.value)}
+        className={inputCls}
+      />
+
+      {/* Products */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Products pitched</span>
+          <div className="flex-1 h-px bg-gray-200" />
+        </div>
+
+        {/* Column labels */}
+        <div className="flex gap-2 text-xs text-gray-400 px-0.5">
+          <span className="flex-1">Product name</span>
+          <span className="w-56 text-center">Result</span>
+          <span className="w-24 text-right">Cases/wk</span>
+          <span className="w-5" />
+        </div>
+
+        {client.products.map((p, pi) => (
+          <ProductRow
+            key={pi}
+            product={p}
+            onChange={(field, val) => updateProduct(pi, field, val)}
+            onRemove={() => removeProduct(pi)}
+            canRemove={client.products.length > 1}
+          />
+        ))}
+
+        <button
+          type="button"
+          onClick={addProduct}
+          className="text-sm text-green-600 hover:text-green-700 font-medium"
+        >
+          + Add product
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main component ───────────────────────────────────────────────────────────
+export default function NewSalesLog() {
+  const navigate = useNavigate();
+  const { currentUser, users } = useUser();
+
+  const [type, setType] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [distributors, setDistributors] = useState([]);
+  const [manufacturers, setManufacturers] = useState([]);
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [form, setForm] = useState({
+    user_id: '',
+    stage: 'planning',
+    outcome: null,
+    activity_date: today,
+    operator_name: '',
+    distributor_id: '',
+    distributor_name: '',
+    manufacturer_id: '',
+    notes: '',
+  });
+
+  // Up to 3 clients (only for call types)
+  const [clients, setClients] = useState([emptyClient(1)]);
+
+  useEffect(() => {
+    api.getDistributors().then(setDistributors);
+    api.getManufacturers().then(setManufacturers);
+  }, []);
+
+  useEffect(() => {
+    if (currentUser) setForm(f => ({ ...f, user_id: currentUser.id }));
+  }, [currentUser]);
+
+  const isCallType = type === 'operator_call' || type === 'distributor_call';
+
+  const set = (field, val) => setForm(f => ({ ...f, [field]: val }));
+
+  const updateClient = (idx, field, val) =>
+    setClients(cs => cs.map((c, i) => i === idx ? { ...c, [field]: val } : c));
+
+  const addClient = () => {
+    if (clients.length < 3) setClients(cs => [...cs, emptyClient(cs.length + 1)]);
+  };
+
+  const removeClient = (idx) =>
+    setClients(cs =>
+      cs.filter((_, i) => i !== idx).map((c, i) => ({ ...c, client_number: i + 1 }))
+    );
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!type) return;
+    setSaving(true);
+    try {
+      await api.createSalesLog({
+        ...form,
+        type,
+        clients: isCallType ? clients : [],
+      });
+      navigate(-1);
+    } catch (err) {
+      alert('Could not save: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Client label differs by type
+  const clientLabel = type === 'distributor_call' ? 'Contact' : 'Client';
+
+  return (
+    <div className="max-w-3xl mx-auto px-6 py-8">
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-4 mb-8">
+        <button
+          onClick={() => navigate(-1)}
+          className="text-gray-400 hover:text-gray-600 transition-colors text-sm"
+        >
+          ← Back
+        </button>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Log Activity</h1>
+          <p className="text-sm text-gray-500">Record a sales call or trade show event</p>
+        </div>
+      </div>
+
+      {/* ── Type Selector ──────────────────────────────────────────────────── */}
+      <SectionHeader>Activity type</SectionHeader>
+      <div className="grid grid-cols-3 gap-4 mb-8">
+        {TYPE_OPTIONS.map(opt => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => setType(opt.value)}
+            className={`text-left p-4 rounded-xl border-2 transition-all ${
+              type === opt.value
+                ? 'border-green-500 bg-green-50'
+                : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            <div className="text-2xl mb-2">{opt.icon}</div>
+            <div className="font-semibold text-gray-900 text-sm">{opt.label}</div>
+            {opt.sub && <div className="text-xs font-bold text-green-600 uppercase tracking-wide">{opt.sub}</div>}
+            <div className="text-xs text-gray-500 mt-1 leading-snug">{opt.desc}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* ── Form (only shown after type is chosen) ─────────────────────────── */}
+      {type && (
+        <form onSubmit={handleSubmit} className="space-y-5">
+
+          {/* ── Core info ──────────────────────────────────────────────────── */}
+          <SectionHeader>Details</SectionHeader>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Sales Rep" required>
+              <select
+                value={form.user_id}
+                onChange={e => set('user_id', e.target.value)}
+                className={selectCls}
+                required
+              >
+                <option value="">Select rep…</option>
+                {users.filter(u => u.role === 'rep').map(u => (
+                  <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Date" required>
+              <input
+                type="date"
+                value={form.activity_date}
+                onChange={e => set('activity_date', e.target.value)}
+                className={inputCls}
+                required
+              />
+            </Field>
+          </div>
+
+          {/* ── Stage ──────────────────────────────────────────────────────── */}
+          <Field label="Stage" required>
+            <div className="flex gap-2">
+              {STAGES.map(s => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => {
+                    set('stage', s.value);
+                    if (s.value !== 'complete') set('outcome', null);
+                  }}
+                  className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    form.stage === s.value
+                      ? 'bg-gray-900 text-white border-gray-900'
+                      : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Outcome — only when Complete */}
+            {form.stage === 'complete' && (
+              <div className="flex gap-3 mt-3">
+                <button
+                  type="button"
+                  onClick={() => set('outcome', 'sale')}
+                  className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors ${
+                    form.outcome === 'sale'
+                      ? 'bg-green-600 text-white border-green-600'
+                      : 'bg-white text-gray-600 border-gray-300 hover:bg-green-50'
+                  }`}
+                >
+                  ✓ Sale
+                </button>
+                <button
+                  type="button"
+                  onClick={() => set('outcome', 'no_sale')}
+                  className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors ${
+                    form.outcome === 'no_sale'
+                      ? 'bg-red-500 text-white border-red-500'
+                      : 'bg-white text-gray-600 border-gray-300 hover:bg-red-50'
+                  }`}
+                >
+                  No Sale
+                </button>
+              </div>
+            )}
+          </Field>
+
+          {/* ── Operator / Distributor name ─────────────────────────────────── */}
+          {isCallType && (
+            <Field label={type === 'operator_call' ? 'Operator name' : 'Distributor contact'} required>
+              <input
+                type="text"
+                placeholder={type === 'operator_call' ? 'e.g. Golden Fork Restaurant' : 'e.g. Sysco Chicago — Jane Smith'}
+                value={form.operator_name}
+                onChange={e => set('operator_name', e.target.value)}
+                className={inputCls}
+                required
+              />
+            </Field>
+          )}
+
+          {/* ── Distributor (for all types) ─────────────────────────────────── */}
+          <Field label={type === 'trade_show' ? 'Hosting distributor' : 'Distributor'}>
+            <select
+              value={form.distributor_id}
+              onChange={e => set('distributor_id', e.target.value)}
+              className={selectCls}
+            >
+              <option value="">Select distributor…</option>
+              {distributors.map(d => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </select>
+          </Field>
+
+          {/* ── Manufacturer (trade show only) ─────────────────────────────── */}
+          {type === 'trade_show' && (
+            <Field label="Manufacturer featured" required>
+              <select
+                value={form.manufacturer_id}
+                onChange={e => set('manufacturer_id', e.target.value)}
+                className={selectCls}
+                required
+              >
+                <option value="">Select manufacturer…</option>
+                {manufacturers.map(m => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {/* ── Trade show notes ────────────────────────────────────────────── */}
+          {type === 'trade_show' && (
+            <Field label="Description / notes">
+              <textarea
+                rows={5}
+                placeholder="Describe the day — operators met, products showcased, outcomes, follow-ups needed…"
+                value={form.notes}
+                onChange={e => set('notes', e.target.value)}
+                className={inputCls + ' resize-none'}
+              />
+            </Field>
+          )}
+
+          {/* ── Clients (call types only) ───────────────────────────────────── */}
+          {isCallType && (
+            <div>
+              <SectionHeader>
+                {type === 'operator_call' ? 'Clients at this operator' : 'Operator accounts discussed'}
+              </SectionHeader>
+
+              <div className="space-y-4">
+                {clients.map((client, idx) => (
+                  <ClientBlock
+                    key={idx}
+                    client={client}
+                    idx={idx}
+                    typeLabel={clientLabel}
+                    onUpdate={(field, val) => updateClient(idx, field, val)}
+                    onRemove={() => removeClient(idx)}
+                    canRemove={idx > 0}
+                  />
+                ))}
+              </div>
+
+              {clients.length < 3 && (
+                <button
+                  type="button"
+                  onClick={addClient}
+                  className="mt-3 text-sm text-green-600 hover:text-green-700 font-medium"
+                >
+                  + Add {clientLabel} {clients.length + 1}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* ── Notes (call types) ─────────────────────────────────────────── */}
+          {isCallType && (
+            <Field label="Additional notes">
+              <textarea
+                rows={3}
+                placeholder="Any additional context, follow-ups needed, next steps…"
+                value={form.notes}
+                onChange={e => set('notes', e.target.value)}
+                className={inputCls + ' resize-none'}
+              />
+            </Field>
+          )}
+
+          {/* ── Submit ─────────────────────────────────────────────────────── */}
+          <div className="flex gap-3 pt-4 border-t border-gray-100">
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition-colors disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : 'Save Activity'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="px-6 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

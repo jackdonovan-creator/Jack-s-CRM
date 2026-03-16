@@ -248,3 +248,44 @@ try { db.exec(`ALTER TABLE products ADD COLUMN manufacturer_id INTEGER REFERENCE
 try { db.exec(`ALTER TABLE manufacturers ADD COLUMN tier TEXT NOT NULL DEFAULT '1'`); } catch (_) {}
 
 module.exports = db;
+
+// ── Sales Log tables (structured activity logging) ─────────────────────────
+db.exec(`
+  CREATE TABLE IF NOT EXISTS sales_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    type TEXT NOT NULL CHECK(type IN ('operator_call','distributor_call','trade_show')),
+    stage TEXT NOT NULL DEFAULT 'planning' CHECK(stage IN ('planning','in_process','complete')),
+    outcome TEXT CHECK(outcome IN ('sale','no_sale')),
+    operator_name TEXT,
+    distributor_id INTEGER,
+    distributor_name TEXT,
+    manufacturer_id INTEGER,
+    activity_date TEXT NOT NULL DEFAULT (date('now')),
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sales_log_clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sales_log_id INTEGER NOT NULL,
+    client_number INTEGER NOT NULL,
+    client_name TEXT NOT NULL,
+    FOREIGN KEY (sales_log_id) REFERENCES sales_logs(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS sales_log_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id INTEGER NOT NULL,
+    product_id INTEGER,
+    product_name TEXT,
+    result TEXT NOT NULL DEFAULT 'pending' CHECK(result IN ('sale','no_sale','pending')),
+    weekly_volume REAL,
+    FOREIGN KEY (client_id) REFERENCES sales_log_clients(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+  );
+`);

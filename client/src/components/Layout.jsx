@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, Link } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 
 const baseNavGroups = [
@@ -140,8 +140,19 @@ export default function Layout() {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto">
-        <Outlet />
+      <main className="flex-1 overflow-auto flex flex-col">
+        {/* Top bar — always visible across all pages */}
+        <div className="sticky top-0 z-20 bg-white border-b border-gray-100 px-6 py-2.5 flex justify-end shadow-sm">
+          <Link
+            to="/sales-logs/new"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-colors shadow-sm"
+          >
+            <span className="text-base leading-none">+</span> Log Activity
+          </Link>
+        </div>
+        <div className="flex-1">
+          <Outlet />
+        </div>
       </main>
     </div>
   );
