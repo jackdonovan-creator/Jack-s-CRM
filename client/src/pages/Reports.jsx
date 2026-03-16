@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 
 const PERIODS = [
@@ -13,6 +14,7 @@ const PERIODS = [
 const TYPE_ICONS = { call: '📞', visit: '🤝', email: '📧', demo: '🍽️' };
 
 export default function Reports() {
+  const location = useLocation();
   const [manufacturers, setManufacturers] = useState([]);
   const [selectedMfr, setSelectedMfr] = useState('');
   const [period, setPeriod] = useState('2026');
@@ -22,7 +24,13 @@ export default function Reports() {
   useEffect(() => {
     api.getManufacturers({ active: 'true' }).then(data => {
       setManufacturers(data);
-      if (data.length > 0) setSelectedMfr(String(data[0].id));
+      // Auto-select from dashboard navigation state, or default to first
+      const navId = location.state?.manufacturer_id;
+      if (navId) {
+        setSelectedMfr(String(navId));
+      } else if (data.length > 0) {
+        setSelectedMfr(String(data[0].id));
+      }
     });
   }, []);
 

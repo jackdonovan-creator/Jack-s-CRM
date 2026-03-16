@@ -12,6 +12,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS manufacturers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
+    tier TEXT NOT NULL DEFAULT '1',
     contact_name TEXT,
     contact_email TEXT,
     contact_phone TEXT,
@@ -221,5 +222,7 @@ db.exec(`
 try { db.exec(`ALTER TABLE accounts ADD COLUMN distributor_id INTEGER REFERENCES distributors(id) ON DELETE SET NULL`); } catch (_) {}
 // Migrate: add manufacturer_id to products if missing
 try { db.exec(`ALTER TABLE products ADD COLUMN manufacturer_id INTEGER REFERENCES manufacturers(id) ON DELETE SET NULL`); } catch (_) {}
+// Migrate: add tier to manufacturers if missing
+try { db.exec(`ALTER TABLE manufacturers ADD COLUMN tier TEXT NOT NULL DEFAULT '1'`); } catch (_) {}
 
 module.exports = db;

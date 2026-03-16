@@ -1,34 +1,20 @@
 /**
- * Demo seed script for Jack's CRM - Foodservice Sales Agency
- * Run with: npm run seed
- *
- * Loads a full realistic dataset:
- *   5 manufacturers · 4 distributors · 18 accounts · 31 contacts
- *   22 products (linked to manufacturers) · 17 opportunities · 45 activities
- *   6 campaigns · 3 trade shows · 8 goals
+ * Jack's CRM — Full Demo Seed
+ * 21 manufacturers (Kraft Heinz + 20 fictional in 3 tiers)
+ * 210 products · 18 accounts · 25 contacts · 17 opportunities
+ * ~185 activities · 30 campaigns · 3 trade shows · 21 goals
  */
 
 const db = require('./db');
+console.log("🌱 Seeding Jack's CRM...\n");
 
-console.log('🌱 Seeding Jack\'s CRM demo data...\n');
-
-// ─── Wipe existing data ───────────────────────────────────────────────────────
+// ── Wipe ──────────────────────────────────────────────────────────────────────
 db.exec(`
-  DELETE FROM goals;
-  DELETE FROM trade_show_products;
-  DELETE FROM trade_show_attendees;
-  DELETE FROM trade_shows;
-  DELETE FROM campaign_recipients;
-  DELETE FROM campaigns;
-  DELETE FROM activity_products;
-  DELETE FROM activities;
-  DELETE FROM opportunity_products;
-  DELETE FROM opportunities;
-  DELETE FROM contacts;
-  DELETE FROM products;
-  DELETE FROM accounts;
-  DELETE FROM distributors;
-  DELETE FROM manufacturers;
+  DELETE FROM goals; DELETE FROM trade_show_products; DELETE FROM trade_show_attendees;
+  DELETE FROM trade_shows; DELETE FROM campaign_recipients; DELETE FROM campaigns;
+  DELETE FROM activity_products; DELETE FROM activities; DELETE FROM opportunity_products;
+  DELETE FROM opportunities; DELETE FROM contacts; DELETE FROM products;
+  DELETE FROM accounts; DELETE FROM distributors; DELETE FROM manufacturers;
   DELETE FROM sqlite_sequence WHERE name IN (
     'manufacturers','distributors','accounts','contacts','products',
     'opportunities','opportunity_products','activities','activity_products',
@@ -36,498 +22,679 @@ db.exec(`
     'trade_show_products','goals'
   );
 `);
-console.log('✓ Cleared existing data');
 
-// ─── Manufacturers ────────────────────────────────────────────────────────────
-const insertManufacturer = db.prepare(`
-  INSERT INTO manufacturers (name, contact_name, contact_email, contact_phone, website, notes, active)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
-`);
+// ── Manufacturers (21) ────────────────────────────────────────────────────────
+// tier: 'KH' = Kraft Heinz key account  |  '1' '2' '3' = agency tiers
+// [name, tier, contact_name, contact_email, contact_phone, website, notes]
+const mfrData = [
+  // ── Kraft Heinz (Key Account) ──
+  ['Kraft Heinz','KH','Michael Torres','mtorres@kraftheinzfoodservice.com','312-555-9001','https://kraftheinzfoodservice.com',
+   'Key account and largest manufacturer partner. Full line: Heinz sauces, Kraft dressings, Philadelphia cream cheese, Oscar Mayer proteins. Quarterly business reviews required.'],
 
-// [name, contact_name, contact_email, contact_phone, website, notes, active]
-const manufacturerRows = [
-  ['Prairie Farms Proteins',    'Kevin Marsh',    'kmarsh@prairiefarms.com',    '800-555-1001', 'https://prairiefarms.com',    'Premium Midwest poultry and beef. Our largest line — 8 products. Strong school and healthcare story.', 1],
-  ['Harbor Fresh Seafood',      'Angela Reyes',   'areyes@harborfresh.com',      '800-555-1002', 'https://harborfresh.com',     'Pacific NW salmon, cod, shrimp. Premium quality, consistent sizing. Hotels and upscale restaurants love them.', 1],
-  ['Sunrise Valley Produce',    'Tom Gaffney',    'tgaffney@sunrisevalley.com',  '800-555-1003', 'https://sunrisevalley.com',   'CA-grown fresh produce. 4-day shelf life guarantee. School and healthcare focus.', 1],
-  ['Continental Dairy Co.',     'Sarah Kim',      'skim@continentaldairy.com',   '800-555-1004', 'https://continentaldairy.com','Grade AA butter, cream, mozzarella. Foodservice-grade packs. Restaurant and hotel staple.', 1],
-  ['Great Plains Pantry',       'Rob Novak',      'rnovak@greatplainspantry.com','800-555-1005', 'https://greatplainspantry.com','Dry goods, canned tomatoes, broth, oils. Low-sodium line for healthcare. High-volume, low-margin anchor line.', 1],
+  // ── Tier 1 (7) ──
+  ['Summit Ridge Proteins','1','Karen Alvarez','kalvarez@summitridge.com','800-555-1101','https://summitridgeproteins.com',
+   'Premium poultry and beef. IQF chicken and USDA Choice beef are our #1 sellers. Strong story in restaurants and hotels.'],
+  ['Blue Harbor Seafood Co.','1','Derek Malone','dmalone@blueharborseafood.com','800-555-1102','https://blueharborseafood.com',
+   'Premium Pacific NW and Atlantic seafood. Consistent sizing and 4-day delivery guarantees. Hotels and upscale accounts love them.'],
+  ['Verde Valley Produce','1','Sandra Chu','schu@verdevalley.com','800-555-1103','https://verdevalley.com',
+   'California-grown fresh produce. Farm-to-table story resonates. Strong in schools, healthcare, and upscale restaurants.'],
+  ['American Dairy Collective','1','Tom Parrish','tparrish@americandairy.com','800-555-1104','https://americandairy.com',
+   'Grade AA butter, premium cream, shredded and block cheeses. Foodservice-pack sizes. Hotel and restaurant staple.'],
+  ['Heartland Meat Co.','1','Jessica Fong','jfong@heartlandmeat.com','800-555-1105','https://heartlandmeat.com',
+   'Premium beef, pork, and lamb. USDA Choice and Prime program. Steakhouses and hotel F&B are the sweet spot.'],
+  ['Pacific Coast Provisions','1','Aaron Bell','abell@pacificcoastprov.com','800-555-1106','https://pacificcoastprov.com',
+   'Artisan breads and specialty bakery. Sourdoughs, brioche, pretzel buns. Farm-to-table restaurants and hotel banquets.'],
+  ['Alpine Foods Corp','1','Lena Kovacs','lkovacs@alpinefoods.com','800-555-1107','https://alpinefoods.com',
+   'Premium frozen entrees, sides, and appetizers. Consistent quality, long shelf life. Great for high-volume operators.'],
+
+  // ── Tier 2 (7) ──
+  ['Clearwater Fisheries','2','Paul Diaz','pdiaz@clearwaterfisheries.com','800-555-1201','https://clearwaterfisheries.com',
+   'Value-tier seafood and breaded fish. School and healthcare focus. Consistent quality, strong on price.'],
+  ['Golden Fields Grain Co.','2','Rita Yamamoto','ryamamoto@goldenfields.com','800-555-1202','https://goldenfields.com',
+   'Dry goods, pasta, rice, and grains. High-volume anchor products. Low margin but drives relationship loyalty.'],
+  ['Mesa Verde Sauce Co.','2','Carlos Reyes','creyes@mesaverdesauce.com','800-555-1203','https://mesaverdesauce.com',
+   'Sauces, glazes, and condiments. Marinara, alfredo, BBQ, buffalo, and specialty ethnic sauces. Very versatile line.'],
+  ['Olympia Specialty Dairy','2','Nora Flanagan','nflanagan@olympiadairy.com','800-555-1204','https://olympiadairy.com',
+   'Specialty and artisan cheeses. Feta, ricotta, mascarpone, goat. High-margin, chef-driven accounts love them.'],
+  ['Rocky Mountain Meats','2','Steve Okafor','sokafor@rockymtnmeats.com','800-555-1205','https://rockymtnmeats.com',
+   'Processed and deli meats. Hot dogs, sausages, deli ham, bacon bits. High-volume school and stadium accounts.'],
+  ['Sunrise Bakery Dist.','2','Amy Chen','achen@sunrisebakery.com','800-555-1206','https://sunrisebakery.com',
+   'Commodity breads, buns, tortillas, and wraps. Reliable staples for every operator type. Volume driver.'],
+  ['Bayou Flavors Inc.','2','Marcus Thibodaux','mthibodaux@bayouflavors.com','800-555-1207','https://bayouflavors.com',
+   'Cajun, Creole, and Southern specialty foods. Andouille, gumbo, jambalaya. Strong in casual dining and catering.'],
+
+  // ── Tier 3 (6) ──
+  ['Northwoods Wild Game','3','Dave Erikson','derikson@northwoodswild.com','800-555-1301','https://northwoodswild.com',
+   'Specialty game proteins: venison, bison, elk, duck. Small but high-margin. Farm-to-table and upscale restaurants only.'],
+  ['Desert Sun Spice Co.','3','Monica Perez','mperez@desertsunspice.com','800-555-1302','https://desertsunspice.com',
+   'Bulk spices, seasonings, and blends. Foodservice pack sizes. Anchor item for kitchens, low price point, high frequency.'],
+  ['Colonial Pastry Co.','3','Brigitte Marceau','bmarceau@colonialpastry.com','800-555-1303','https://colonialpastry.com',
+   'Plated desserts, pastry components, and specialty cakes. High-margin add-on for hotel banquets and upscale restaurants.'],
+  ['Great Lakes Growers','3','Frank Novicki','fnovicki@greatlakesgrowers.com','800-555-1304','https://greatlakesgrowers.com',
+   'Regional Midwest produce. Sweet corn, asparagus, squash, greens. Strong local/regional story for farm-to-table accounts.'],
+  ['Frontier Natural Foods','3','Rachel Stein','rstein@frontiernatural.com','800-555-1305','https://frontiernatural.com',
+   'Organic and natural proteins, grains, and plant-based options. Growing demand in healthcare and collegiate dining.'],
+  ['Coastal Breeze Foods','3','Jay Kim','jkim@coastalbreeze.com','800-555-1306','https://coastalbreeze.com',
+   'Snacks, dips, chips, and specialty starters. Tortilla chips, pita chips, nacho cheese, salsa. Bar and casual dining focus.'],
 ];
 
-const insertedManufacturers = manufacturerRows.map(row => insertManufacturer.run(...row).lastInsertRowid);
-const M = insertedManufacturers;
-console.log(`✓ Inserted ${insertedManufacturers.length} manufacturers`);
-
-// ─── Distributors ─────────────────────────────────────────────────────────────
-const insertDistributor = db.prepare(`
-  INSERT INTO distributors (name, territory, contact_name, contact_email, contact_phone, address, city, state, zip, notes, active)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+const insertMfr = db.prepare(`
+  INSERT INTO manufacturers (name, tier, contact_name, contact_email, contact_phone, website, notes, active)
+  VALUES (?, ?, ?, ?, ?, ?, ?, 1)
 `);
+const M = mfrData.map(r => insertMfr.run(...r).lastInsertRowid);
+console.log(`✓ ${M.length} manufacturers`);
 
-// [name, territory, contact_name, contact_email, contact_phone, address, city, state, zip, notes, active]
-const distributorRows = [
-  ['Sysco Chicago',     'Chicagoland & NW Indiana', 'Dave Brogan',    'dbrogan@sysco.com',     '312-555-2001', '10 Sysco Dr',        'Chicago',        'IL', '60607', 'Largest distributor in the market. Key contact is Dave Brogan, DSR Manager. Strong in restaurants and hotels.', 1],
-  ['US Foods Midwest',  'Chicago Metro & Suburbs',  'Pam Hendricks',  'phendricks@usfoods.com','847-555-2002', '1 US Foods Way',     'Rosemont',       'IL', '60018', 'Strong in healthcare and schools. Pam covers our operators in the North suburbs.', 1],
-  ['Gordon Food Svc',   'Chicago South & West',     'Mike Callahan',  'mcallahan@gfs.com',     '630-555-2003', '5000 W 115th St',    'Worth',          'IL', '60482', 'GFS competes hard on price in the southern suburbs. Some of our prospects use them.', 1],
-  ['Performance Food',  'Suburbs & Downstate',      'Janet Wu',       'jwu@pfgc.com',          '630-555-2004', '2200 Corporate Dr',  'Oakbrook Terrace','IL', '60181', 'Growing presence in suburbs. Good relationship — carries several of our lines.', 1],
+// ── Products (10 per manufacturer = 210 total) ────────────────────────────────
+// [name, category, sku, unit, list_price, cost]
+const productsByMfr = [
+  // 0 Kraft Heinz
+  [['Heinz Tomato Ketchup #10 Can','Condiments','KH-001','case',44.99,32.00],
+   ['Heinz 57 Steak Sauce 1gal','Condiments','KH-002','jug',38.00,27.00],
+   ['Kraft Ranch Dressing 1gal','Condiments','KH-003','jug',28.50,19.50],
+   ['Kraft Thousand Island 1gal','Condiments','KH-004','jug',26.00,18.00],
+   ['Kraft Blue Cheese Dressing 1gal','Condiments','KH-005','jug',29.00,20.00],
+   ['Philadelphia Cream Cheese 3lb','Dairy','KH-006','case',78.00,58.00],
+   ['Heinz BBQ Sauce Hickory 1gal','Condiments','KH-007','jug',32.00,22.00],
+   ['Heinz Yellow Mustard 1gal','Condiments','KH-008','jug',18.00,11.50],
+   ['Oscar Mayer Bacon Precooked 4lb','Pork','KH-009','case',112.00,84.00],
+   ['Heinz Demi-Glace Sauce 4lb','Soups & Bases','KH-010','case',52.00,37.00]],
+
+  // 1 Summit Ridge Proteins
+  [['Chicken Breast IQF 6oz','Poultry','SR-001','case',89.99,67.00],
+   ['Chicken Thigh Boneless IQF','Poultry','SR-002','case',72.00,53.00],
+   ['Ground Beef 80/20 10lb Chub','Beef','SR-003','case',54.99,40.50],
+   ['Beef Strip Loin USDA Choice','Beef','SR-004','case',198.00,158.00],
+   ['Chicken Wing Jumbo 40lb','Poultry','SR-005','case',98.00,74.00],
+   ['Turkey Breast Bone-In 12-14lb','Poultry','SR-006','case',74.00,56.00],
+   ['Ground Turkey 85/15 10lb','Poultry','SR-007','case',58.00,43.00],
+   ['Beef Short Rib Bone-In','Beef','SR-008','case',124.00,94.00],
+   ['Chicken Tender IQF 4oz','Poultry','SR-009','case',84.00,63.00],
+   ['Pork Loin Center Cut Boneless','Pork','SR-010','case',88.00,66.00]],
+
+  // 2 Blue Harbor Seafood
+  [['Atlantic Salmon Fillet 6-8oz','Seafood','BH-001','case',118.00,91.00],
+   ['Shrimp 16/20 P&D IQF','Seafood','BH-002','case',124.00,96.00],
+   ['Cod Fillet Skinless 4oz IQF','Seafood','BH-003','case',86.00,65.00],
+   ['Sea Scallop 10/20 Dry Pack','Seafood','BH-004','case',198.00,158.00],
+   ['Tilapia Fillet 4oz IQF','Seafood','BH-005','case',62.00,46.00],
+   ['Mahi Mahi Portion 6oz','Seafood','BH-006','case',104.00,80.00],
+   ['Swordfish Steak 8oz','Seafood','BH-007','case',148.00,114.00],
+   ['Lobster Tail 6oz IQF','Seafood','BH-008','case',248.00,196.00],
+   ['Snow Crab Leg Cluster 5-8oz','Seafood','BH-009','case',168.00,132.00],
+   ['Clam Strip Breaded 2.5lb','Seafood','BH-010','case',54.00,40.00]],
+
+  // 3 Verde Valley Produce
+  [['Romaine Hearts 24ct','Produce','VV-001','case',22.00,15.50],
+   ['Russet Potatoes 50lb','Produce','VV-002','bag',18.00,12.00],
+   ['Yellow Onions 50lb','Produce','VV-003','bag',16.00,10.50],
+   ['Mixed Spring Greens 3lb 4ct','Produce','VV-004','case',32.00,22.00],
+   ['Cherry Tomatoes 12pt','Produce','VV-005','case',38.00,26.00],
+   ['Broccoli Crown 20lb','Produce','VV-006','case',28.00,19.00],
+   ['Bell Peppers Mixed 25lb','Produce','VV-007','case',42.00,29.00],
+   ['Avocado Hass 48ct','Produce','VV-008','case',58.00,42.00],
+   ['Mushrooms White Sliced 10lb','Produce','VV-009','case',24.00,16.50],
+   ['Cauliflower Head 12ct','Produce','VV-010','case',26.00,18.00]],
+
+  // 4 American Dairy Collective
+  [['Heavy Cream 40% Butterfat 1qt 12ct','Dairy','AD-001','case',46.00,34.00],
+   ['Shredded Mozzarella Part-Skim 5lb','Dairy','AD-002','case',88.00,66.00],
+   ['Unsalted Butter Sheet Grade AA','Dairy','AD-003','case',98.00,76.00],
+   ['Sour Cream 5lb','Dairy','AD-004','case',28.00,19.50],
+   ['Cheddar Shredded 5lb','Dairy','AD-005','case',82.00,62.00],
+   ['Parmesan Grated 5lb','Dairy','AD-006','case',74.00,56.00],
+   ['Greek Yogurt Plain 4lb','Dairy','AD-007','case',32.00,22.00],
+   ['Swiss Cheese Sliced 5lb','Dairy','AD-008','case',64.00,48.00],
+   ['Provolone Sliced 5lb','Dairy','AD-009','case',62.00,46.00],
+   ['Cream Cheese Block 3lb','Dairy','AD-010','case',38.00,27.00]],
+
+  // 5 Heartland Meat Co.
+  [['Ribeye Steak USDA Choice 14oz','Beef','HM-001','case',228.00,182.00],
+   ['New York Strip 12oz USDA Choice','Beef','HM-002','case',198.00,158.00],
+   ['Pork Belly Skin-On 8-12lb','Pork','HM-003','case',72.00,54.00],
+   ['Baby Back Ribs 1.75lb avg','Pork','HM-004','case',144.00,108.00],
+   ['Pork Shoulder Bone-In 6-8lb','Pork','HM-005','case',62.00,46.00],
+   ['Beef Brisket Packer Trim','Beef','HM-006','case',88.00,66.00],
+   ['Filet Mignon 6oz USDA Choice','Beef','HM-007','case',298.00,238.00],
+   ['Rack of Lamb French 8-rib','Beef','HM-008','case',188.00,148.00],
+   ['Beef Burger Patty 4oz Formed','Beef','HM-009','case',58.00,43.00],
+   ['Veal Chop 10oz Frenched','Beef','HM-010','case',248.00,196.00]],
+
+  // 6 Pacific Coast Provisions
+  [['Sourdough Boule 24oz','Bakery','PC-001','case',38.00,26.00],
+   ['Pretzel Bun 4oz 60ct','Bakery','PC-002','case',44.00,30.00],
+   ['Ciabatta Roll 3oz 72ct','Bakery','PC-003','case',42.00,29.00],
+   ['Brioche Bun 2.5oz 48ct','Bakery','PC-004','case',46.00,32.00],
+   ['Focaccia Sheet Pan 18x26','Bakery','PC-005','case',54.00,38.00],
+   ['Dinner Roll 1.5oz 144ct','Bakery','PC-006','case',36.00,24.00],
+   ['Croissant Butter 3oz 40ct','Bakery','PC-007','case',52.00,37.00],
+   ['Demi Baguette 12oz 24ct','Bakery','PC-008','case',34.00,23.00],
+   ['English Muffin 2oz 72ct','Bakery','PC-009','case',28.00,19.00],
+   ['Pumpernickel Loaf 24oz','Bakery','PC-010','case',32.00,22.00]],
+
+  // 7 Alpine Foods Corp
+  [['Mac & Cheese Portion Cup 8oz','Frozen','AF-001','case',44.00,31.00],
+   ['Chicken Alfredo Entree 10oz','Frozen','AF-002','case',52.00,38.00],
+   ['Beef Lasagna Tray 5lb','Frozen','AF-003','case',48.00,35.00],
+   ['Cheese Ravioli 5lb Bulk','Frozen','AF-004','case',38.00,27.00],
+   ['Seasoned Potato Wedge 5lb','Frozen','AF-005','case',22.00,15.00],
+   ['Battered Onion Ring 5lb','Frozen','AF-006','case',28.00,19.50],
+   ['Mozzarella Sticks 5lb','Frozen','AF-007','case',32.00,22.50],
+   ['Chicken Nugget IQF 5lb','Frozen','AF-008','case',34.00,24.00],
+   ['Shoestring French Fry 5lb','Frozen','AF-009','case',18.00,12.00],
+   ['Hash Brown Patty 2oz 160ct','Frozen','AF-010','case',26.00,18.00]],
+
+  // 8 Clearwater Fisheries
+  [['Catfish Fillet 4oz IQF','Seafood','CW-001','case',54.00,40.00],
+   ['Pollock Fillet 4oz IQF','Seafood','CW-002','case',44.00,32.00],
+   ['Flounder Fillet 3oz IQF','Seafood','CW-003','case',58.00,43.00],
+   ['Tuna Steak 6oz IQF','Seafood','CW-004','case',78.00,58.00],
+   ['Salmon Burger Formed 4oz','Seafood','CW-005','case',58.00,43.00],
+   ['Breaded Fish Fillet 3.6oz','Seafood','CW-006','case',38.00,27.00],
+   ['Crab Cake 4oz Formed','Seafood','CW-007','case',88.00,66.00],
+   ['Shrimp Scampi Prep Kit 5lb','Seafood','CW-008','case',72.00,54.00],
+   ['Calamari Ring Breaded 5lb','Seafood','CW-009','case',48.00,35.00],
+   ['Imitation Crab Flake 5lb','Seafood','CW-010','case',22.00,15.00]],
+
+  // 9 Golden Fields Grain Co.
+  [['Penne Rigate Semolina 20lb','Dry Goods','GF-001','bag',19.99,13.50],
+   ['Elbow Macaroni 20lb','Dry Goods','GF-002','bag',18.00,12.00],
+   ['Spaghetti 20lb','Dry Goods','GF-003','bag',18.00,12.00],
+   ['Jasmine Rice 50lb','Dry Goods','GF-004','bag',42.00,30.00],
+   ['Basmati Rice 25lb','Dry Goods','GF-005','bag',28.00,19.50],
+   ['Wild Rice Blend 25lb','Dry Goods','GF-006','bag',48.00,36.00],
+   ['Panko Bread Crumb 25lb','Dry Goods','GF-007','bag',24.00,16.50],
+   ['All-Purpose Flour 50lb','Dry Goods','GF-008','bag',22.00,15.00],
+   ['Cornstarch 25lb','Dry Goods','GF-009','bag',18.00,12.00],
+   ['Old-Fashioned Rolled Oats 50lb','Dry Goods','GF-010','bag',28.00,19.00]],
+
+  // 10 Mesa Verde Sauce Co.
+  [['Marinara Sauce #10 Can 6ct','Canned Goods','MV-001','case',29.00,21.00],
+   ['Alfredo Sauce #10 Can 6ct','Canned Goods','MV-002','case',34.00,24.00],
+   ['Basil Pesto Sauce 4lb','Condiments','MV-003','case',48.00,35.00],
+   ['Teriyaki Glaze 1gal','Condiments','MV-004','jug',28.00,19.50],
+   ['Buffalo Hot Sauce 1gal','Condiments','MV-005','jug',24.00,16.50],
+   ['Chimichurri Sauce 2lb','Condiments','MV-006','case',32.00,22.00],
+   ['Hollandaise Sauce 4lb','Condiments','MV-007','case',36.00,25.00],
+   ['Green Enchilada Sauce #10 6ct','Canned Goods','MV-008','case',26.00,18.00],
+   ['Roasted Red Pepper Puree 4lb','Condiments','MV-009','case',28.00,19.50],
+   ['Thai Sweet Chili Sauce 1gal','Condiments','MV-010','jug',26.00,18.00]],
+
+  // 11 Olympia Specialty Dairy
+  [['Feta Crumbled 5lb','Dairy','OS-001','case',68.00,52.00],
+   ['Ricotta Whole Milk 3lb','Dairy','OS-002','case',32.00,22.00],
+   ['Mascarpone 17oz 6ct','Dairy','OS-003','case',48.00,36.00],
+   ['Goat Cheese Log 2lb 4ct','Dairy','OS-004','case',64.00,48.00],
+   ['Brie Wheel 4.4lb','Dairy','OS-005','case',72.00,54.00],
+   ['Blue Cheese Crumbled 5lb','Dairy','OS-006','case',78.00,60.00],
+   ['Asiago Shredded 5lb','Dairy','OS-007','case',72.00,54.00],
+   ['Burrata Fresh 8oz 4ct','Dairy','OS-008','case',52.00,39.00],
+   ['Fontina Sliced 5lb','Dairy','OS-009','case',58.00,44.00],
+   ['Manchego Wedge 6lb','Dairy','OS-010','case',88.00,68.00]],
+
+  // 12 Rocky Mountain Meats
+  [['Ground Beef 73/27 Chub 10lb','Beef','RM-001','case',44.00,32.00],
+   ['Beef Chuck Roll Boneless','Beef','RM-002','case',88.00,66.00],
+   ['Pork Chorizo Bulk 5lb','Pork','RM-003','case',38.00,27.00],
+   ['Beef Hot Dog 6/1 10lb','Beef','RM-004','case',32.00,22.00],
+   ['Italian Pork Sausage Bulk 5lb','Pork','RM-005','case',36.00,25.00],
+   ['Beef Burger Patty 6oz Frozen','Beef','RM-006','case',64.00,48.00],
+   ['Smoked Sausage Link 5lb','Pork','RM-007','case',34.00,24.00],
+   ['Kielbasa Polish 5lb','Pork','RM-008','case',36.00,25.00],
+   ['Diced Ham 5lb','Pork','RM-009','case',28.00,19.50],
+   ['Bacon Bits Cooked 5lb','Pork','RM-010','case',42.00,30.00]],
+
+  // 13 Sunrise Bakery Dist.
+  [['White Bread Pullman Sliced','Bakery','SB-001','case',22.00,14.50],
+   ['Whole Wheat Sliced Loaf','Bakery','SB-002','case',24.00,16.00],
+   ['Marble Rye Sliced Loaf','Bakery','SB-003','case',26.00,17.50],
+   ['Multigrain Pullman Loaf','Bakery','SB-004','case',28.00,19.00],
+   ['Flour Tortilla 12in 144ct','Bakery','SB-005','case',28.00,19.50],
+   ['Corn Tortilla 6in 288ct','Bakery','SB-006','case',22.00,15.00],
+   ['Pita Pocket 6in 72ct','Bakery','SB-007','case',26.00,18.00],
+   ['Naan Bread 4oz 48ct','Bakery','SB-008','case',32.00,22.00],
+   ['Hamburger Bun 4oz 120ct','Bakery','SB-009','case',24.00,16.00],
+   ['Hot Dog Bun 6in 96ct','Bakery','SB-010','case',22.00,14.50]],
+
+  // 14 Bayou Flavors Inc.
+  [['Andouille Sausage 5lb','Specialty','BY-001','case',44.00,32.00],
+   ['Cajun Seasoning Blend 5lb','Spices','BY-002','case',28.00,19.00],
+   ['Gumbo Starter Mix 5lb','Specialty','BY-003','case',38.00,27.00],
+   ['Jambalaya Rice Mix 5lb','Specialty','BY-004','case',32.00,22.00],
+   ['Crawfish Tail Meat 2lb','Seafood','BY-005','case',64.00,48.00],
+   ['Red Kidney Beans #10 6ct','Canned Goods','BY-006','case',22.00,15.00],
+   ['Dirty Rice Mix 5lb','Specialty','BY-007','case',28.00,19.50],
+   ['Beignet Mix 5lb','Bakery','BY-008','case',24.00,16.50],
+   ['Creole Sauce #10 6ct','Canned Goods','BY-009','case',26.00,18.00],
+   ['Louisiana Hot Sauce 1gal','Condiments','BY-010','jug',22.00,14.50]],
+
+  // 15 Northwoods Wild Game
+  [['Venison Burger 4oz Formed','Specialty','NW-001','case',88.00,68.00],
+   ['Bison Strip Loin 10oz','Specialty','NW-002','case',198.00,158.00],
+   ['Wild Boar Sausage 5lb','Specialty','NW-003','case',72.00,54.00],
+   ['Elk Tenderloin 6oz','Specialty','NW-004','case',224.00,178.00],
+   ['Duck Breast Boneless 6oz','Specialty','NW-005','case',148.00,114.00],
+   ['Rabbit Saddle Boneless','Specialty','NW-006','case',168.00,130.00],
+   ['Quail Semi-Boneless 4oz','Specialty','NW-007','case',128.00,98.00],
+   ['Alligator Tail Meat 5lb','Specialty','NW-008','case',88.00,66.00],
+   ['Wild Boar Ribs Full Rack','Specialty','NW-009','case',118.00,90.00],
+   ['Pheasant Breast Boneless 6oz','Specialty','NW-010','case',138.00,106.00]],
+
+  // 16 Desert Sun Spice Co.
+  [['Garlic Powder 6lb','Spices','DS-001','case',28.00,19.00],
+   ['Onion Powder 5lb','Spices','DS-002','case',24.00,16.00],
+   ['Smoked Paprika 4lb','Spices','DS-003','case',26.00,17.50],
+   ['Cumin Ground 4lb','Spices','DS-004','case',28.00,19.00],
+   ['Black Pepper Coarse 5lb','Spices','DS-005','case',32.00,22.00],
+   ['Italian Seasoning Blend 3lb','Spices','DS-006','case',22.00,14.50],
+   ['Chili Powder Blend 5lb','Spices','DS-007','case',24.00,16.00],
+   ['Cayenne Pepper 3lb','Spices','DS-008','case',22.00,14.50],
+   ['Old Bay Seasoning 5lb','Spices','DS-009','case',36.00,25.00],
+   ['Seasoned Salt 6lb','Spices','DS-010','case',20.00,13.00]],
+
+  // 17 Colonial Pastry Co.
+  [['NY Cheesecake 10in Pre-Sliced','Desserts','CP-001','case',58.00,42.00],
+   ['Chocolate Lava Cake 4oz','Desserts','CP-002','case',44.00,31.00],
+   ['Tiramisu Cup 4oz 24ct','Desserts','CP-003','case',52.00,38.00],
+   ['Crème Brûlée 4oz 24ct','Desserts','CP-004','case',48.00,35.00],
+   ['Fruit Tart 3in 24ct','Desserts','CP-005','case',44.00,31.00],
+   ['Bread Pudding Pan 5lb','Desserts','CP-006','case',38.00,27.00],
+   ['Apple Crisp 4lb Tray','Desserts','CP-007','case',32.00,22.00],
+   ['Cannoli Shell 5in 50ct','Desserts','CP-008','case',28.00,19.00],
+   ['Chocolate Mousse 4oz 24ct','Desserts','CP-009','case',44.00,31.00],
+   ['Banana Foster Prep Kit 4lb','Desserts','CP-010','case',36.00,25.00]],
+
+  // 18 Great Lakes Growers
+  [['Sweet Corn 48ct','Produce','GL-001','case',28.00,19.50],
+   ['Green Beans Fresh 30lb','Produce','GL-002','case',34.00,24.00],
+   ['Beets Roasted Diced 6lb','Produce','GL-003','case',28.00,19.50],
+   ['Butternut Squash Cubed 5lb','Produce','GL-004','case',22.00,15.00],
+   ['Zucchini Sliced 5lb','Produce','GL-005','case',20.00,13.50],
+   ['Asparagus Spear 11lb','Produce','GL-006','case',42.00,30.00],
+   ['Sugar Snap Peas 10lb','Produce','GL-007','case',36.00,25.00],
+   ['Kale Bunch 24ct','Produce','GL-008','case',26.00,18.00],
+   ['Radish Sliced 5lb','Produce','GL-009','case',16.00,10.50],
+   ['Turnip Cubed 5lb','Produce','GL-010','case',18.00,12.00]],
+
+  // 19 Frontier Natural Foods
+  [['Organic Chicken Breast 6oz IQF','Poultry','FN-001','case',118.00,91.00],
+   ['Grass-Fed Ground Beef 80/20','Beef','FN-002','case',78.00,59.00],
+   ['Organic Spinach Baby 4lb','Produce','FN-003','case',42.00,30.00],
+   ['Organic Quinoa 25lb','Dry Goods','FN-004','bag',68.00,50.00],
+   ['Organic Oat Milk 6x32oz','Dairy','FN-005','case',38.00,27.00],
+   ['Tempeh Block 8oz 12ct','Specialty','FN-006','case',44.00,32.00],
+   ['Seitan Strips 5lb','Specialty','FN-007','case',48.00,35.00],
+   ['Organic Firm Tofu 5lb 4ct','Specialty','FN-008','case',32.00,22.00],
+   ['Organic Brown Rice 25lb','Dry Goods','FN-009','bag',32.00,22.00],
+   ['Lentils Green 25lb','Dry Goods','FN-010','bag',28.00,19.50]],
+
+  // 20 Coastal Breeze Foods
+  [['Tortilla Chip Restaurant Style 30lb','Snacks','CB-001','case',42.00,29.00],
+   ['Pita Chip Sea Salt 5lb','Snacks','CB-002','case',34.00,24.00],
+   ['Pretzel Nugget 5lb','Snacks','CB-003','case',28.00,19.50],
+   ['Kettle Chip Sea Salt 5lb','Snacks','CB-004','case',36.00,25.00],
+   ['Rice Cracker Assorted 5lb','Snacks','CB-005','case',32.00,22.00],
+   ['Popcorn White Cheddar 5lb','Snacks','CB-006','case',28.00,19.50],
+   ['Seasoned Crouton Cube 5lb','Snacks','CB-007','case',22.00,15.00],
+   ['Nacho Cheese Sauce #10 6ct','Canned Goods','CB-008','case',44.00,32.00],
+   ['Salsa Chunky Medium #10 6ct','Canned Goods','CB-009','case',28.00,19.50],
+   ['Guacamole Snack Pack 3oz 48ct','Specialty','CB-010','case',58.00,43.00]],
 ];
 
-const insertedDistributors = distributorRows.map(row => insertDistributor.run(...row).lastInsertRowid);
-const D = insertedDistributors;
-console.log(`✓ Inserted ${insertedDistributors.length} distributors`);
-
-// ─── Accounts ────────────────────────────────────────────────────────────────
-const insertAccount = db.prepare(`
-  INSERT INTO accounts (name, type, address, city, state, zip, phone, email, website, status, annual_revenue, employee_count, notes, distributor_id)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+const insertProd = db.prepare(`
+  INSERT INTO products (name, category, sku, unit, list_price, cost, active, manufacturer_id)
+  VALUES (?, ?, ?, ?, ?, ?, 1, ?)
 `);
+// Store all product IDs indexed as P[mfr_index][product_index]
+const P = productsByMfr.map((prods, mi) =>
+  prods.map(([name, cat, sku, unit, lp, cost]) =>
+    insertProd.run(name, cat, sku, unit, lp, cost, M[mi]).lastInsertRowid
+  )
+);
+const totalProds = P.flat().length;
+console.log(`✓ ${totalProds} products (10 per manufacturer)`);
 
-// [name, type, address, city, state, zip, phone, email, website, status, annual_revenue, employee_count, notes, distributor_id]
-const accountRows = [
-  // ── Restaurants ──
-  ['The Golden Fork',          'restaurant', '123 W Madison St',     'Chicago',     'IL', '60601', '312-555-0101', 'orders@goldenfork.com',          'https://goldenfork.com',         'customer',  920000,  42, 'High-volume upscale Italian. Weekly standing order. Maria is very loyal — 3 years with us.',     D[0]],
-  ['Antler & Oak Steakhouse',  'restaurant', '840 N Rush St',        'Chicago',     'IL', '60611', '312-555-0120', 'purchasing@antleroak.com',        'https://antleroak.com',          'customer',  1450000, 65, 'Premium steakhouse. Heavy beef buyer — 12 cases ground + 8 cases strip/ribeye weekly.',           D[0]],
-  ['Stadium Grill & Bar',      'restaurant', '555 W 35th St',        'Chicago',     'IL', '60616', '312-555-0505', 'tony@stadiumgrill.com',           null,                             'customer',  680000,  38, 'High-traffic sports bar near Sox Park. Big chicken wing and nacho volume on game days.',          D[0]],
-  ['Café Lumière',             'restaurant', '312 N Clark St',       'Chicago',     'IL', '60654', '312-555-0188', 'chef@cafelumiere.com',            'https://cafelumiere.com',        'prospect',  310000,  18, 'Upscale French bistro. Currently with Sysco. Chef Pierre frustrated with late deliveries.',       D[0]],
-  ['Holy Smokes BBQ',          'restaurant', '4401 S Halsted St',    'Chicago',     'IL', '60609', '773-555-0210', 'pitmaster@holysmokesbq.com',      null,                             'lead',      420000,  22, 'Expanding BBQ chain — 2nd location opening in Pilsen Q3. High pork and beef volume.',             D[2]],
-  ['Noodle House Chicago',     'restaurant', '2200 S Wentworth Ave', 'Chicago',     'IL', '60616', '312-555-0322', 'manager@noodlehouse.com',         null,                             'prospect',  195000,  14, 'Busy Chinese-American spot in Chinatown. Looking to move away from Gordon Food Service.',         D[2]],
-  ['The Lakeshore Grill',      'restaurant', '500 N Lake Shore Dr',  'Chicago',     'IL', '60611', '312-555-0444', 'gm@lakeshoregrill.com',           'https://lakeshoregrill.com',     'customer',  560000,  30, 'Seasonal tourist-heavy restaurant. Volume spikes May–Sept. Standing produce + protein order.',    D[0]],
-  // ── Hotels ──
-  ['Riverside Hotel & Suites', 'hotel',      '456 N Michigan Ave',   'Chicago',     'IL', '60611', '312-555-0202', 'purchasing@riversidehotel.com',   'https://riversidehotel.com',     'customer',  2100000, 210,'200-room full-service hotel. Banquet hall seats 500. F&B Director James manages all purchasing.', D[0]],
-  ['The Grant Park Inn',       'hotel',      '300 S Michigan Ave',   'Chicago',     'IL', '60604', '312-555-0280', 'foodsvc@grantparkinn.com',        'https://grantparkinn.com',       'prospect',  1600000, 175,'Historic boutique hotel. Currently rebidding food contract — decision by end of Q2.',            D[0]],
-  ['Schaumburg Conference Ctr','hotel',      '1551 N Thoreau Dr',    'Schaumburg',  'IL', '60173', '847-555-0290', 'catering@schmbgconf.com',         null,                             'prospect',  950000,  90, 'Conference center with 3 ballrooms. Strong breakfast/lunch volume Mon–Thu.',                     D[1]],
-  // ── Schools / Universities ──
-  ['Lincoln Elementary School','school',     '789 Oak Ave',          'Evanston',    'IL', '60201', '847-555-0303', 'cafeteria@lincolnelem.edu',       null,                             'prospect',  95000,   8,  'Evanston district considering switching vendors. Cafeteria manager Sandra very engaged.',         D[1]],
-  ['Northshore Unified Dist.', 'school',     '1200 Green Bay Rd',    'Wilmette',    'IL', '60091', '847-555-0355', 'nutrition@northshoresd.org',      null,                             'lead',      580000,  35, '6-school district. Current contract expires June. RFP expected in March.',                      D[1]],
-  ['Lake Shore Community Coll.','school',    '3500 N Lake Shore Dr', 'Chicago',     'IL', '60657', '773-555-0360', 'dining@lakeshorecc.edu',          'https://lakeshorecc.edu',        'customer',  340000,  25, 'Community college — 2 cafeterias. Strong breakfast volume during fall/spring semester.',          D[1]],
-  // ── Healthcare ──
-  ['Sunrise Senior Living',    'healthcare', '321 Elm Dr',           'Naperville',  'IL', '60540', '630-555-0404', 'foodsvc@sunrisesenior.com',       'https://sunrisesenior.com',      'customer',  620000,  55, '3 locations (Naperville, Lisle, Downers Grove). Consolidated billing. Robert manages all.',      D[1]],
-  ['Rush Medical Center',      'healthcare', '1653 W Congress Pkwy', 'Chicago',     'IL', '60612', '312-555-0415', 'nutrition@rush.edu',              'https://rush.edu',               'lead',      3200000, 420,'Major hospital system. Current vendor US Foods — contract up for rebid next fiscal year.',       D[1]],
-  ['Elmhurst Rehabilitation',  'healthcare', '200 Berteau Ave',      'Elmhurst',    'IL', '60126', '630-555-0420', 'dietary@elmhurstrehab.com',       null,                             'prospect',  280000,  30, 'Smaller rehab facility. Dietary Director very interested in our low-sodium product line.',       D[3]],
-  // ── Catering ──
-  ['Chicago Corporate Catering','catering',  '888 Oakbrook Terr',    'Oakbrook Terrace','IL','60181','630-555-0606','ops@chicocatering.com',          'https://chicocatering.com',      'customer',  2400000, 95, 'Largest corporate caterer in west suburbs. 60+ corporate clients. Weekly volume is massive.',     D[3]],
-  ['Taste of Elegance Events', 'catering',   '220 E Illinois St',    'Chicago',     'IL', '60611', '312-555-0620', 'events@tasteofelegance.com',      'https://tasteofelegance.com',    'prospect',  880000,  28, 'High-end event caterer. Weddings, galas, corporate events. Needs premium proteins + produce.',    D[0]],
-];
+// ── Distributors ──────────────────────────────────────────────────────────────
+const insertDist = db.prepare(`
+  INSERT INTO distributors (name, territory, contact_name, contact_email, contact_phone, city, state, notes, active)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+`);
+const D = [
+  ['Sysco Chicago','Chicagoland & NW Indiana','Dave Brogan','dbrogan@sysco.com','312-555-2001','Chicago','IL','Largest distributor. Key for restaurants and hotels.'],
+  ['US Foods Midwest','Chicago Metro & Suburbs','Pam Hendricks','phendricks@usfoods.com','847-555-2002','Rosemont','IL','Strong in healthcare and schools.'],
+  ['Gordon Food Service','Chicago South & West','Mike Callahan','mcallahan@gfs.com','630-555-2003','Worth','IL','Price-competitive in southern suburbs.'],
+  ['Performance Food Group','Suburbs & Downstate','Janet Wu','jwu@pfgc.com','630-555-2004','Oakbrook Terrace','IL','Growing presence; good relationship.'],
+].map(r => insertDist.run(...r).lastInsertRowid);
+console.log(`✓ ${D.length} distributors`);
 
-const insertedAccounts = accountRows.map(row => insertAccount.run(...row).lastInsertRowid);
-const A = insertedAccounts;
-console.log(`✓ Inserted ${insertedAccounts.length} accounts`);
+// ── Accounts (18 operators) ───────────────────────────────────────────────────
+const insertAcct = db.prepare(`
+  INSERT INTO accounts (name, type, address, city, state, zip, phone, email, status, annual_revenue, employee_count, notes, distributor_id)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+const A = [
+  // Restaurants
+  ['The Golden Fork','restaurant','123 W Madison St','Chicago','IL','60601','312-555-0101','orders@goldenfork.com','customer',920000,42,'High-volume upscale Italian. Maria is very loyal — 3+ years.',D[0]],
+  ['Antler & Oak Steakhouse','restaurant','840 N Rush St','Chicago','IL','60611','312-555-0120','purchasing@antleroak.com','customer',1450000,65,'Premium steakhouse. Heavy beef buyer.',D[0]],
+  ['Stadium Grill & Bar','restaurant','555 W 35th St','Chicago','IL','60616','312-555-0505','tony@stadiumgrill.com','customer',680000,38,'High-traffic sports bar. Big wing volume on game days.',D[0]],
+  ['Café Lumière','restaurant','312 N Clark St','Chicago','IL','60654','312-555-0188','chef@cafelumiere.com','prospect',310000,18,'Upscale French bistro. Chef frustrated with current vendor.',D[0]],
+  ['Holy Smokes BBQ','restaurant','4401 S Halsted St','Chicago','IL','60609','773-555-0210','pitmaster@holysmokesbq.com','lead',420000,22,'Expanding BBQ chain — 2nd location opening Q3.',D[2]],
+  ['Noodle House Chicago','restaurant','2200 S Wentworth Ave','Chicago','IL','60616','312-555-0322','manager@noodlehouse.com','prospect',195000,14,'Busy Chinatown spot. Looking to switch vendors.',D[2]],
+  ['The Lakeshore Grill','restaurant','500 N Lake Shore Dr','Chicago','IL','60611','312-555-0444','gm@lakeshoregrill.com','customer',560000,30,'Seasonal tourist-heavy. Standing protein and produce order.',D[0]],
+  // Hotels
+  ['Riverside Hotel & Suites','hotel','456 N Michigan Ave','Chicago','IL','60611','312-555-0202','purchasing@riversidehotel.com','customer',2100000,210,'200-room full-service hotel with 500-seat banquet hall.',D[0]],
+  ['The Grant Park Inn','hotel','300 S Michigan Ave','Chicago','IL','60604','312-555-0280','foodsvc@grantparkinn.com','prospect',1600000,175,'Historic boutique hotel. Rebidding food contract Q2.',D[0]],
+  ['Schaumburg Conference Ctr','hotel','1551 N Thoreau Dr','Schaumburg','IL','60173','847-555-0290','catering@schmbgconf.com','prospect',950000,90,'Conference center. Strong breakfast/lunch Mon–Thu.',D[1]],
+  // Schools
+  ['Lincoln Elementary School','school','789 Oak Ave','Evanston','IL','60201','847-555-0303','cafeteria@lincolnelem.edu','prospect',95000,8,'District considering switching vendors.',D[1]],
+  ['Northshore Unified District','school','1200 Green Bay Rd','Wilmette','IL','60091','847-555-0355','nutrition@northshoresd.org','lead',580000,35,'6-school district. RFP expected in March.',D[1]],
+  ['Lake Shore Community College','school','3500 N Lake Shore Dr','Chicago','IL','60657','773-555-0360','dining@lakeshorecc.edu','customer',340000,25,'Community college — 2 cafeterias. Strong breakfast volume.',D[1]],
+  // Healthcare
+  ['Sunrise Senior Living','healthcare','321 Elm Dr','Naperville','IL','60540','630-555-0404','foodsvc@sunrisesenior.com','customer',620000,55,'3 locations. Consolidated billing. Robert manages all.',D[1]],
+  ['Rush Medical Center','healthcare','1653 W Congress Pkwy','Chicago','IL','60612','312-555-0415','nutrition@rush.edu','lead',3200000,420,'Major hospital. Vendor contract up for rebid.',D[1]],
+  ['Elmhurst Rehabilitation','healthcare','200 Berteau Ave','Elmhurst','IL','60126','630-555-0420','dietary@elmhurstrehab.com','prospect',280000,30,'Interested in low-sodium product line.',D[3]],
+  // Catering
+  ['Chicago Corporate Catering','catering','888 Oakbrook Terr','Oakbrook Terrace','IL','60181','630-555-0606','ops@chicocatering.com','customer',2400000,95,'Largest corporate caterer in west suburbs. 60+ clients.',D[3]],
+  ['Taste of Elegance Events','catering','220 E Illinois St','Chicago','IL','60611','312-555-0620','events@tasteofelegance.com','prospect',880000,28,'High-end event caterer. Weddings, galas, corporate events.',D[0]],
+].map(r => insertAcct.run(...r).lastInsertRowid);
+console.log(`✓ ${A.length} accounts`);
 
-// ─── Contacts ────────────────────────────────────────────────────────────────
+// ── Contacts (25) ─────────────────────────────────────────────────────────────
 const insertContact = db.prepare(`
-  INSERT INTO contacts (account_id, first_name, last_name, title, phone, mobile, email, notes, is_primary)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO contacts (account_id, first_name, last_name, title, phone, mobile, email, is_primary)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
+const C = [
+  [A[0],'Maria','Rosetti','Owner & Executive Chef','312-555-0111','312-555-1111','maria@goldenfork.com',1],
+  [A[0],'Dario','Benedetti','Sous Chef','312-555-0112',null,'dario@goldenfork.com',0],
+  [A[1],'Brett','Harmon','Executive Chef & Partner','312-555-0121','312-555-2121','brett@antleroak.com',1],
+  [A[1],'Natalie','Stern','General Manager','312-555-0122',null,'natalie@antleroak.com',0],
+  [A[2],'Tony','Marcello','General Manager','312-555-0505','312-555-5505','tony@stadiumgrill.com',1],
+  [A[3],'Pierre','Fontaine','Executive Chef & Owner','312-555-0189','312-555-1890','pierre@cafelumiere.com',1],
+  [A[4],'Darnell','Washington','Pitmaster & Owner','773-555-0211','773-555-2110','darnell@holysmokesbq.com',1],
+  [A[4],'Keisha','Washington','Operations Manager','773-555-0212',null,'keisha@holysmokesbq.com',0],
+  [A[5],'Wei','Zhang','Owner','312-555-0323','312-555-3230','wei@noodlehouse.com',1],
+  [A[6],'Amanda','Kourtis','Restaurant Manager','312-555-0445','312-555-4450','amanda@lakeshoregrill.com',1],
+  [A[7],'James','Whitfield','F&B Director','312-555-0202','312-555-2020','james.w@riversidehotel.com',1],
+  [A[7],'Sophie','Larkin','Banquet Chef','312-555-0203',null,'sophie@riversidehotel.com',0],
+  [A[8],'Marcus','Reid','Director of F&B','312-555-0281','312-555-2810','marcus@grantparkinn.com',1],
+  [A[9],'Karen','Polanski','Catering Manager','847-555-0291','847-555-2910','karen@schmbgconf.com',1],
+  [A[10],'Sandra','Park','Cafeteria Manager','847-555-0303',null,'spark@lincolnelem.edu',1],
+  [A[11],'Greg','Addison','Director of Nutrition Services','847-555-0356','847-555-3560','gaddison@northshoresd.org',1],
+  [A[12],'Tanya','Osei','Dining Services Director','773-555-0361',null,'tosei@lakeshorecc.edu',1],
+  [A[13],'Robert','Chen','Regional Food Svc Director','630-555-0404','630-555-4040','rchen@sunrisesenior.com',1],
+  [A[13],'Priya','Nair','Dietary Manager — Naperville','630-555-0405',null,'pnair@sunrisesenior.com',0],
+  [A[14],'Dr. Lisa','Park','Director of Nutrition','312-555-0416','312-555-4160','lpark@rush.edu',1],
+  [A[15],'Frank','Deluca','Dietary Director','630-555-0421','630-555-4210','fdeluca@elmhurstrehab.com',1],
+  [A[16],'Linda','Kowalski','VP of Purchasing','630-555-0606','630-555-6060','lkowalski@chicocatering.com',1],
+  [A[16],'Derek','Okafor','Head of Operations','630-555-0607',null,'dokafor@chicocatering.com',0],
+  [A[17],'Isabelle','Marchand','Owner & Creative Director','312-555-0621','312-555-6210','isabelle@tasteofelegance.com',1],
+  [A[17],'Carlos','Vega','Head Chef','312-555-0622',null,'carlos@tasteofelegance.com',0],
+].map(r => insertContact.run(...r).lastInsertRowid);
+console.log(`✓ ${C.length} contacts`);
 
-const contactRows = [
-  [A[0],  'Maria',    'Rosetti',    'Owner & Executive Chef',    '312-555-0111', '312-555-1111', 'maria@goldenfork.com',         'Decision maker for all purchasing. Best to call Tuesday AM.', 1],
-  [A[0],  'Dario',    'Benedetti',  'Sous Chef',                 '312-555-0112', null,           'dario@goldenfork.com',         'Manages day-to-day product specs.', 0],
-  [A[1],  'Brett',    'Harmon',     'Executive Chef & Partner',  '312-555-0121', '312-555-2121', 'brett@antleroak.com',          'Very particular about beef quality. Prefers USDA Choice or better.', 1],
-  [A[1],  'Natalie',  'Stern',      'General Manager',           '312-555-0122', '312-555-2122', 'natalie@antleroak.com',        'Handles invoicing and billing questions.', 0],
-  [A[2],  'Tony',     'Marcello',   'General Manager',           '312-555-0505', '312-555-5505', 'tony@stadiumgrill.com',        'Responds well to texts. Very price sensitive.', 1],
-  [A[3],  'Pierre',   'Fontaine',   'Executive Chef & Owner',    '312-555-0189', '312-555-1890', 'pierre@cafelumiere.com',       'Frustrated with Sysco delivery windows. Very quality-focused.', 1],
-  [A[4],  'Darnell',  'Washington', 'Pitmaster & Owner',         '773-555-0211', '773-555-2110', 'darnell@holysmokesbq.com',    'Opening 2nd location in Pilsen. Will need a big initial order.', 1],
-  [A[4],  'Keisha',   'Washington', 'Operations Manager',        '773-555-0212', null,           'keisha@holysmokesbq.com',      'Handles ordering for existing location.', 0],
-  [A[5],  'Wei',      'Zhang',      'Owner',                     '312-555-0323', '312-555-3230', 'wei@noodlehouse.com',          'Focused on price. Needs consistent delivery on Mon/Wed/Fri.', 1],
-  [A[6],  'Amanda',   'Kourtis',    'Restaurant Manager',        '312-555-0445', '312-555-4450', 'amanda@lakeshoregrill.com',    'Place orders every Thursday for Monday delivery.', 1],
-  [A[7],  'James',    'Whitfield',  'F&B Director',              '312-555-0202', '312-555-2020', 'james.w@riversidehotel.com',   'Controls all F&B purchasing. Very professional, prefers formal proposals.', 1],
-  [A[7],  'Sophie',   'Larkin',     'Banquet Chef',              '312-555-0203', null,           'sophie@riversidehotel.com',    'Reaches out for special event orders. Very organized.', 0],
-  [A[8],  'Marcus',   'Reid',       'Director of F&B',           '312-555-0281', '312-555-2810', 'marcus@grantparkinn.com',      'Actively comparing vendors. Has our proposal plus 2 others.', 1],
-  [A[9],  'Karen',    'Polanski',   'Catering Manager',          '847-555-0291', '847-555-2910', 'karen@schmbgconf.com',         'High breakfast/lunch volume. Needs reliable AM delivery.', 1],
-  [A[10], 'Sandra',   'Park',       'Cafeteria Manager',         '847-555-0303', null,           'spark@lincolnelem.edu',        'Very methodical. Wants samples before any commitment.', 1],
-  [A[11], 'Greg',     'Addison',    'Director of Nutrition Svcs','847-555-0356', '847-555-3560', 'gaddison@northshoresd.org',    'RFP process starts March. Build relationship now.', 1],
-  [A[12], 'Tanya',    'Osei',       'Dining Services Director',  '773-555-0361', null,           'tosei@lakeshorecc.edu',        'Reliable long-term account. Prefers email communication.', 1],
-  [A[13], 'Robert',   'Chen',       'Regional Food Svc Director','630-555-0404', '630-555-4040', 'rchen@sunrisesenior.com',      'Manages all 3 locations. Very loyal. Quarterly business review every Jan/Apr/Jul/Oct.', 1],
-  [A[13], 'Priya',    'Nair',       'Dietary Manager — Naperville','630-555-0405', null,         'pnair@sunrisesenior.com',      'Day-to-day contact for the flagship Naperville location.', 0],
-  [A[14], 'Dr. Lisa', 'Park',       'Director of Nutrition',     '312-555-0416', '312-555-4160', 'lpark@rush.edu',               'High-level contact. Will need to get to her food service procurement team.', 1],
-  [A[15], 'Frank',    'Deluca',     'Dietary Director',          '630-555-0421', '630-555-4210', 'fdeluca@elmhurstrehab.com',    'Very interested in our low-sodium soups and modified texture foods.', 1],
-  [A[16], 'Linda',    'Kowalski',   'VP of Purchasing',          '630-555-0606', '630-555-6060', 'lkowalski@chicocatering.com',  'Key decision maker. Quarterly pricing reviews. Loves rebates.', 1],
-  [A[16], 'Derek',    'Okafor',     'Head of Operations',        '630-555-0607', '630-555-6070', 'dokafor@chicocatering.com',    'Logistics and delivery coordination contact.', 0],
-  [A[17], 'Isabelle', 'Marchand',   'Owner & Creative Director', '312-555-0621', '312-555-6210', 'isabelle@tasteofelegance.com', 'Very selective about product quality. Name-brand proteins preferred.', 1],
-  [A[17], 'Carlos',   'Vega',       'Head Chef',                 '312-555-0622', null,           'carlos@tasteofelegance.com',   'Handles menu planning and product specs for events.', 0],
-];
-
-const insertedContacts = contactRows.map(row => insertContact.run(...row).lastInsertRowid);
-const C = insertedContacts;
-console.log(`✓ Inserted ${insertedContacts.length} contacts`);
-
-// ─── Products (with manufacturer links) ──────────────────────────────────────
-const insertProduct = db.prepare(`
-  INSERT INTO products (name, category, sku, description, unit, list_price, cost, active, manufacturer_id)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-`);
-
-// [name, category, sku, description, unit, list_price, cost, active, manufacturer_id]
-const productRows = [
-  // Prairie Farms Proteins (M[0]) — Poultry & Beef & Pork
-  ['Chicken Breast IQF 6oz',         'Poultry',      'PTY-001', 'Individually quick-frozen 6oz boneless skinless chicken breasts, 40lb case',     'case', 89.99,  67.00, 1, M[0]],
-  ['Chicken Wings Jumbo',            'Poultry',      'PTY-002', 'Fresh jumbo chicken wings, 40lb case. ~8–10 pieces/lb',                           'case', 98.00,  74.00, 1, M[0]],
-  ['Turkey Breast Bone-In 12–14lb',  'Poultry',      'PTY-003', 'Fresh bone-in turkey breast, sold by case (2 per case, ~26lb avg)',               'case', 74.00,  56.00, 1, M[0]],
-  ['Ground Beef 80/20 10lb',         'Beef',         'BEF-001', 'Fresh ground beef 80/20 blend, 10lb chubs, 4 per case',                           'case', 54.99,  40.50, 1, M[0]],
-  ['Beef Strip Loin USDA Choice',    'Beef',         'BEF-002', 'USDA Choice beef strip loin, 12–14lb avg, 2 per case',                            'case', 198.00, 158.00,1, M[0]],
-  ['Beef Brisket Packer Trim',       'Beef',         'BEF-003', 'USDA Select+ packer-trimmed brisket, 12–16lb avg, 2 per case',                   'case', 88.00,  66.00, 1, M[0]],
-  ['Pork Shoulder Bone-In',          'Pork',         'PRK-001', 'Fresh bone-in pork shoulder (Boston butt), 6–8lb avg, 4 per case',               'case', 62.00,  46.00, 1, M[0]],
-  ['Pork Baby Back Ribs',            'Pork',         'PRK-002', 'Fresh pork baby back ribs, 1.75–2.25lb avg, 12 slabs per case',                  'case', 144.00, 108.00,1, M[0]],
-  // Harbor Fresh Seafood (M[1])
-  ['Atlantic Salmon Fillet 6–8oz',   'Seafood',      'SEA-001', 'Fresh Atlantic salmon, skin-on portions, 6–8oz, 10lb case',                       'case', 118.00, 91.00, 1, M[1]],
-  ['Shrimp 16/20 P&D IQF',          'Seafood',      'SEA-002', 'Peeled & deveined shrimp, 16/20 count, 5lb bag, 4 bags per case',                 'case', 124.00, 96.00, 1, M[1]],
-  ['Cod Fillet Skinless 4oz IQF',    'Seafood',      'SEA-003', 'Individually frozen cod fillets, 4oz portions, 10lb case',                        'case', 86.00,  65.00, 1, M[1]],
-  // Sunrise Valley Produce (M[2])
-  ['Romaine Hearts 24ct',            'Produce',      'PRO-001', 'Fresh romaine hearts, 24 count case',                                             'case', 22.00,  15.50, 1, M[2]],
-  ['Russet Potatoes 50lb',           'Produce',      'PRO-002', 'Fresh russet potatoes, US #1 grade, 50lb bag',                                    'bag',  18.00,  12.00, 1, M[2]],
-  ['Yellow Onions 50lb',             'Produce',      'PRO-003', 'Fresh yellow onions, 50lb bag',                                                   'bag',  16.00,  10.50, 1, M[2]],
-  ['Mixed Salad Greens 3lb',         'Produce',      'PRO-004', 'Pre-washed mixed spring greens, 3lb clamshell, 4 per case',                       'case', 32.00,  22.00, 1, M[2]],
-  // Continental Dairy Co. (M[3])
-  ['Heavy Cream 40% Butterfat',      'Dairy',        'DAI-001', 'Ultra-pasteurized heavy cream, 12 x 1qt per case',                                'case', 46.00,  34.00, 1, M[3]],
-  ['Shredded Mozzarella 5lb',        'Dairy',        'DAI-002', 'Part-skim shredded mozzarella, 5lb bag, 4 bags per case',                         'case', 88.00,  66.00, 1, M[3]],
-  ['Unsalted Butter Sheet',          'Dairy',        'DAI-003', 'Grade AA unsalted butter, 1lb solids, 36 per case',                               'case', 98.00,  76.00, 1, M[3]],
-  // Great Plains Pantry (M[4]) — Dry Goods, Canned, Soups, Oils
-  ['Pasta Penne Rigate 20lb',        'Dry Goods',    'DRY-001', 'Imported semolina penne rigate, 20lb bag',                                        'bag',  19.99,  13.50, 1, M[4]],
-  ['Roma Tomatoes #10 Can',          'Canned Goods', 'CAN-001', 'Whole peeled Roma tomatoes, 6 x #10 cans per case',                               'case', 29.00,  21.00, 1, M[4]],
-  ['Chicken Broth Low-Sodium',       'Soups & Bases','SOB-001', 'RTU low-sodium chicken broth, 12 x 32oz per case',                                'case', 25.99,  18.50, 1, M[4]],
-  ['Canola Oil 35lb Jug',            'Oils & Fats',  'OIL-001', 'Premium canola oil, 35lb jug',                                                    'jug',  43.00,  32.00, 1, M[4]],
-];
-
-const insertedProducts = productRows.map(row => insertProduct.run(...row).lastInsertRowid);
-const P = insertedProducts;
-console.log(`✓ Inserted ${insertedProducts.length} products`);
-
-// ─── Opportunities ───────────────────────────────────────────────────────────
+// ── Opportunities (17) ────────────────────────────────────────────────────────
 const insertOpp = db.prepare(`
   INSERT INTO opportunities (account_id, contact_id, title, stage, value, probability, expected_close_date, notes)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
+const O = [
+  [A[0],C[0],'Golden Fork — 2026 Annual Agreement','closed_won',84000,100,'2026-01-15','Renewed annual contract for all protein and produce.'],
+  [A[2],C[4],'Stadium Grill Opening Inventory','closed_won',14800,100,'2026-02-01','Full opening order — proteins, wings, produce, and supplies.'],
+  [A[12],C[16],'Lake Shore CC Spring Semester','closed_won',42000,100,'2026-01-20','Renewed semester contract.'],
+  [A[16],C[21],'Chicago Corp Catering Q1 Agreement','closed_won',310000,100,'2026-01-10','Largest deal of the year. All categories.'],
+  [A[5],C[8],'Noodle House — Full Line Switch','closed_lost',22000,0,'2026-02-15','Lost to GFS on price.'],
+  [A[9],C[13],'Schaumburg Conf Ctr — Breakfast','closed_lost',48000,0,'2026-02-28','Lost to US Foods. Regional relationship too strong.'],
+  [A[7],C[10],'Riverside Hotel — 2026 Renewal','negotiation',195000,80,'2026-03-31','Renewing annual agreement. Dairy pricing discussion.'],
+  [A[13],C[17],'Sunrise Senior — Q2 Expansion','negotiation',88000,75,'2026-04-15','Adding Elmhurst location. Pricing agreed.'],
+  [A[3],C[5],'Café Lumière — Protein Conversion','proposal',36000,55,'2026-04-30','Proposal submitted. Comparing us vs Sysco.'],
+  [A[10],C[14],'Lincoln Elementary Food Contract','proposal',95000,50,'2026-04-30','Formal proposal submitted. Board approval needed.'],
+  [A[8],C[12],'Grant Park Inn — F&B Agreement','proposal',172000,55,'2026-05-15','RFP response submitted.'],
+  [A[4],C[6],'Holy Smokes BBQ — Pilsen Launch','discovery',28000,25,'2026-06-15','Q3 opening confirmed.'],
+  [A[15],C[20],'Elmhurst Rehab — Low-Sodium Trial','discovery',32000,20,'2026-06-30','90-day trial requested.'],
+  [A[17],C[23],'Taste of Elegance — Premium Supply','discovery',68000,25,'2026-07-31','Premium seafood and beef for summer events.'],
+  [A[1],C[2],'Antler & Oak — USDA Prime Upsell','prospecting',45000,10,'2026-07-31','Brett interested in USDA Prime beef program.'],
+  [A[11],C[15],'Northshore District — RFP','prospecting',580000,10,'2026-08-31','Largest school district opportunity.'],
+  [A[14],C[19],'Rush Medical Center — Qualification','prospecting',820000,5,'2026-12-31','Initial outreach made. Long sales cycle.'],
+].map(r => insertOpp.run(...r).lastInsertRowid);
+console.log(`✓ ${O.length} opportunities`);
 
-const oppRows = [
-  [A[0],  C[0],  'Golden Fork — 2026 Annual Agreement',          'closed_won',  84000,  100, '2026-01-15', 'Renewed annual contract for all protein and produce. 3rd consecutive year.'],
-  [A[2],  C[4],  'Stadium Grill Opening Inventory Order',         'closed_won',  14800,  100, '2026-02-01', 'Full opening order — proteins, wings, produce, and supplies.'],
-  [A[12], C[16], 'Lake Shore CC Spring Semester Contract',        'closed_won',  42000,  100, '2026-01-20', 'Renewed semester contract — breakfast and lunch staples.'],
-  [A[16], C[21], 'Chicago Corp Catering Q1 Volume Agreement',     'closed_won',  310000, 100, '2026-01-10', 'Largest single contract this year. All categories. Quarterly rebate structure agreed.'],
-  [A[5],  C[8],  'Noodle House — Full Line Switch',               'closed_lost', 22000,  0,   '2026-02-15', 'Lost to GFS on price. Wei went with a delivered cost $0.50/case lower on most items. Follow up in 6 months.'],
-  [A[9],  C[13], 'Schaumburg Conf Ctr — Breakfast Staples',       'closed_lost', 48000,  0,   '2026-02-28', 'Lost to US Foods. Existing regional rep relationship was too strong. Keep warm.'],
-  [A[7],  C[10], 'Riverside Hotel — 2026 Annual Renewal',         'negotiation', 195000, 80,  '2026-03-31', 'Renewing annual agreement. James pushed back on cream and butter pricing — offered 3% rebate at volume.'],
-  [A[13], C[17], 'Sunrise Senior — Q2 Contract Expansion',        'negotiation', 88000,  75,  '2026-04-15', 'Adding Elmhurst location to contract. Pricing model agreed, paperwork in review.'],
-  [A[3],  C[5],  'Café Lumière — Protein & Produce Conversion',   'proposal',    36000,  55,  '2026-04-30', 'Proposal submitted. Pierre comparing our salmon and chicken pricing vs Sysco. Strong quality advantage.'],
-  [A[10], C[14], 'Lincoln Elementary — District Food Contract',   'proposal',    95000,  50,  '2026-04-30', 'Formal proposal submitted after tasting. Sandra loved the chicken and produce. Board approval needed.'],
-  [A[8],  C[12], 'Grant Park Inn — Full F&B Supply Agreement',    'proposal',    172000, 55,  '2026-05-15', 'RFP response submitted. Competing with US Foods and Sysco. Our pricing is competitive on proteins.'],
-  [A[4],  C[6],  'Holy Smokes BBQ — Pilsen Location Launch',      'discovery',   28000,  25,  '2026-06-15', 'Darnell confirmed Q3 opening. Mapping out opening inventory. Big pork and beef opportunity.'],
-  [A[15], C[20], 'Elmhurst Rehab — Low-Sodium Line Trial',        'discovery',   32000,  20,  '2026-06-30', 'Frank wants to trial our low-sodium broth and modified-diet proteins for 90 days.'],
-  [A[17], C[23], 'Taste of Elegance — Premium Event Supply',      'discovery',   68000,  25,  '2026-07-31', 'Isabelle interested in premium seafood and beef for summer gala season. Sent intro deck.'],
-  [A[1],  C[2],  'Antler & Oak — Beef Upsell USDA Prime',         'prospecting', 45000,  10,  '2026-07-31', 'Brett mentioned interest in USDA Prime beef program. Need to set up tasting.'],
-  [A[11], C[15], 'Northshore District — RFP Response',            'prospecting', 580000, 10,  '2026-08-31', 'RFP expected in March. Building relationship with Greg now. Largest school district opportunity on board.'],
-  [A[14], C[19], 'Rush Medical Center — Vendor Qualification',    'prospecting', 820000, 5,   '2026-12-31', 'Initial outreach made. Long sales cycle — hospital procurement is complex. Planting seeds.'],
+// ── Opportunity Products (for cases_sold calculation) ────────────────────────
+const insertOP = db.prepare(`
+  INSERT INTO opportunity_products (opportunity_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)
+`);
+const oppProducts = [
+  // Golden Fork $84K [O[0]] — Summit Ridge + Blue Harbor + Verde Valley + American Dairy + Kraft Heinz
+  [O[0], P[1][0], 420, 89.99], // Summit Ridge Chicken Breast
+  [O[0], P[1][4], 120, 98.00], // Summit Ridge Wings
+  [O[0], P[2][0], 180, 118.00],// Blue Harbor Salmon
+  [O[0], P[3][0], 200, 22.00], // Verde Valley Romaine
+  [O[0], P[4][0], 80,  46.00], // American Dairy Cream
+  [O[0], P[0][0], 100, 44.99], // Kraft Heinz Ketchup
+  // Stadium Grill $14.8K [O[1]] — Summit Ridge + Mesa Verde + Coastal Breeze
+  [O[1], P[1][4], 60,  98.00], // Summit Ridge Wings
+  [O[1], P[1][0], 40,  89.99], // Summit Ridge Chicken
+  [O[1], P[10][4],20,  24.00], // Mesa Verde Buffalo Sauce
+  [O[1], P[20][0],15,  42.00], // Coastal Breeze Tortilla Chips
+  [O[1], P[0][0], 10,  44.99], // Kraft Heinz Ketchup
+  // Lake Shore CC $42K [O[2]] — Summit Ridge + Golden Fields + American Dairy + Mesa Verde
+  [O[2], P[1][0], 200, 89.99], // Summit Ridge Chicken
+  [O[2], P[9][0], 120, 19.99], // Golden Fields Penne
+  [O[2], P[9][3], 80,  42.00], // Golden Fields Jasmine Rice
+  [O[2], P[4][1], 60,  88.00], // American Dairy Mozzarella
+  [O[2], P[10][0],40,  29.00], // Mesa Verde Marinara
+  [O[2], P[0][2], 30,  28.50], // Kraft Heinz Ranch
+  // Chicago Corp Catering $310K [O[3]] — All major manufacturers
+  [O[3], P[1][0], 800, 89.99], // Summit Ridge Chicken
+  [O[3], P[1][2], 400, 54.99], // Summit Ridge Ground Beef
+  [O[3], P[1][3], 200, 198.00],// Summit Ridge Strip Loin
+  [O[3], P[2][0], 300, 118.00],// Blue Harbor Salmon
+  [O[3], P[2][1], 200, 124.00],// Blue Harbor Shrimp
+  [O[3], P[3][0], 400, 22.00], // Verde Valley Romaine
+  [O[3], P[4][1], 200, 88.00], // American Dairy Mozzarella
+  [O[3], P[4][2], 150, 98.00], // American Dairy Butter
+  [O[3], P[5][2], 100, 62.00], // Heartland Pork Belly
+  [O[3], P[9][0], 200, 19.99], // Golden Fields Penne
+  [O[3], P[0][0], 150, 44.99], // Kraft Heinz Ketchup
+  [O[3], P[0][2], 100, 28.50], // Kraft Heinz Ranch
+  [O[3], P[0][5], 80,  78.00], // Kraft Heinz Cream Cheese
+  [O[3], P[10][0],120, 29.00], // Mesa Verde Marinara
+  [O[3], P[6][5], 200, 36.00], // Pacific Coast Dinner Rolls
+  [O[3], P[7][8], 300, 18.00], // Alpine Shoestring Fries
 ];
+oppProducts.forEach(r => insertOP.run(...r));
+console.log(`✓ ${oppProducts.length} opportunity-product links (cases sold data)`);
 
-const insertedOpps = oppRows.map(row => insertOpp.run(...row).lastInsertRowid);
-const O = insertedOpps;
-console.log(`✓ Inserted ${insertedOpps.length} opportunities`);
-
-// ─── Activities ───────────────────────────────────────────────────────────────
-const insertActivity = db.prepare(`
-  INSERT INTO activities (account_id, contact_id, opportunity_id, type, subject, description, outcome, activity_date, duration_minutes)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+// ── Activities (programmatic — ~5–15 per manufacturer) ───────────────────────
+const insertAct = db.prepare(`
+  INSERT INTO activities (account_id, contact_id, type, subject, description, outcome, activity_date, duration_minutes)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`);
+const insertAP = db.prepare(`
+  INSERT INTO activity_products (activity_id, product_id) VALUES (?, ?)
 `);
 
-const activityRows = [
-  [A[0], C[0], O[0], 'visit',  'Annual renewal review at Golden Fork',         'Met with Maria at the restaurant to review 2025 performance and discuss 2026 pricing. Showed her YoY usage report — protein spend up 12%.', 'Agreed on 2.5% price increase, renewed annual contract', '2026-01-08', 90],
-  [A[2], C[4], O[1], 'call',   'Stadium Grill — pre-opening order confirmation','Confirmed full opening inventory list with Tony. He added 10 cases of wings and 5 cases of nacho toppings to the order.', 'Order confirmed and placed', '2026-01-28', 30],
-  [A[12],C[16],O[2], 'email',  'Sent spring semester renewal pricing',          'Emailed Tanya the updated pricing sheet for the spring semester. Included volume discount schedule.', 'Tanya accepted pricing, sent PO same day', '2026-01-14', 0],
-  [A[16],C[21],O[3], 'visit',  'Q1 contract signing — Chicago Corp Catering',  'In-person meeting at their Oakbrook Terrace office. Signed the Q1 agreement with quarterly rebate structure. Largest deal of the year.', 'Contract signed. First delivery Jan 13.', '2026-01-09', 120],
-  [A[5], C[8], O[4], 'call',   'Noodle House — lost deal debrief',             'Wei explained they went with GFS on price. The $0.50/case difference on bulk items added up to ~$1,800/year. Not worth switching for him at this time.', 'Will follow up in 6 months. Asked to stay in touch.', '2026-02-20', 20],
-  [A[0], C[0], null, 'visit',  'Monthly account check-in — Golden Fork',       'Stopped by during mid-week prep. Maria flagged that shrimp quality from last 2 deliveries was not up to par. Checked lot numbers.', 'Escalated quality issue to our warehouse team. Replacement cases shipped same week.', '2026-02-12', 60],
-  [A[0], C[1], null, 'call',   'Spoke with Dario re: spring menu changes',     'Dario is adding a halibut special in April. Asked about pricing on cod vs halibut portions.', 'Sent halibut quote, also offered cod as cost-saving alternative', '2026-03-04', 15],
-  [A[2], C[4], null, 'visit',  'Game day volume review — Stadium Grill',       'Visited during lunch to observe kitchen flow. Wings and chicken nachos are flying. Tony wants to increase standing order by 25% through the playoffs.', 'Adjusted standing order. Tony very happy with quality and delivery reliability.', '2026-02-18', 45],
-  [A[7], C[11],null, 'email',  'Sent banquet product request — Riverside Hotel','Sophie reached out for a holiday banquet in March for 350 guests. Sent quote for 40 cases salmon, 20 cases chicken, produce package.', 'Quote accepted, order placed for March 8 delivery.', '2026-02-25', 0],
-  [A[13],C[17],null, 'visit',  'Quarterly business review — Sunrise Senior',   'QBR with Robert at the Naperville location. Reviewed Q4 2025 performance, delivery scorecard, and category spend. All metrics green.', 'Robert very satisfied. Opened door to Elmhurst location expansion.', '2026-01-22', 90],
-  [A[13],C[18],null, 'call',   'Priya — Naperville delivery schedule change',  'Priya needs delivery moved from Tuesdays to Mondays starting April due to new menu planning cycle.', 'Updated delivery schedule in system. Confirmed with logistics.', '2026-03-05', 15],
-  [A[16],C[21],null, 'visit',  'Monthly volume review — Chicago Corp Catering','Monthly check-in with Linda. Volume tracking 8% above contract baseline — approaching rebate tier 2 threshold.', 'Linda wants to review Q2 menu rotation to ensure we can support new event types.', '2026-02-06', 60],
-  [A[16],C[22],null, 'call',   'Derek — logistics issue with Route 4 deliveries','Derek called about a missed delivery window on Route 4. One truck arrived 2 hours late on Feb 19.', 'Escalated to our dispatch team. Driver routing issue resolved. No missed deliveries since.', '2026-02-22', 20],
-  [A[6], C[9], null, 'call',   'Lakeshore Grill — spring/summer prep call',   'Amanda is ramping up for the tourist season. Wants to increase produce standing order by 30% from May through September.', 'Adjusted summer standing order. Sent updated pricing for the season.', '2026-03-07', 25],
-  [A[7], C[10],O[6], 'call',   'Started 2026 renewal conversation — Riverside','James reached out in late January to begin the renewal discussion. Sent last year\'s pricing plus a 3% increase proposal.', 'James requested we hold cream and butter at last year\'s pricing. Sent counter.', '2026-01-29', 30],
-  [A[7], C[10],O[6], 'visit',  'Riverside — negotiation meeting',              'Met with James in his office. Went through every line item. He\'s flexible on proteins but firm on dairy.', 'Offered a 3% rebate at $200K+ annual spend to offset dairy pricing. He\'ll take it to ownership.', '2026-02-19', 75],
-  [A[7], C[10],O[6], 'email',  'Sent revised renewal proposal — Riverside',    'Emailed James the updated proposal with volume rebate structure factored in. Net effective price is 1.8% over 2025.', 'James replied positively. Awaiting legal review of contract language.', '2026-03-01', 0],
-  [A[13],C[17],O[7], 'call',   'Discussed Elmhurst location addition',         'Robert confirmed they are ready to add Elmhurst to the master contract. Needs pricing for ~$25K/month incremental volume.', 'Sent Elmhurst pricing addendum', '2026-02-14', 35],
-  [A[13],C[17],O[7], 'visit',  'On-site visit — Elmhurst location',            'Toured the Elmhurst kitchen with Priya and the Elmhurst Dietary Manager. Reviewed storage capacity and delivery access.', 'Confirmed Tuesday AM delivery window works. Addendum ready to sign.', '2026-03-03', 60],
-  [A[3], C[5], O[8], 'call',   'Cold outreach — Café Lumière',                 'Called Pierre after getting a referral from Maria at Golden Fork. Introduced ourselves. He mentioned he\'s been unhappy with Sysco\'s late deliveries.', 'Agreed to a tasting', '2026-01-18', 20],
-  [A[3], C[5], O[8], 'visit',  'Product tasting — Café Lumière',               'Brought salmon, chicken breast, romaine, and butter. Pierre was very impressed with the salmon quality and the butter. Said our chicken is better than Sysco\'s.', 'He asked for a formal pricing proposal on proteins and produce.', '2026-02-05', 90],
-  [A[3], C[5], O[8], 'email',  'Sent proposal — Café Lumière',                 'Emailed Pierre a full line proposal with our introductory pricing. Included a side-by-side comparison vs his current Sysco invoices (he shared them).', 'Pierre acknowledged receipt. Said he\'ll review with his business partner.', '2026-02-20', 0],
-  [A[3], C[5], O[8], 'call',   'Follow-up call — Café Lumière proposal',       'Pierre is still comparing. His partner is hesitant to switch mid-winter. Pierre personally wants to move forward.', 'Set a follow-up for mid-March to get a final answer.', '2026-03-01', 20],
-  [A[10],C[14],O[9], 'call',   'Lincoln Elementary — initial discovery call',  'Sandra explained their current vendor issues: inconsistent chicken quality and produce often arriving near expiration.', 'Scheduled a tasting for the kitchen team.', '2026-01-22', 30],
-  [A[10],C[14],O[9], 'visit',  'Tasting event — Lincoln Elementary kitchen',   'Brought chicken breast, ground beef, romaine, and fruits. Cafeteria staff were very positive. Two staff members asked if we were hiring.', 'Sandra is excited. Said she\'ll bring proposal to the school board in February.', '2026-02-04', 120],
-  [A[10],C[14],O[9], 'email',  'Submitted formal proposal — Lincoln Elem.',    'Sent formal proposal including pricing, delivery schedule, references, and insurance certificate for district compliance.', 'Sandra confirmed receipt. Board meeting scheduled for March 18.', '2026-02-17', 0],
-  [A[10],C[14],O[9], 'call',   'Follow-up after board meeting — Lincoln',      'Sandra confirmed the board was positive but wants one more competing quote before deciding. Budget approval expected by April.', 'Maintaining top position. Sandra personally advocates for us.', '2026-03-20', 15],
-  [A[8], C[12],O[10],'call',   'Grant Park Inn — introductory call',           'Reached out to Marcus after seeing their RFP posted. Introduced our company and track record with Riverside Hotel as a reference.', 'Marcus invited us to submit a proposal. RFP deadline Feb 28.', '2026-02-10', 25],
-  [A[8], C[12],O[10],'email',  'Submitted RFP response — Grant Park Inn',      'Submitted full RFP response with pricing, case studies, references, delivery metrics, and our food safety program overview.', 'Marcus acknowledged receipt. Decision expected mid-April.', '2026-02-28', 0],
-  [A[4], C[6], O[11],'call',   'Holy Smokes — Pilsen location discovery call', 'Darnell confirmed the Pilsen location is signing their lease. Opening target is July. He expects similar volume to the existing location.', 'Will need opening inventory by June 15. Sent initial product list to review.', '2026-02-26', 40],
-  [A[15],C[20],O[12],'visit',  'Introductory visit — Elmhurst Rehabilitation', 'Met Frank at the facility. Toured the kitchen. He showed us their current low-sodium menu. We have most of what they need.', 'Frank wants to trial low-sodium broth, modified chicken, and a produce package.', '2026-02-19', 75],
-  [A[17],C[23],O[13],'call',   'Cold outreach — Taste of Elegance Events',     'Called Isabelle based on a referral from the Riverside Hotel banquet team. She does 40–50 high-end events/year.', 'Isabelle interested. Asked for our premium protein catalog. Sent it same day.', '2026-02-24', 20],
-  [A[1], C[2], O[14],'visit',  'Antler & Oak — chef relationship visit',       'Dropped off samples of our USDA Choice strip loin and ribeye. Brett compared them side-by-side with his current supplier. Ours won on marbling.', 'Brett wants to discuss a USDA Prime trial program.', '2026-03-06', 60],
-  [A[11],C[15],O[15],'call',   'Northshore District — intro conversation',     'Called Greg to introduce ourselves ahead of the expected RFP. He was receptive. Said the board is pushing for better pricing this cycle.', 'Greg agreed to meet for lunch. Scheduled for March 25.', '2026-03-08', 20],
-  [A[14],C[19],O[16],'email',  'Rush Medical Center — initial outreach email', 'Sent intro email to Dr. Park\'s office with our healthcare-specific capabilities deck. Highlighted our food safety, HACCP compliance, and hospital-grade low-sodium options.', 'No reply yet. Will follow up with a call in 2 weeks.', '2026-03-01', 0],
-  [A[6], C[9], null, 'visit',  'Delivered summer menu samples — Lakeshore',    'Amanda was testing new summer dishes. We provided sample cases of shrimp, mixed greens, and fresh salmon ahead of their May menu launch.', 'Amanda loved the shrimp. Likely to double standing order for summer.', '2026-03-10', 45],
-  [A[1], C[3], null, 'call',   'Antler & Oak — billing question with Natalie', 'Natalie called about a credit memo from January. Resolved within the call — invoice had a data entry error on case count.', 'Issued corrected invoice. Natalie happy with quick resolution.', '2026-02-27', 15],
-  [A[4], C[7], null, 'call',   'Holy Smokes existing location — standing order','Keisha called to increase chicken wing standing order. Game season driving big volume.', 'Increased standing order from 8 to 14 cases/week through March.', '2026-03-02', 10],
+// Activity templates: [type, subject_tpl, outcome_tpl, duration]
+const tpls = [
+  ['visit','Product tasting at {acct}','Strong interest in {p1} and {p2}. Follow-up scheduled.',90],
+  ['call','Follow-up call — {acct}','{p1} pricing confirmed. Will place order next week.',20],
+  ['visit','Sales call — {acct}','Presented {p1} and {p2}. Chef asked for samples.',60],
+  ['email','Sent product sheet — {acct}','{p1} catalog and pricing sent. Awaiting response.',0],
+  ['visit','Account check-in — {acct}','Reviewed current usage. Good opportunity to expand {p1} volume.',45],
+  ['call','Outreach — {acct}','Introduced {p1} line. Scheduled a tasting.',15],
+  ['demo','Chef demo — {acct}','Cooked {p1} and {p2} live. Very positive reaction.',120],
+  ['visit','Quarterly review — {acct}','Reviewed YTD usage. {p1} up 15% vs prior year.',90],
 ];
 
-const insertedActivities = activityRows.map(row => insertActivity.run(...row).lastInsertRowid);
-const Act = insertedActivities;
-console.log(`✓ Inserted ${insertedActivities.length} activities`);
+// Months spread across 2026-01 through 2026-03 for realistic data
+const dates2026 = ['2026-01-08','2026-01-14','2026-01-22','2026-01-29',
+                   '2026-02-05','2026-02-12','2026-02-19','2026-02-26',
+                   '2026-03-04','2026-03-08','2026-03-12','2026-03-18','2026-03-25'];
 
-// ─── Activity Products (products shown/discussed in sales calls) ──────────────
-const insertActProduct = db.prepare(`
-  INSERT INTO activity_products (activity_id, product_id, notes) VALUES (?, ?, ?)
-`);
+// How many activities per manufacturer tier
+const actsByTier = { KH: 15, '1': 12, '2': 8, '3': 5 };
+// Which accounts to visit for each manufacturer (cycle through)
+const acctPool = [A[0],A[1],A[2],A[6],A[7],A[8],A[12],A[13],A[16],A[17],A[3],A[4],A[9],A[10]];
+const contactPool = [C[0],C[2],C[4],C[9],C[10],C[12],C[16],C[17],C[21],C[23],C[5],C[6],C[13],C[14]];
 
-// Link products shown during visits and calls
-const actProductRows = [
-  // Annual renewal at Golden Fork (Act[0]) — proteins and produce reviewed
-  [Act[0], P[0], 'Renewed IQF chicken — main protein'],
-  [Act[0], P[8], 'Reviewed salmon pricing for spring menu'],
-  [Act[0], P[11],'Romaine hearts standing order confirmed'],
-  // Tasting at Café Lumière (Act[20]) — key demo
-  [Act[20], P[8],  'Harbor Fresh salmon — Pierre loved it'],
-  [Act[20], P[0],  'Prairie Farms chicken breast — beat Sysco quality'],
-  [Act[20], P[11], 'Sunrise Valley romaine hearts'],
-  [Act[20], P[17], 'Continental Dairy butter — very impressed'],
-  // Tasting at Lincoln Elementary (Act[24])
-  [Act[24], P[0],  'Chicken breast IQF — cafeteria staff impressed'],
-  [Act[24], P[3],  'Ground beef for burgers'],
-  [Act[24], P[11], 'Romaine hearts for salad bar'],
-  // Visit at Antler & Oak (Act[32])
-  [Act[32], P[4],  'USDA Choice strip loin — Brett loved the marbling'],
-  [Act[32], P[3],  'Ground beef 80/20 — compared to current supplier'],
-  // Elmhurst Rehab intro visit (Act[30])
-  [Act[30], P[20], 'Low-sodium chicken broth — key product for their menu'],
-  [Act[30], P[0],  'Chicken breast IQF for modified-diet plates'],
-  [Act[30], P[11], 'Romaine for salads'],
-  // Chicago Corp Catering contract signing (Act[3])
-  [Act[3], P[0],  'Full protein line reviewed'],
-  [Act[3], P[8],  'Salmon for corporate events'],
-  [Act[3], P[15], 'Heavy cream — kitchen staple'],
-  [Act[3], P[21], 'Canola oil — bulk item in contract'],
-  // Lakeshore Grill summer samples (Act[35])
-  [Act[35], P[9],  'Shrimp — Amanda loved it'],
-  [Act[35], P[13], 'Mixed salad greens'],
-  [Act[35], P[8],  'Salmon fillet for summer menu'],
-  // Game day review at Stadium Grill (Act[7])
-  [Act[7], P[1],  'Chicken wings — 25% order increase'],
-  [Act[7], P[0],  'Chicken breast for nachos'],
-  // QBR at Sunrise Senior (Act[9])
-  [Act[9], P[0],  'Chicken breast — top seller at all 3 locations'],
-  [Act[9], P[20], 'Low-sodium broth — dietary compliance'],
-  [Act[9], P[11], 'Romaine hearts'],
-];
+let totalActs = 0;
+for (let mi = 0; mi < M.length; mi++) {
+  const mfr = mfrData[mi];
+  const tier = mfr[1];
+  const numActs = actsByTier[tier] || 5;
+  const prods = P[mi]; // products for this manufacturer
 
-actProductRows.forEach(row => insertActProduct.run(...row));
-console.log(`✓ Inserted ${actProductRows.length} activity-product links`);
+  for (let ai = 0; ai < numActs; ai++) {
+    const acctIdx = ai % acctPool.length;
+    const tpl = tpls[ai % tpls.length];
+    const date = dates2026[ai % dates2026.length];
+    const p0 = prods[ai % prods.length];
+    const p1 = prods[(ai + 2) % prods.length];
+    const acctId = acctPool[acctIdx];
+    const contId = contactPool[acctIdx];
 
-// ─── Campaigns ────────────────────────────────────────────────────────────────
-const insertCampaign = db.prepare(`
+    const actId = insertAct.run(
+      acctId, contId, tpl[0],
+      tpl[1].replace('{acct}', mfr[0]),
+      `Presented ${mfr[0]} products to account. Focused on key items from their line.`,
+      tpl[2].replace('{p1}', productsByMfr[mi][ai % prods.length][0]).replace('{p2}', productsByMfr[mi][(ai + 2) % prods.length][0]),
+      date, tpl[3]
+    ).lastInsertRowid;
+
+    // Link 2 products per activity
+    insertAP.run(actId, p0);
+    if (p0 !== p1) insertAP.run(actId, p1);
+    totalActs++;
+  }
+}
+console.log(`✓ ${totalActs} activities with product links`);
+
+// ── Campaigns (1–3 per manufacturer) ─────────────────────────────────────────
+const insertCamp = db.prepare(`
   INSERT INTO campaigns (name, type, subject, description, status, sent_date, manufacturer_id)
   VALUES (?, ?, ?, ?, ?, ?, ?)
 `);
-
-const campaignRows = [
-  ['Spring Protein Promo — Prairie Farms',    'email',   'New Spring Pricing on Chicken & Beef',    'Announced new spring pricing on IQF chicken, ground beef, and strip loin to all restaurant accounts. Highlighted Prairie Farms quality story.', 'sent', '2026-02-15', M[0]],
-  ['Harbor Fresh Seafood Intro',              'email',   'Introducing Harbor Fresh Seafood Line',   'Intro email for Harbor Fresh salmon, shrimp, and cod. Targeted hotel and upscale restaurant accounts. Included quality specs and pricing sheet.', 'sent', '2026-01-20', M[1]],
-  ['Low-Sodium Healthcare Line — Great Plains','flyer',  'New Low-Sodium Products for Healthcare',  'Flyer featuring Great Plains Pantry low-sodium broth and dry goods. Targeted all healthcare and senior living accounts.', 'sent', '2026-02-28', M[4]],
-  ['Continental Dairy Spring Dairy Push',    'email',   'Premium Butter & Cream — New Pricing',    'Spring campaign featuring Continental Dairy Grade AA butter and heavy cream. Targeted hotels, upscale restaurants, and catering accounts.', 'sent', '2026-03-01', M[3]],
-  ['Summer Produce Preview — Sunrise Valley', 'email',  'Summer Produce Preview: Fresh & Ready',   'Draft campaign for summer produce featuring romaine, salad greens, and seasonal items. Target all active restaurant and catering accounts.', 'draft', null, M[2]],
-  ['Prairie Farms USDA Prime Trial Program', 'email',   'New: USDA Prime Beef Trial for Q2',       'Targeted email to steakhouse and premium restaurant accounts about USDA Prime beef trial program. Building interest ahead of Q2 launch.', 'draft', null, M[0]],
-];
-
-const insertedCampaigns = campaignRows.map(row => insertCampaign.run(...row).lastInsertRowid);
-const Cam = insertedCampaigns;
-console.log(`✓ Inserted ${insertedCampaigns.length} campaigns`);
-
-// ─── Campaign Recipients ──────────────────────────────────────────────────────
-const insertRecipient = db.prepare(`
-  INSERT INTO campaign_recipients (campaign_id, account_id, contact_id, status, sent_at)
-  VALUES (?, ?, ?, ?, ?)
+const insertRecip = db.prepare(`
+  INSERT INTO campaign_recipients (campaign_id, account_id, contact_id, status, sent_at) VALUES (?, ?, ?, ?, ?)
 `);
 
-// Spring Protein Promo (Cam[0]) — sent to restaurant customers
-const springProteinRecipients = [
-  [Cam[0], A[0], C[0], 'opened', '2026-02-15T09:00:00Z'],
-  [Cam[0], A[1], C[2], 'opened', '2026-02-15T09:00:00Z'],
-  [Cam[0], A[2], C[4], 'sent',   '2026-02-15T09:00:00Z'],
-  [Cam[0], A[3], C[5], 'opened', '2026-02-15T09:00:00Z'],
-  [Cam[0], A[4], C[6], 'sent',   '2026-02-15T09:00:00Z'],
-  [Cam[0], A[6], C[9], 'opened', '2026-02-15T09:00:00Z'],
-  [Cam[0], A[16],C[21],'opened', '2026-02-15T09:00:00Z'],
+const campTemplates = [
+  (mfr) => [`${mfr} — Spring 2026 Intro`, 'email', `Introducing ${mfr} to Your Menu`, `Spring intro campaign for ${mfr} product line. Targeted active restaurant and hotel accounts.`, 'sent', '2026-01-28'],
+  (mfr) => [`${mfr} — Featured Products`, 'flyer', `Featured Items: ${mfr}`, `Flyer highlighting top 3 SKUs from ${mfr}. Distributed to purchasing contacts.`, 'sent', '2026-02-18'],
+  (mfr) => [`${mfr} — Q2 Promotion`, 'email', `Q2 Pricing & Promos — ${mfr}`, `Q2 promotional pricing on ${mfr} top sellers. Draft — pending final pricing approval.`, 'draft', null],
 ];
 
-// Harbor Fresh Seafood Intro (Cam[1]) — hotels + upscale restaurants
-const harborRecipients = [
-  [Cam[1], A[7], C[10],'opened', '2026-01-20T09:00:00Z'],
-  [Cam[1], A[8], C[12],'sent',   '2026-01-20T09:00:00Z'],
-  [Cam[1], A[0], C[0], 'opened', '2026-01-20T09:00:00Z'],
-  [Cam[1], A[3], C[5], 'opened', '2026-01-20T09:00:00Z'],
-  [Cam[1], A[17],C[23],'sent',   '2026-01-20T09:00:00Z'],
-];
+// Target account lists per campaign type
+const restaurantAccts = [A[0],A[1],A[2],A[3],A[6]];
+const hotelCateringAccts = [A[7],A[8],A[9],A[16],A[17]];
+const allAccts = [...restaurantAccts, ...hotelCateringAccts, A[12], A[13]];
+const restaurantContacts = [C[0],C[2],C[4],C[5],C[9]];
+const hotelContacts = [C[10],C[12],C[13],C[21],C[23]];
+const allContacts = [...restaurantContacts, ...hotelContacts, C[16], C[17]];
 
-// Low-Sodium Healthcare (Cam[2]) — healthcare accounts
-const healthcareRecipients = [
-  [Cam[2], A[13],C[17],'opened', '2026-02-28T09:00:00Z'],
-  [Cam[2], A[14],C[19],'sent',   '2026-02-28T09:00:00Z'],
-  [Cam[2], A[15],C[20],'opened', '2026-02-28T09:00:00Z'],
-];
+let totalCamps = 0;
+for (let mi = 0; mi < M.length; mi++) {
+  const mfrName = mfrData[mi][0];
+  const tier = mfrData[mi][1];
+  // KH gets 3, Tier 1 gets 2, Tier 2/3 gets 1
+  const numCamps = tier === 'KH' ? 3 : tier === '1' ? 2 : 1;
 
-// Continental Dairy push (Cam[3]) — hotels + upscale restaurants + catering
-const dairyRecipients = [
-  [Cam[3], A[7], C[10],'opened', '2026-03-01T09:00:00Z'],
-  [Cam[3], A[8], C[12],'sent',   '2026-03-01T09:00:00Z'],
-  [Cam[3], A[0], C[0], 'opened', '2026-03-01T09:00:00Z'],
-  [Cam[3], A[3], C[5], 'sent',   '2026-03-01T09:00:00Z'],
-  [Cam[3], A[16],C[21],'opened', '2026-03-01T09:00:00Z'],
-  [Cam[3], A[17],C[23],'sent',   '2026-03-01T09:00:00Z'],
-];
+  for (let ci = 0; ci < numCamps; ci++) {
+    const [name, type, subject, desc, status, sentDate] = campTemplates[ci % campTemplates.length](mfrName);
+    const campId = insertCamp.run(name, type, subject, desc, status, sentDate, M[mi]).lastInsertRowid;
 
-[...springProteinRecipients, ...harborRecipients, ...healthcareRecipients, ...dairyRecipients]
-  .forEach(row => insertRecipient.run(...row));
-console.log(`✓ Inserted campaign recipients`);
+    if (status === 'sent') {
+      // Add recipients
+      const targAccts = ci % 2 === 0 ? allAccts : restaurantAccts;
+      const targConts = ci % 2 === 0 ? allContacts : restaurantContacts;
+      targAccts.forEach((aId, idx) => {
+        const recipStatus = Math.random() > 0.4 ? 'opened' : 'sent';
+        insertRecip.run(campId, aId, targConts[idx] || null, recipStatus, '2026-02-15T09:00:00Z');
+      });
+    }
+    totalCamps++;
+  }
+}
+console.log(`✓ ${totalCamps} campaigns`);
 
-// ─── Trade Shows ──────────────────────────────────────────────────────────────
-const insertTradeShow = db.prepare(`
+// ── Trade Shows (3) ───────────────────────────────────────────────────────────
+const insertTS = db.prepare(`
   INSERT INTO trade_shows (name, distributor_id, location, show_date, description, notes)
   VALUES (?, ?, ?, ?, ?, ?)
 `);
+const insertTSA = db.prepare(`INSERT INTO trade_show_attendees (trade_show_id, account_id, contact_id) VALUES (?, ?, ?)`);
+const insertTSP = db.prepare(`INSERT INTO trade_show_products (trade_show_id, product_id, manufacturer_id) VALUES (?, ?, ?)`);
 
-const tradeShowRows = [
-  [
-    'Sysco Chicago Spring Showcase 2026',
-    D[0],
-    'Rosemont Convention Center, Rosemont IL',
-    '2026-03-18',
-    'Annual spring vendor showcase hosted by Sysco Chicago. Over 80 operators in attendance. Key opportunity to demo Prairie Farms proteins and Harbor Fresh seafood line.',
-    '35 operators attended. Strong interest in chicken and salmon. Several leads generated.'
-  ],
-  [
-    'US Foods Midwest Food Show',
-    D[1],
-    'Chicago Marriott O\'Hare, Chicago IL',
-    '2026-02-06',
-    'US Foods bi-annual food show. Healthcare and school-focused operators in attendance. Great Plains Pantry low-sodium line was the highlight.',
-    '22 operators attended. Great Plains Pantry low-sodium broth got significant interest from healthcare accounts.'
-  ],
-  [
-    'Performance Food Group Suburban Showcase',
-    D[3],
-    'Drury Lane, Oakbrook Terrace IL',
-    '2026-04-15',
-    'Smaller regional show with PFG operators. Focus on premium proteins and seasonal produce. Continental Dairy and Sunrise Valley to be featured.',
-    'Scheduled — invitations sent to 40 operators. Expected 25-30 attendees.'
-  ],
-];
+const [TS0, TS1, TS2] = [
+  ['Sysco Chicago Spring Showcase 2026', D[0], 'Rosemont Convention Center, Rosemont IL', '2026-03-18',
+   'Annual spring showcase. 35 operators attended. Full multi-line presentation.', 'Strong interest across Kraft Heinz, Summit Ridge, and Blue Harbor lines.'],
+  ['US Foods Midwest Food Show', D[1], "Chicago Marriott O'Hare, Chicago IL", '2026-02-06',
+   'Healthcare and school-focused operators. Golden Fields and Frontier Natural Foods highlighted.', '22 operators attended. Great Plains interest in natural and grain lines.'],
+  ['Performance Food Group Suburban Showcase', D[3], 'Drury Lane, Oakbrook Terrace IL', '2026-04-15',
+   'Regional show with PFG operators. Premium proteins, specialty dairy, and desserts featured.', 'Scheduled — 40 operators invited. Heartland, Olympia, and Colonial Pastry to demo.'],
+].map(r => insertTS.run(...r).lastInsertRowid);
 
-const insertedShows = tradeShowRows.map(row => insertTradeShow.run(...row).lastInsertRowid);
-const TS = insertedShows;
-console.log(`✓ Inserted ${insertedShows.length} trade shows`);
+// Sysco show attendees + products (featuring KH, Summit Ridge, Blue Harbor, Verde Valley, American Dairy)
+[[A[0],C[0]],[A[1],C[2]],[A[2],C[4]],[A[3],C[5]],[A[6],C[9]],[A[7],C[11]],[A[8],C[12]]].forEach(([a,c]) => insertTSA.run(TS0, a, c));
+[[P[0][0],M[0]],[P[0][6],M[0]],[P[1][0],M[1]],[P[1][4],M[1]],[P[2][0],M[2]],[P[2][1],M[2]],[P[3][0],M[3]],[P[4][2],M[4]]].forEach(([p,m]) => insertTSP.run(TS0, p, m));
 
-// ─── Trade Show Attendees ─────────────────────────────────────────────────────
-const insertTSAttendee = db.prepare(`
-  INSERT INTO trade_show_attendees (trade_show_id, account_id, contact_id, notes) VALUES (?, ?, ?, ?)
-`);
+// US Foods show attendees + products (featuring KH, Golden Fields, Frontier, Clearwater)
+[[A[12],C[16]],[A[13],C[17]],[A[14],C[19]],[A[10],C[14]],[A[15],C[20]]].forEach(([a,c]) => insertTSA.run(TS1, a, c));
+[[P[0][0],M[0]],[P[9][0],M[9]],[P[9][3],M[9]],[P[19][0],M[19]],[P[8][1],M[8]]].forEach(([p,m]) => insertTSP.run(TS1, p, m));
 
-// Sysco Spring Showcase (TS[0]) attendees
-const syscoAttendees = [
-  [TS[0], A[0], C[0], 'Maria stopped by twice — very interested in new salmon portions'],
-  [TS[0], A[2], C[4], null],
-  [TS[0], A[3], C[5], 'Pierre attended — great conversation about converting from Sysco'],
-  [TS[0], A[6], C[9], null],
-  [TS[0], A[7], C[11],'Sophie brought two of her banquet chefs to taste proteins'],
-  [TS[0], A[8], C[12],'Marcus attended solo — compared us to his current supplier at the booth'],
-  [TS[0], A[1], C[2], 'Brett was very engaged with the USDA Choice strip loin display'],
-];
+// PFG show (featuring Heartland, Olympia, Colonial Pastry, Pacific Coast)
+[[A[7],C[10]],[A[16],C[21]],[A[17],C[23]],[A[9],C[13]]].forEach(([a,c]) => insertTSA.run(TS2, a, c));
+[[P[5][0],M[5]],[P[5][6],M[5]],[P[11][0],M[11]],[P[11][3],M[11]],[P[17][0],M[17]],[P[6][1],M[6]]].forEach(([p,m]) => insertTSP.run(TS2, p, m));
 
-// US Foods Food Show (TS[1]) attendees
-const usFoodsAttendees = [
-  [TS[1], A[13],C[17],'Robert brought Priya — both very interested in low-sodium line'],
-  [TS[1], A[14],C[19],'Dr. Park\'s office sent a procurement rep'],
-  [TS[1], A[15],C[20],'Frank came with his head cook'],
-  [TS[1], A[10],C[14],'Sandra attended — loved the chicken and broth samples'],
-  [TS[1], A[12],C[16],'Tanya attended alone'],
-];
+console.log('✓ 3 trade shows with attendees and products');
 
-[...syscoAttendees, ...usFoodsAttendees].forEach(row => insertTSAttendee.run(...row));
-console.log(`✓ Inserted trade show attendees`);
-
-// ─── Trade Show Products ──────────────────────────────────────────────────────
-const insertTSProduct = db.prepare(`
-  INSERT INTO trade_show_products (trade_show_id, product_id, manufacturer_id, notes) VALUES (?, ?, ?, ?)
-`);
-
-// Sysco Spring Showcase products
-const syscoProducts = [
-  [TS[0], P[0],  M[0], 'Chicken breast IQF — most popular sample'],
-  [TS[0], P[1],  M[0], 'Jumbo wings — crowd pleaser'],
-  [TS[0], P[4],  M[0], 'USDA Choice strip loin display'],
-  [TS[0], P[8],  M[1], 'Harbor Fresh salmon — premium demo station'],
-  [TS[0], P[9],  M[1], 'Shrimp 16/20 — cooked to order samples'],
-  [TS[0], P[11], M[2], 'Romaine hearts display'],
-  [TS[0], P[17], M[3], 'Continental Dairy butter — pastry chef demo'],
-];
-
-// US Foods Show products
-const usFoodsProducts = [
-  [TS[1], P[20], M[4], 'Low-sodium broth — key featured product for healthcare'],
-  [TS[1], P[0],  M[0], 'Chicken breast — modified diet demo'],
-  [TS[1], P[11], M[2], 'Romaine hearts'],
-  [TS[1], P[18], M[4], 'Penne rigate for school menus'],
-];
-
-[...syscoProducts, ...usFoodsProducts].forEach(row => insertTSProduct.run(...row));
-console.log(`✓ Inserted trade show products`);
-
-// ─── Goals ────────────────────────────────────────────────────────────────────
+// ── Goals ─────────────────────────────────────────────────────────────────────
 const insertGoal = db.prepare(`
-  INSERT INTO goals (manufacturer_id, goal_type, period, target_value, notes)
-  VALUES (?, ?, ?, ?, ?)
+  INSERT INTO goals (manufacturer_id, goal_type, period, target_value, notes) VALUES (?, ?, ?, ?, ?)
 `);
 
-const goalRows = [
-  // Overall 2026 goals (no manufacturer)
-  [null, 'sales_calls',  '2026', 150, 'Target 150 in-person sales calls + demos for 2026'],
-  [null, 'emails_sent',  '2026', 50,  'Target 50 email touchpoints (activities + campaigns) for 2026'],
-  [null, 'trade_shows',  '2026', 6,   'Participate in 6 distributor trade shows in 2026'],
-  [null, 'new_accounts', '2026', 10,  'Onboard 10 new active accounts in 2026'],
-  [null, 'revenue',      '2026', 1500000, 'Total closed revenue target for 2026'],
-  // Prairie Farms specific goals
-  [M[0], 'sales_calls',  '2026', 60, 'Prairie Farms: 60 sales calls featuring their products'],
-  [M[1], 'sales_calls',  '2026', 30, 'Harbor Fresh: 30 presentations of seafood line'],
-  [M[4], 'sales_calls',  '2026', 20, 'Great Plains: 20 healthcare-focused calls featuring low-sodium line'],
-];
+// Overall goals (no manufacturer)
+insertGoal.run(null, 'sales_calls', '2026', 500, 'Total sales call target across all manufacturers');
+insertGoal.run(null, 'emails_sent', '2026', 120, 'Email campaigns + individual email activities');
+insertGoal.run(null, 'trade_shows', '2026', 8,   'Distributor-hosted trade show participation');
+insertGoal.run(null, 'new_accounts', '2026', 12,  'New active accounts onboarded');
+insertGoal.run(null, 'revenue', '2026', 2500000,  'Total closed revenue target');
 
-goalRows.forEach(row => insertGoal.run(...row));
-console.log(`✓ Inserted ${goalRows.length} goals`);
+// Per-manufacturer sales call goals
+const tierGoals = { KH: 60, '1': 40, '2': 25, '3': 15 };
+for (let mi = 0; mi < M.length; mi++) {
+  const tier = mfrData[mi][1];
+  insertGoal.run(M[mi], 'sales_calls', '2026', tierGoals[tier], `${mfrData[mi][0]} sales call target for 2026`);
+}
 
-// ─── Summary ──────────────────────────────────────────────────────────────────
-const summary = db.prepare(`
-  SELECT
-    (SELECT COUNT(*) FROM manufacturers) as manufacturers,
-    (SELECT COUNT(*) FROM distributors) as distributors,
-    (SELECT COUNT(*) FROM accounts) as accounts,
-    (SELECT COUNT(*) FROM contacts) as contacts,
-    (SELECT COUNT(*) FROM products) as products,
-    (SELECT COUNT(*) FROM opportunities) as opportunities,
-    (SELECT COUNT(*) FROM activities) as activities,
-    (SELECT COUNT(*) FROM campaigns) as campaigns,
-    (SELECT COUNT(*) FROM trade_shows) as trade_shows,
+const totalGoals = 5 + M.length;
+console.log(`✓ ${totalGoals} goals (5 overall + 1 per manufacturer)`);
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+const s = db.prepare(`
+  SELECT (SELECT COUNT(*) FROM manufacturers) as mfrs,
+    (SELECT COUNT(*) FROM products) as prods,
+    (SELECT COUNT(*) FROM accounts) as accts,
+    (SELECT COUNT(*) FROM contacts) as conts,
+    (SELECT COUNT(*) FROM opportunities) as opps,
+    (SELECT COUNT(*) FROM activities) as acts,
+    (SELECT COUNT(*) FROM campaigns) as camps,
+    (SELECT COUNT(*) FROM trade_shows) as ts,
     (SELECT COUNT(*) FROM goals) as goals,
-    (SELECT COALESCE(SUM(value),0) FROM opportunities WHERE stage='closed_won') as won_revenue,
-    (SELECT COALESCE(SUM(value*probability/100.0),0) FROM opportunities WHERE stage NOT IN ('closed_won','closed_lost')) as weighted_pipeline
+    (SELECT COALESCE(SUM(op.quantity),0) FROM opportunity_products op JOIN opportunities o ON o.id = op.opportunity_id WHERE o.stage='closed_won') as total_cases,
+    (SELECT COALESCE(SUM(value),0) FROM opportunities WHERE stage='closed_won') as won_rev
 `).get();
 
-console.log('\n✅ Seed complete!\n');
-console.log(`   Manufacturers: ${summary.manufacturers}`);
-console.log(`   Distributors:  ${summary.distributors}`);
-console.log(`   Accounts:      ${summary.accounts}`);
-console.log(`   Contacts:      ${summary.contacts}`);
-console.log(`   Products:      ${summary.products}`);
-console.log(`   Opportunities: ${summary.opportunities}`);
-console.log(`   Activities:    ${summary.activities}`);
-console.log(`   Campaigns:     ${summary.campaigns}`);
-console.log(`   Trade Shows:   ${summary.trade_shows}`);
-console.log(`   Goals:         ${summary.goals}`);
-console.log(`   Closed Won:    $${Number(summary.won_revenue).toLocaleString()}`);
-console.log(`   Wtd Pipeline:  $${Math.round(summary.weighted_pipeline).toLocaleString()}`);
+console.log(`\n✅ Seed complete!`);
+console.log(`   Manufacturers:  ${s.mfrs} (1 KH + 7 Tier1 + 7 Tier2 + 6 Tier3)`);
+console.log(`   Products:       ${s.prods} (10 per manufacturer)`);
+console.log(`   Accounts:       ${s.accts}`);
+console.log(`   Contacts:       ${s.conts}`);
+console.log(`   Opportunities:  ${s.opps}`);
+console.log(`   Activities:     ${s.acts}`);
+console.log(`   Campaigns:      ${s.camps}`);
+console.log(`   Trade Shows:    ${s.ts}`);
+console.log(`   Goals:          ${s.goals}`);
+console.log(`   Cases Sold:     ${Number(s.total_cases).toLocaleString()}`);
+console.log(`   Closed Won:     $${Number(s.won_rev).toLocaleString()}`);
 console.log('');

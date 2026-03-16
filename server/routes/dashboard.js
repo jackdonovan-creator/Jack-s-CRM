@@ -3,143 +3,126 @@ const router = express.Router();
 const db = require('../db');
 
 router.get('/', (req, res) => {
-  const accountsByStatus = db.prepare(`
-    SELECT status, COUNT(*) as count FROM accounts GROUP BY status
-  `).all();
+  const year = new Date().getFullYear().toString();
 
-  const accountsByType = db.prepare(`
-    SELECT type, COUNT(*) as count FROM accounts GROUP BY type ORDER BY count DESC
-  `).all();
+  // ── Find Kraft Heinz manufacturer ID ────────────────────────────────────────
+  const kh = db.prepare(`SELECT id FROM manufacturers WHERE tier = 'KH' LIMIT 1`).get();
+  const khId = kh ? kh.id : null;
 
-  const pipeline = db.prepare(`
-    SELECT
-      stage,
-      COUNT(*) as count,
-      COALESCE(SUM(value), 0) as total_value
-    FROM opportunities
-    WHERE stage NOT IN ('closed_won', 'closed_lost')
-    GROUP BY stage
-  `).all();
+  // ── Overall summary stats ────────────────────────────────────────────────────
+  const overallGoalCalls = db.prepare(`
+    SELECT COALESCE(target_value, 0) as val FROM goals
+    WHERE manufacturer_id IS NULL AND goal_type = 'sales_calls' AND period = ? LIMIT 1
+  `).get(year);
 
-  const closedWon = db.prepare(`
-    SELECT COUNT(*) as count, COALESCE(SUM(value), 0) as total_value
-    FROM opportunities WHERE stage = 'closed_won'
+  const overallActualCalls = db.prepare(`
+    SELECT COUNT(DISTINCT a.id) as val FROM activities a
+    WHERE a.type IN ('visit','demo','call') AND strftime('%Y', a.activity_date) = ?
+  `).get(year);
+
+  const overallCasesSold = db.prepare(`
+    SELECT COALESCE(SUM(op.quantity), 0) as val
+    FROM opportunity_products op
+    JOIN opportunities o ON o.id = op.opportunity_id
+    WHERE o.stage = 'closed_won'
   `).get();
 
-  const recentActivities = db.prepare(`
-    SELECT a.*,
-      acc.name as account_name,
-      c.first_name || ' ' || c.last_name as contact_name
-    FROM activities a
-    LEFT JOIN accounts acc ON acc.id = a.account_id
-    LEFT JOIN contacts c ON c.id = a.contact_id
-    ORDER BY a.activity_date DESC, a.created_at DESC
-    LIMIT 8
-  `).all();
+  const overallCampaigns = db.prepare(`SELECT COUNT(*) as val FROM campaigns`).get();
+  const overallTradeShows = db.prepare(`SELECT COUNT(*) as val FROM trade_shows`).get();
 
-  const upcomingCloseDates = db.prepare(`
-    SELECT o.*, a.name as account_name
-    FROM opportunities o
-    JOIN accounts a ON a.id = o.account_id
-    WHERE o.stage NOT IN ('closed_won', 'closed_lost')
-      AND o.expected_close_date IS NOT NULL
-      AND o.expected_close_date >= date('now')
-    ORDER BY o.expected_close_date ASC
-    LIMIT 5
-  `).all();
+  // ── Kraft Heinz specific stats ───────────────────────────────────────────────
+  let khStats = { goal_calls: 0, actual_calls: 0, cases_sold: 0, campaigns: 0, trade_shows: 0 };
+  if (khId) {
+    const khGoal = db.prepare(`
+      SELECT COALESCE(target_value, 0) as val FROM goals
+      WHERE manufacturer_id = ? AND goal_type = 'sales_calls' AND period = ? LIMIT 1
+    `).get(khId, year);
 
-  const totals = db.prepare(`
-    SELECT
-      (SELECT COUNT(*) FROM accounts) as total_accounts,
-      (SELECT COUNT(*) FROM contacts) as total_contacts,
-      (SELECT COUNT(*) FROM opportunities WHERE stage NOT IN ('closed_won','closed_lost')) as open_opportunities,
-      (SELECT COALESCE(SUM(value * probability / 100.0), 0) FROM opportunities WHERE stage NOT IN ('closed_won','closed_lost')) as weighted_pipeline,
-      (SELECT COUNT(*) FROM manufacturers WHERE active = 1) as total_manufacturers,
-      (SELECT COUNT(*) FROM distributors WHERE active = 1) as total_distributors,
-      (SELECT COUNT(*) FROM campaigns) as total_campaigns,
-      (SELECT COUNT(*) FROM trade_shows) as total_trade_shows
-  `).get();
+    const khActual = db.prepare(`
+      SELECT COUNT(DISTINCT ap.activity_id) as val
+      FROM activity_products ap
+      JOIN products p ON p.id = ap.product_id
+      JOIN activities a ON a.id = ap.activity_id
+      WHERE p.manufacturer_id = ? AND strftime('%Y', a.activity_date) = ?
+    `).get(khId, year);
 
-  // Current year activity summary
-  const currentYear = new Date().getFullYear().toString();
-  const activitySummary = db.prepare(`
-    SELECT type, COUNT(*) as count
-    FROM activities
-    WHERE strftime('%Y', activity_date) = ?
-    GROUP BY type
-    ORDER BY count DESC
-  `).all(currentYear);
+    const khCases = db.prepare(`
+      SELECT COALESCE(SUM(op.quantity), 0) as val
+      FROM opportunity_products op
+      JOIN products p ON p.id = op.product_id
+      JOIN opportunities o ON o.id = op.opportunity_id
+      WHERE p.manufacturer_id = ? AND o.stage = 'closed_won'
+    `).get(khId);
 
-  // Goals vs actuals for current year
-  const goals = db.prepare(`
-    SELECT g.*, m.name as manufacturer_name
-    FROM goals g
-    LEFT JOIN manufacturers m ON m.id = g.manufacturer_id
-    WHERE g.period = ? AND g.manufacturer_id IS NULL
-    ORDER BY g.goal_type
-  `).all(currentYear);
+    const khCampaigns = db.prepare(`SELECT COUNT(*) as val FROM campaigns WHERE manufacturer_id = ?`).get(khId);
+    const khTS = db.prepare(`
+      SELECT COUNT(DISTINCT tsp.trade_show_id) as val
+      FROM trade_show_products tsp
+      LEFT JOIN products p ON p.id = tsp.product_id
+      WHERE tsp.manufacturer_id = ? OR p.manufacturer_id = ?
+    `).get(khId, khId);
 
-  // Compute actuals inline for dashboard (simplified)
-  const yearActuals = {
-    sales_calls: db.prepare(`SELECT COUNT(*) as val FROM activities WHERE type IN ('visit','demo','call') AND strftime('%Y', activity_date) = ?`).get(currentYear).val,
-    emails_sent: (
-      db.prepare(`SELECT COUNT(*) as val FROM activities WHERE type = 'email' AND strftime('%Y', activity_date) = ?`).get(currentYear).val +
-      db.prepare(`SELECT COUNT(*) as val FROM campaigns WHERE status = 'sent' AND strftime('%Y', sent_date) = ?`).get(currentYear).val
-    ),
-    trade_shows: db.prepare(`SELECT COUNT(*) as val FROM trade_shows WHERE strftime('%Y', show_date) = ?`).get(currentYear).val,
-    new_accounts: db.prepare(`SELECT COUNT(*) as val FROM accounts WHERE strftime('%Y', created_at) = ?`).get(currentYear).val,
-    revenue: db.prepare(`SELECT COALESCE(SUM(value), 0) as val FROM opportunities WHERE stage = 'closed_won' AND strftime('%Y', expected_close_date) = ?`).get(currentYear).val,
-  };
+    khStats = {
+      goal_calls: khGoal ? khGoal.val : 0,
+      actual_calls: khActual ? khActual.val : 0,
+      cases_sold: khCases ? khCases.val : 0,
+      campaigns: khCampaigns ? khCampaigns.val : 0,
+      trade_shows: khTS ? khTS.val : 0,
+    };
+  }
 
-  const goalsWithActuals = goals.map(g => ({
-    ...g,
-    actual_value: yearActuals[g.goal_type] || 0,
-  }));
-
-  // Top operators by opportunity value
-  const topOperators = db.prepare(`
-    SELECT a.id, a.name, a.type, a.city, a.status,
-      COUNT(DISTINCT o.id) as opportunity_count,
-      COALESCE(SUM(o.value), 0) as total_pipeline,
-      COUNT(DISTINCT act.id) as activity_count
-    FROM accounts a
-    LEFT JOIN opportunities o ON o.account_id = a.id AND o.stage NOT IN ('closed_won','closed_lost')
-    LEFT JOIN activities act ON act.account_id = a.id AND strftime('%Y', act.activity_date) = ?
-    GROUP BY a.id
-    ORDER BY total_pipeline DESC, activity_count DESC
-    LIMIT 10
-  `).all(currentYear);
-
-  // Manufacturer activity summary
+  // ── Manufacturer activity table (all 21) ─────────────────────────────────────
   const manufacturerActivity = db.prepare(`
-    SELECT m.id, m.name,
-      COUNT(DISTINCT ap.activity_id) as sales_call_count,
-      COUNT(DISTINCT c.id) as campaign_count,
-      COUNT(DISTINCT tsp.trade_show_id) as trade_show_count
+    SELECT
+      m.id,
+      m.name,
+      m.tier,
+      COALESCE((
+        SELECT target_value FROM goals
+        WHERE manufacturer_id = m.id AND goal_type = 'sales_calls' AND period = '${year}'
+        LIMIT 1
+      ), 0) AS goal_sales_calls,
+      (
+        SELECT COUNT(DISTINCT ap.activity_id)
+        FROM activity_products ap
+        JOIN products p ON p.id = ap.product_id
+        JOIN activities a ON a.id = ap.activity_id
+        WHERE p.manufacturer_id = m.id AND strftime('%Y', a.activity_date) = '${year}'
+      ) AS actual_sales_calls,
+      (
+        SELECT COALESCE(SUM(op.quantity), 0)
+        FROM opportunity_products op
+        JOIN products p ON p.id = op.product_id
+        JOIN opportunities o ON o.id = op.opportunity_id
+        WHERE p.manufacturer_id = m.id AND o.stage = 'closed_won'
+      ) AS cases_sold,
+      (
+        SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id
+      ) AS campaign_count,
+      (
+        SELECT COUNT(DISTINCT tsp.trade_show_id)
+        FROM trade_show_products tsp
+        LEFT JOIN products p ON p.id = tsp.product_id
+        WHERE tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id
+      ) AS trade_show_count
     FROM manufacturers m
-    LEFT JOIN products p ON p.manufacturer_id = m.id
-    LEFT JOIN activity_products ap ON ap.product_id = p.id
-    LEFT JOIN campaigns c ON c.manufacturer_id = m.id
-    LEFT JOIN trade_show_products tsp ON (tsp.product_id = p.id OR tsp.manufacturer_id = m.id)
     WHERE m.active = 1
-    GROUP BY m.id
-    ORDER BY sales_call_count DESC
+    ORDER BY
+      CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END,
+      m.name
   `).all();
 
   res.json({
-    totals,
-    accountsByStatus,
-    accountsByType,
-    pipeline,
-    closedWon,
-    recentActivities,
-    upcomingCloseDates,
-    activitySummary,
-    goalsWithActuals,
-    yearActuals,
-    topOperators,
+    currentYear: year,
+    summary: {
+      goal_calls: overallGoalCalls ? overallGoalCalls.val : 0,
+      actual_calls: overallActualCalls ? overallActualCalls.val : 0,
+      cases_sold: overallCasesSold ? overallCasesSold.val : 0,
+      campaigns: overallCampaigns ? overallCampaigns.val : 0,
+      trade_shows: overallTradeShows ? overallTradeShows.val : 0,
+    },
+    khStats,
     manufacturerActivity,
-    currentYear,
   });
 });
 
