@@ -15,6 +15,7 @@ router.get('/', (req, res) => {
   const qParam = parseInt(req.query.quarter);
   const quarter = [1, 2, 3, 4].includes(qParam) ? qParam : null;
   const yearInt = parseInt(year);
+  const userId = req.query.user_id ? parseInt(req.query.user_id) : null;
 
   // Build SQL snippets for filtering by year + optional quarter
   function dateCond(col) {
@@ -29,10 +30,11 @@ router.get('/', (req, res) => {
   const khId = kh ? kh.id : null;
 
   // ── Overall summary stats ───────────────────────────────────────────────────
-  // Goal calls: sum of all reps' sales_targets (matches ManagerGoals page)
+  // Goal calls: current user's sales_targets (matches ManagerGoals page)
+  const userFilter = userId ? `AND user_id = ${userId}` : '';
   const goalCallsRow = quarter
-    ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? AND quarter = ?`).get(yearInt, quarter)
-    : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ?`).get(yearInt);
+    ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? AND quarter = ? ${userFilter}`).get(yearInt, quarter)
+    : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? ${userFilter}`).get(yearInt);
 
   const actualCallsRow = db.prepare(`
     SELECT COUNT(DISTINCT id) as val FROM activities
@@ -59,8 +61,8 @@ router.get('/', (req, res) => {
   let khStats = { goal_calls: 0, actual_calls: 0, cases_sold: 0, campaigns: 0, trade_shows: 0 };
   if (khId) {
     const khGoalRow = quarter
-      ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ? AND quarter = ?`).get(khId, yearInt, quarter)
-      : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ?`).get(khId, yearInt);
+      ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ? AND quarter = ? ${userFilter}`).get(khId, yearInt, quarter)
+      : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ? ${userFilter}`).get(khId, yearInt);
 
     const khActualRow = db.prepare(`
       SELECT COUNT(DISTINCT ap.activity_id) as val
@@ -118,8 +120,8 @@ router.get('/', (req, res) => {
     : `AND strftime('%Y', ts.show_date) = '${year}'`;
 
   const qGoal = quarter
-    ? `AND year = ${yearInt} AND quarter = ${quarter}`
-    : `AND year = ${yearInt}`;
+    ? `AND year = ${yearInt} AND quarter = ${quarter} ${userFilter}`
+    : `AND year = ${yearInt} ${userFilter}`;
 
   const manufacturerActivity = db.prepare(`
     SELECT

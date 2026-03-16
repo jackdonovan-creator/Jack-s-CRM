@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
 
 const YEARS = [2025, 2026, 2027];
 const QUARTERS = [
@@ -67,14 +68,16 @@ export default function Dashboard() {
   const [quarter, setQuarter] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { currentUser } = useUser();
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (!currentUser) return;
     setLoading(true);
-    const params = { year };
+    const params = { year, user_id: currentUser.id };
     if (quarter) params.quarter = quarter;
     api.getDashboard(params).then(setData).finally(() => setLoading(false));
-  }, [year, quarter]);
+  }, [year, quarter, currentUser]);
 
   const fmt = (n) => Number(n || 0).toLocaleString();
 
