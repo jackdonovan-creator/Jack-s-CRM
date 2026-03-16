@@ -3,20 +3,35 @@ const router = express.Router();
 const db = require('../db');
 
 // GET /api/sales-targets?user_id=&year=
-// Returns all targets for a rep + year, keyed as { [mfr_id]: { q1: {calls,camps}, ... } }
+// If user_id omitted, returns team totals (SUM across all reps) for the year
 router.get('/', (req, res) => {
   const { user_id, year = 2026 } = req.query;
-  if (!user_id) return res.status(400).json({ error: 'user_id required' });
 
+  if (user_id) {
+    // Single rep
+    const rows = db.prepare(`
+      SELECT st.manufacturer_id, st.quarter, st.sales_calls, st.campaigns,
+             m.name AS manufacturer_name, m.tier
+      FROM sales_targets st
+      JOIN manufacturers m ON m.id = st.manufacturer_id
+      WHERE st.user_id = ? AND st.year = ?
+      ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name, st.quarter
+    `).all(user_id, year);
+    return res.json(rows);
+  }
+
+  // Team totals — sum across all reps for the year
   const rows = db.prepare(`
-    SELECT st.manufacturer_id, st.quarter, st.sales_calls, st.campaigns,
+    SELECT st.manufacturer_id, st.quarter,
+           SUM(st.sales_calls) AS sales_calls,
+           SUM(st.campaigns)   AS campaigns,
            m.name AS manufacturer_name, m.tier
     FROM sales_targets st
     JOIN manufacturers m ON m.id = st.manufacturer_id
-    WHERE st.user_id = ? AND st.year = ?
+    WHERE st.year = ?
+    GROUP BY st.manufacturer_id, st.quarter
     ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name, st.quarter
-  `).all(user_id, year);
-
+  `).all(year);
   res.json(rows);
 });
 

@@ -74,6 +74,8 @@ function Cell({ value, userId, mfrId, year, quarter, field, onSaved }) {
   );
 }
 
+const TOTALS_TAB = '__totals__';
+
 export default function ManagerGoals() {
   const [reps, setReps] = useState([]);
   const [selectedRepId, setSelectedRepId] = useState(null);
@@ -82,6 +84,8 @@ export default function ManagerGoals() {
   const [mfrOrder, setMfrOrder] = useState([]);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
+
+  const isTeamView = selectedRepId === TOTALS_TAB;
 
   // Load reps list
   useEffect(() => {
@@ -95,7 +99,8 @@ export default function ManagerGoals() {
   // Load targets when rep or year changes
   useEffect(() => {
     if (!selectedRepId) return;
-    api.getSalesTargets({ user_id: selectedRepId, year }).then(rows => {
+    const params = isTeamView ? { year } : { user_id: selectedRepId, year };
+    api.getSalesTargets(params).then(rows => {
       const g = buildGrid(rows);
       setGrid(g);
       setMfrOrder(sortedMfrs(g));
@@ -194,16 +199,35 @@ export default function ManagerGoals() {
             {rep.name.split(' ')[0]}
           </button>
         ))}
+        {/* Divider + Team Totals tab */}
+        <span className="text-gray-300 mx-1">|</span>
+        <button
+          onClick={() => setSelectedRepId(TOTALS_TAB)}
+          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            isTeamView
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50'
+          }`}
+        >
+          📊 Team Total
+        </button>
       </div>
 
       {/* Spreadsheet */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        {selectedRep && (
-          <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-700">{selectedRep.name}</span>
-            <span className="text-xs text-gray-400">— {year} Quarterly Targets</span>
-          </div>
-        )}
+        <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center gap-2">
+          {isTeamView ? (
+            <>
+              <span className="text-sm font-semibold text-indigo-700">📊 Team Total — All Reps Combined</span>
+              <span className="text-xs text-gray-400">— {year} · Sum across all {reps.length} reps · Read-only</span>
+            </>
+          ) : selectedRep ? (
+            <>
+              <span className="text-sm font-semibold text-gray-700">{selectedRep.name}</span>
+              <span className="text-xs text-gray-400">— {year} Quarterly Targets</span>
+            </>
+          ) : null}
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
@@ -262,26 +286,38 @@ export default function ManagerGoals() {
                     {QUARTERS.map(q => (
                       <>
                         <td key={`${mfrId}-q${q}-calls`} className="px-1 py-1.5 text-center border-l border-gray-100">
-                          <Cell
-                            value={mfr[`q${q}`]?.sales_calls ?? 0}
-                            userId={selectedRepId}
-                            mfrId={mfrId}
-                            year={year}
-                            quarter={q}
-                            field="sales_calls"
-                            onSaved={handleCellSaved}
-                          />
+                          {isTeamView ? (
+                            <span className="block w-14 mx-auto text-center text-sm font-semibold text-indigo-700">
+                              {mfr[`q${q}`]?.sales_calls ?? 0}
+                            </span>
+                          ) : (
+                            <Cell
+                              value={mfr[`q${q}`]?.sales_calls ?? 0}
+                              userId={selectedRepId}
+                              mfrId={mfrId}
+                              year={year}
+                              quarter={q}
+                              field="sales_calls"
+                              onSaved={handleCellSaved}
+                            />
+                          )}
                         </td>
                         <td key={`${mfrId}-q${q}-camps`} className="px-1 py-1.5 text-center">
-                          <Cell
-                            value={mfr[`q${q}`]?.campaigns ?? 0}
-                            userId={selectedRepId}
-                            mfrId={mfrId}
-                            year={year}
-                            quarter={q}
-                            field="campaigns"
-                            onSaved={handleCellSaved}
-                          />
+                          {isTeamView ? (
+                            <span className="block w-14 mx-auto text-center text-sm font-semibold text-indigo-700">
+                              {mfr[`q${q}`]?.campaigns ?? 0}
+                            </span>
+                          ) : (
+                            <Cell
+                              value={mfr[`q${q}`]?.campaigns ?? 0}
+                              userId={selectedRepId}
+                              mfrId={mfrId}
+                              year={year}
+                              quarter={q}
+                              field="campaigns"
+                              onSaved={handleCellSaved}
+                            />
+                          )}
                         </td>
                       </>
                     ))}
@@ -298,23 +334,25 @@ export default function ManagerGoals() {
             </tbody>
             {/* Footer totals */}
             <tfoot>
-              <tr className="bg-gray-100 border-t-2 border-gray-300 font-semibold text-gray-700">
-                <td className="px-4 py-2 sticky left-0 bg-gray-100">All Manufacturers</td>
+              <tr className={`border-t-2 border-gray-300 font-semibold ${isTeamView ? 'bg-indigo-50 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>
+                <td className={`px-4 py-2 sticky left-0 ${isTeamView ? 'bg-indigo-50' : 'bg-gray-100'}`}>
+                  {isTeamView ? 'All Manufacturers — Team Total' : 'All Manufacturers'}
+                </td>
                 <td></td>
                 {QUARTERS.map(q => (
                   <>
-                    <td key={`tot-q${q}-calls`} className="px-3 py-2 text-center border-l border-gray-200 text-brand-700">
+                    <td key={`tot-q${q}-calls`} className={`px-3 py-2 text-center border-l border-gray-200 ${isTeamView ? 'text-indigo-700' : 'text-brand-700'}`}>
                       {colTotal(q, 'sales_calls')}
                     </td>
-                    <td key={`tot-q${q}-camps`} className="px-3 py-2 text-center text-brand-700">
+                    <td key={`tot-q${q}-camps`} className={`px-3 py-2 text-center ${isTeamView ? 'text-indigo-700' : 'text-brand-700'}`}>
                       {colTotal(q, 'campaigns')}
                     </td>
                   </>
                 ))}
-                <td className="px-3 py-2 text-center border-l border-gray-300 text-brand-800">
+                <td className={`px-3 py-2 text-center border-l border-gray-300 ${isTeamView ? 'text-indigo-900 font-bold' : 'text-brand-800'}`}>
                   {annualTotal('sales_calls')}
                 </td>
-                <td className="px-3 py-2 text-center text-brand-800">
+                <td className={`px-3 py-2 text-center ${isTeamView ? 'text-indigo-900 font-bold' : 'text-brand-800'}`}>
                   {annualTotal('campaigns')}
                 </td>
               </tr>
@@ -338,7 +376,10 @@ export default function ManagerGoals() {
         <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-3 rounded-sm bg-gray-100 border border-gray-200"></span> Tier 3
         </span>
-        <span className="ml-2 text-gray-400 italic">Click any cell and tab/click away to auto-save</span>
+        {isTeamView
+          ? <span className="ml-2 text-indigo-400 italic">Team Total is read-only — switch to a rep tab to edit</span>
+          : <span className="ml-2 text-gray-400 italic">Click any cell and tab/click away to auto-save</span>
+        }
       </div>
     </div>
   );
