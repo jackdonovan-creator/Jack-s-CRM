@@ -445,11 +445,11 @@ export default function NewSalesLog() {
           {/* ── Operator / Distributor name ─────────────────────────────────── */}
           {isCallType && (
             <Field label={type === 'operator_call' ? 'Operator name' : 'Distributor contact'} required>
-              <input
-                type="text"
-                placeholder={type === 'operator_call' ? 'e.g. Golden Fork Restaurant' : 'e.g. Sysco Chicago — Jane Smith'}
+              <AutocompleteInput
                 value={form.operator_name}
-                onChange={e => set('operator_name', e.target.value)}
+                onChange={val => set('operator_name', val)}
+                options={type === 'operator_call' ? accountNames : contactNames}
+                placeholder={type === 'operator_call' ? 'e.g. Golden Fork Restaurant' : 'e.g. Sysco Chicago — Jane Smith'}
                 className={inputCls}
                 required
               />
