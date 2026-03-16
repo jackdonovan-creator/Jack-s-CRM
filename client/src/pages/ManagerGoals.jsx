@@ -1,0 +1,345 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { api } from '../api';
+
+const QUARTERS = [1, 2, 3, 4];
+
+const TIER_LABEL = { KH: 'Key Acct', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
+const TIER_ROW_CLS = {
+  KH: 'bg-amber-50 border-l-4 border-amber-400',
+  '1': 'bg-green-50 border-l-4 border-green-300',
+  '2': 'bg-blue-50 border-l-4 border-blue-200',
+  '3': '',
+};
+const TIER_BADGE = {
+  KH: 'bg-amber-100 text-amber-800 font-bold',
+  '1': 'bg-green-100 text-green-800',
+  '2': 'bg-blue-100 text-blue-800',
+  '3': 'bg-gray-100 text-gray-600',
+};
+
+// Build a lookup: { [mfr_id]: { q1: {sales_calls, campaigns}, ... } }
+function buildGrid(rows) {
+  const grid = {};
+  for (const r of rows) {
+    if (!grid[r.manufacturer_id]) {
+      grid[r.manufacturer_id] = { name: r.manufacturer_name, tier: r.tier };
+    }
+    grid[r.manufacturer_id][`q${r.quarter}`] = {
+      sales_calls: r.sales_calls,
+      campaigns: r.campaigns,
+    };
+  }
+  return grid;
+}
+
+// Sorted list of mfr ids from a grid (KH first, then tier asc, then alpha)
+function sortedMfrs(grid) {
+  const tierOrder = { KH: 0, '1': 1, '2': 2, '3': 3 };
+  return Object.entries(grid)
+    .sort(([, a], [, b]) => {
+      const td = tierOrder[a.tier] - tierOrder[b.tier];
+      return td !== 0 ? td : a.name.localeCompare(b.name);
+    })
+    .map(([id]) => Number(id));
+}
+
+// Single editable cell — auto-saves on blur
+function Cell({ value, userId, mfrId, year, quarter, field, onSaved }) {
+  const [local, setLocal] = useState(String(value ?? 0));
+  const prevRef = useRef(String(value ?? 0));
+
+  // sync if parent pushes new value
+  useEffect(() => {
+    setLocal(String(value ?? 0));
+    prevRef.current = String(value ?? 0);
+  }, [value]);
+
+  const handleBlur = async () => {
+    const num = Math.max(0, parseInt(local, 10) || 0);
+    setLocal(String(num));
+    if (String(num) === prevRef.current) return;
+    prevRef.current = String(num);
+    onSaved(mfrId, quarter, field, num);
+  };
+
+  return (
+    <input
+      type="number"
+      min={0}
+      value={local}
+      onChange={e => setLocal(e.target.value)}
+      onBlur={handleBlur}
+      className="w-14 text-center text-sm border border-gray-200 rounded px-1 py-0.5 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent bg-white"
+    />
+  );
+}
+
+export default function ManagerGoals() {
+  const [reps, setReps] = useState([]);
+  const [selectedRepId, setSelectedRepId] = useState(null);
+  const [year, setYear] = useState(2026);
+  const [grid, setGrid] = useState({});
+  const [mfrOrder, setMfrOrder] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  // Load reps list
+  useEffect(() => {
+    api.getUsers().then(users => {
+      const repList = users.filter(u => u.role === 'rep');
+      setReps(repList);
+      if (repList.length > 0) setSelectedRepId(repList[0].id);
+    });
+  }, []);
+
+  // Load targets when rep or year changes
+  useEffect(() => {
+    if (!selectedRepId) return;
+    api.getSalesTargets({ user_id: selectedRepId, year }).then(rows => {
+      const g = buildGrid(rows);
+      setGrid(g);
+      setMfrOrder(sortedMfrs(g));
+    });
+  }, [selectedRepId, year]);
+
+  const handleCellSaved = useCallback(async (mfrId, quarter, field, value) => {
+    // Optimistic update
+    setGrid(prev => ({
+      ...prev,
+      [mfrId]: {
+        ...prev[mfrId],
+        [`q${quarter}`]: {
+          ...(prev[mfrId]?.[`q${quarter}`] || {}),
+          [field]: value,
+        },
+      },
+    }));
+
+    // Persist
+    setSaving(true);
+    const current = grid[mfrId] || {};
+    const qKey = `q${quarter}`;
+    const qData = current[qKey] || { sales_calls: 0, campaigns: 0 };
+    const payload = {
+      user_id: selectedRepId,
+      manufacturer_id: mfrId,
+      year,
+      quarter,
+      sales_calls: field === 'sales_calls' ? value : (qData.sales_calls ?? 0),
+      campaigns:   field === 'campaigns'   ? value : (qData.campaigns ?? 0),
+    };
+    await api.upsertSalesTarget(payload);
+    setSaving(false);
+    setSavedFlash(true);
+    setTimeout(() => setSavedFlash(false), 1500);
+  }, [selectedRepId, year, grid]);
+
+  // Annual totals for a manufacturer
+  const annualCalls = (mfrId) =>
+    QUARTERS.reduce((sum, q) => sum + (grid[mfrId]?.[`q${q}`]?.sales_calls ?? 0), 0);
+  const annualCampaigns = (mfrId) =>
+    QUARTERS.reduce((sum, q) => sum + (grid[mfrId]?.[`q${q}`]?.campaigns ?? 0), 0);
+
+  // Column total across all manufacturers
+  const colTotal = (quarter, field) =>
+    mfrOrder.reduce((sum, id) => sum + (grid[id]?.[`q${quarter}`]?.[field] ?? 0), 0);
+  const annualTotal = (field) =>
+    QUARTERS.reduce((sum, q) => sum + colTotal(q, field), 0);
+
+  const selectedRep = reps.find(r => r.id === selectedRepId);
+
+  return (
+    <div className="p-6 min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Manager Goals Assignment</h1>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Set quarterly sales call and campaign targets per rep per manufacturer
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          {savedFlash && (
+            <span className="text-sm text-green-600 font-medium animate-pulse">✓ Saved</span>
+          )}
+          {saving && (
+            <span className="text-sm text-gray-400">Saving…</span>
+          )}
+          {/* Year selector */}
+          <select
+            value={year}
+            onChange={e => setYear(Number(e.target.value))}
+            className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white"
+          >
+            {[2025, 2026, 2027].map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Rep Tabs */}
+      <div className="flex items-center gap-1 mb-4 flex-wrap">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide mr-2">Rep:</span>
+        {reps.map(rep => (
+          <button
+            key={rep.id}
+            onClick={() => setSelectedRepId(rep.id)}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              rep.id === selectedRepId
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+            }`}
+          >
+            {rep.name.split(' ')[0]}
+          </button>
+        ))}
+      </div>
+
+      {/* Spreadsheet */}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        {selectedRep && (
+          <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center gap-2">
+            <span className="text-sm font-semibold text-gray-700">{selectedRep.name}</span>
+            <span className="text-xs text-gray-400">— {year} Quarterly Targets</span>
+          </div>
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              {/* Quarter group headers */}
+              <tr className="bg-gray-100 border-b border-gray-200">
+                <th className="text-left px-4 py-2 font-semibold text-gray-600 sticky left-0 bg-gray-100 min-w-[180px]">Manufacturer</th>
+                <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-16">Tier</th>
+                {QUARTERS.map(q => (
+                  <th key={q} colSpan={2} className={`px-2 py-2 text-center font-semibold text-gray-700 border-l border-gray-200 ${
+                    q % 2 === 0 ? 'bg-gray-50' : 'bg-gray-100'
+                  }`}>
+                    Q{q}
+                  </th>
+                ))}
+                <th colSpan={2} className="px-2 py-2 text-center font-semibold text-gray-500 border-l border-gray-300 bg-gray-200 text-xs">
+                  Annual Total
+                </th>
+              </tr>
+              {/* Sub-headers: Calls / Campaigns */}
+              <tr className="bg-gray-50 border-b-2 border-gray-300">
+                <th className="sticky left-0 bg-gray-50"></th>
+                <th></th>
+                {QUARTERS.map(q => (
+                  <>
+                    <th key={`${q}-calls`} className="px-1 py-1.5 text-center text-xs font-medium text-gray-500 border-l border-gray-200 w-16">
+                      📞 Calls
+                    </th>
+                    <th key={`${q}-camps`} className="px-1 py-1.5 text-center text-xs font-medium text-gray-500 w-16">
+                      📧 Camp.
+                    </th>
+                  </>
+                ))}
+                <th className="px-1 py-1.5 text-center text-xs font-medium text-gray-400 border-l border-gray-300 w-16">Calls</th>
+                <th className="px-1 py-1.5 text-center text-xs font-medium text-gray-400 w-16">Camp.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mfrOrder.map((mfrId, idx) => {
+                const mfr = grid[mfrId];
+                if (!mfr) return null;
+                const rowCls = TIER_ROW_CLS[mfr.tier] || '';
+                return (
+                  <tr
+                    key={mfrId}
+                    className={`border-b border-gray-100 hover:bg-opacity-80 transition-colors ${rowCls} ${idx % 2 === 1 && !rowCls ? 'bg-gray-50' : ''}`}
+                  >
+                    <td className={`px-4 py-2 font-medium text-gray-800 sticky left-0 ${TIER_ROW_CLS[mfr.tier] || 'bg-white'}`}>
+                      {mfr.tier === 'KH' && <span className="mr-1 text-amber-500">★</span>}
+                      {mfr.name}
+                    </td>
+                    <td className="px-2 py-2 text-center">
+                      <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${TIER_BADGE[mfr.tier]}`}>
+                        {TIER_LABEL[mfr.tier]}
+                      </span>
+                    </td>
+                    {QUARTERS.map(q => (
+                      <>
+                        <td key={`${mfrId}-q${q}-calls`} className="px-1 py-1.5 text-center border-l border-gray-100">
+                          <Cell
+                            value={mfr[`q${q}`]?.sales_calls ?? 0}
+                            userId={selectedRepId}
+                            mfrId={mfrId}
+                            year={year}
+                            quarter={q}
+                            field="sales_calls"
+                            onSaved={handleCellSaved}
+                          />
+                        </td>
+                        <td key={`${mfrId}-q${q}-camps`} className="px-1 py-1.5 text-center">
+                          <Cell
+                            value={mfr[`q${q}`]?.campaigns ?? 0}
+                            userId={selectedRepId}
+                            mfrId={mfrId}
+                            year={year}
+                            quarter={q}
+                            field="campaigns"
+                            onSaved={handleCellSaved}
+                          />
+                        </td>
+                      </>
+                    ))}
+                    {/* Annual totals (read-only) */}
+                    <td className="px-3 py-2 text-center border-l border-gray-200 font-semibold text-gray-700">
+                      {annualCalls(mfrId)}
+                    </td>
+                    <td className="px-3 py-2 text-center font-semibold text-gray-700">
+                      {annualCampaigns(mfrId)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            {/* Footer totals */}
+            <tfoot>
+              <tr className="bg-gray-100 border-t-2 border-gray-300 font-semibold text-gray-700">
+                <td className="px-4 py-2 sticky left-0 bg-gray-100">All Manufacturers</td>
+                <td></td>
+                {QUARTERS.map(q => (
+                  <>
+                    <td key={`tot-q${q}-calls`} className="px-3 py-2 text-center border-l border-gray-200 text-brand-700">
+                      {colTotal(q, 'sales_calls')}
+                    </td>
+                    <td key={`tot-q${q}-camps`} className="px-3 py-2 text-center text-brand-700">
+                      {colTotal(q, 'campaigns')}
+                    </td>
+                  </>
+                ))}
+                <td className="px-3 py-2 text-center border-l border-gray-300 text-brand-800">
+                  {annualTotal('sales_calls')}
+                </td>
+                <td className="px-3 py-2 text-center text-brand-800">
+                  {annualTotal('campaigns')}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
+        <span className="font-semibold">Legend:</span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-3 h-3 rounded-sm bg-amber-200 border border-amber-400"></span> Key Account (KH)
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-3 h-3 rounded-sm bg-green-100 border border-green-300"></span> Tier 1
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-3 h-3 rounded-sm bg-blue-100 border border-blue-200"></span> Tier 2
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-3 h-3 rounded-sm bg-gray-100 border border-gray-200"></span> Tier 3
+        </span>
+        <span className="ml-2 text-gray-400 italic">Click any cell and tab/click away to auto-save</span>
+      </div>
+    </div>
+  );
+}

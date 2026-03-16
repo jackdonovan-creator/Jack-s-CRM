@@ -1,0 +1,41 @@
+const express = require('express');
+const router = express.Router();
+const db = require('../db');
+
+// GET /api/sales-targets?user_id=&year=
+// Returns all targets for a rep + year, keyed as { [mfr_id]: { q1: {calls,camps}, ... } }
+router.get('/', (req, res) => {
+  const { user_id, year = 2026 } = req.query;
+  if (!user_id) return res.status(400).json({ error: 'user_id required' });
+
+  const rows = db.prepare(`
+    SELECT st.manufacturer_id, st.quarter, st.sales_calls, st.campaigns,
+           m.name AS manufacturer_name, m.tier
+    FROM sales_targets st
+    JOIN manufacturers m ON m.id = st.manufacturer_id
+    WHERE st.user_id = ? AND st.year = ?
+    ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name, st.quarter
+  `).all(user_id, year);
+
+  res.json(rows);
+});
+
+// PUT /api/sales-targets — upsert a single cell
+// Body: { user_id, manufacturer_id, year, quarter, sales_calls, campaigns }
+router.put('/', (req, res) => {
+  const { user_id, manufacturer_id, year = 2026, quarter, sales_calls = 0, campaigns = 0 } = req.body;
+  if (!user_id || !manufacturer_id || !quarter) {
+    return res.status(400).json({ error: 'user_id, manufacturer_id, quarter required' });
+  }
+
+  db.prepare(`
+    INSERT INTO sales_targets (user_id, manufacturer_id, year, quarter, sales_calls, campaigns)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, manufacturer_id, year, quarter)
+    DO UPDATE SET sales_calls = excluded.sales_calls, campaigns = excluded.campaigns
+  `).run(user_id, manufacturer_id, year, quarter, sales_calls, campaigns);
+
+  res.json({ ok: true });
+});
+
+module.exports = router;

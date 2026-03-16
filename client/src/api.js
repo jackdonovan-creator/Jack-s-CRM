@@ -96,4 +96,11 @@ export const api = {
 
   // Reports
   getManufacturerReport: (id, params = {}) => request(`/reports/manufacturer/${id}?${new URLSearchParams(params)}`),
+
+  // Users
+  getUsers: () => request('/users'),
+
+  // Sales Targets
+  getSalesTargets: (params = {}) => request(`/sales-targets?${new URLSearchParams(params)}`),
+  upsertSalesTarget: (data) => request('/sales-targets', { method: 'PUT', body: data }),
 };

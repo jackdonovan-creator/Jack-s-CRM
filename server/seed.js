@@ -10,12 +10,14 @@ console.log("🌱 Seeding Jack's CRM...\n");
 
 // ── Wipe ──────────────────────────────────────────────────────────────────────
 db.exec(`
+  DELETE FROM sales_targets; DELETE FROM users;
   DELETE FROM goals; DELETE FROM trade_show_products; DELETE FROM trade_show_attendees;
   DELETE FROM trade_shows; DELETE FROM campaign_recipients; DELETE FROM campaigns;
   DELETE FROM activity_products; DELETE FROM activities; DELETE FROM opportunity_products;
   DELETE FROM opportunities; DELETE FROM contacts; DELETE FROM products;
   DELETE FROM accounts; DELETE FROM distributors; DELETE FROM manufacturers;
   DELETE FROM sqlite_sequence WHERE name IN (
+    'users','sales_targets',
     'manufacturers','distributors','accounts','contacts','products',
     'opportunities','opportunity_products','activities','activity_products',
     'campaigns','campaign_recipients','trade_shows','trade_show_attendees',
@@ -697,4 +699,57 @@ console.log(`   Trade Shows:    ${s.ts}`);
 console.log(`   Goals:          ${s.goals}`);
 console.log(`   Cases Sold:     ${Number(s.total_cases).toLocaleString()}`);
 console.log(`   Closed Won:     $${Number(s.won_rev).toLocaleString()}`);
+
+// ── Users (1 manager + 10 reps) ───────────────────────────────────────────────
+const insertUser = db.prepare(`
+  INSERT INTO users (name, role, email, title) VALUES (?, ?, ?, ?)
+`);
+// [name, role, email, title]
+const userData = [
+  ['Bob Henderson',    'manager', 'bob.henderson@jackscrm.com',    'General Manager'],
+  ['Mattie Johnson',   'rep',     'mattie.johnson@jackscrm.com',   'Sales Representative'],
+  ['Carlos Rivera',    'rep',     'carlos.rivera@jackscrm.com',    'Sales Representative'],
+  ['Priya Patel',      'rep',     'priya.patel@jackscrm.com',      'Sales Representative'],
+  ['Jake Thompson',    'rep',     'jake.thompson@jackscrm.com',    'Sales Representative'],
+  ['Sarah O\'Brien',   'rep',     'sarah.obrien@jackscrm.com',     'Sales Representative'],
+  ['Marcus Williams',  'rep',     'marcus.williams@jackscrm.com',  'Sales Representative'],
+  ['Ashley Chen',      'rep',     'ashley.chen@jackscrm.com',      'Sales Representative'],
+  ['Derek Foster',     'rep',     'derek.foster@jackscrm.com',     'Sales Representative'],
+  ['Tanya Nguyen',     'rep',     'tanya.nguyen@jackscrm.com',     'Sales Representative'],
+  ['Ryan Kowalski',    'rep',     'ryan.kowalski@jackscrm.com',    'Sales Representative'],
+];
+const U = userData.map(([name, role, email, title]) => {
+  insertUser.run(name, role, email, title);
+  return db.prepare('SELECT last_insert_rowid() as id').get().id;
+});
+const reps = U.slice(1); // exclude Bob (index 0)
+console.log(`✓ ${U.length} users (1 manager + 10 reps)`);
+
+// ── Sales Targets (reps × manufacturers × 4 quarters) ─────────────────────────
+// Targets vary by tier: KH gets the most, Tier 3 gets the fewest
+// [calls, campaigns] per quarter for each tier
+const tierTargets = {
+  KH:  [[4,1],[4,1],[4,1],[3,1]],   // Q1-Q4
+  '1': [[3,1],[3,0],[3,1],[3,0]],
+  '2': [[2,1],[2,0],[2,0],[2,0]],
+  '3': [[1,0],[1,0],[1,0],[1,0]],
+};
+const insertTarget = db.prepare(`
+  INSERT INTO sales_targets (user_id, manufacturer_id, year, quarter, sales_calls, campaigns)
+  VALUES (?, ?, 2026, ?, ?, ?)
+`);
+let targetCount = 0;
+for (const userId of reps) {
+  for (let mi = 0; mi < M.length; mi++) {
+    const tier = mfrData[mi][1];
+    const qs = tierTargets[tier];
+    for (let q = 1; q <= 4; q++) {
+      const [calls, camps] = qs[q - 1];
+      insertTarget.run(userId, M[mi], q, calls, camps);
+      targetCount++;
+    }
+  }
+}
+console.log(`✓ ${targetCount} sales targets (10 reps × 21 manufacturers × 4 quarters)`);
+
 console.log('');

@@ -14,26 +14,31 @@ import Campaigns from './pages/Campaigns';
 import TradeShows from './pages/TradeShows';
 import Goals from './pages/Goals';
 import Reports from './pages/Reports';
+import ManagerGoals from './pages/ManagerGoals';
+import { UserProvider } from './context/UserContext';
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="accounts" element={<Accounts />} />
-        <Route path="accounts/:id" element={<AccountDetail />} />
-        <Route path="contacts" element={<Contacts />} />
-        <Route path="opportunities" element={<Opportunities />} />
-        <Route path="opportunities/:id" element={<OpportunityDetail />} />
-        <Route path="activities" element={<Activities />} />
-        <Route path="products" element={<Products />} />
-        <Route path="manufacturers" element={<Manufacturers />} />
-        <Route path="distributors" element={<Distributors />} />
-        <Route path="campaigns" element={<Campaigns />} />
-        <Route path="trade-shows" element={<TradeShows />} />
-        <Route path="goals" element={<Goals />} />
-        <Route path="reports" element={<Reports />} />
-      </Route>
-    </Routes>
+    <UserProvider>
+      <Routes>
+        <Route path="/" element={<Layout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="accounts" element={<Accounts />} />
+          <Route path="accounts/:id" element={<AccountDetail />} />
+          <Route path="contacts" element={<Contacts />} />
+          <Route path="opportunities" element={<Opportunities />} />
+          <Route path="opportunities/:id" element={<OpportunityDetail />} />
+          <Route path="activities" element={<Activities />} />
+          <Route path="products" element={<Products />} />
+          <Route path="manufacturers" element={<Manufacturers />} />
+          <Route path="distributors" element={<Distributors />} />
+          <Route path="campaigns" element={<Campaigns />} />
+          <Route path="trade-shows" element={<TradeShows />} />
+          <Route path="goals" element={<Goals />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="manager-goals" element={<ManagerGoals />} />
+        </Route>
+      </Routes>
+    </UserProvider>
   );
 }

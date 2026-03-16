@@ -29,6 +29,8 @@ app.use('/api/campaigns', require('./routes/campaigns'));
 app.use('/api/trade-shows', require('./routes/trade-shows'));
 app.use('/api/goals', require('./routes/goals'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/sales-targets', require('./routes/sales-targets'));
 
 // Serve static frontend in production
 if (process.env.NODE_ENV === 'production') {

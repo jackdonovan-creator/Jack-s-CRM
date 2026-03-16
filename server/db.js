@@ -216,6 +216,28 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager', 'rep')),
+    email TEXT,
+    title TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS sales_targets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    manufacturer_id INTEGER NOT NULL,
+    year INTEGER NOT NULL DEFAULT 2026,
+    quarter INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+    sales_calls INTEGER NOT NULL DEFAULT 0,
+    campaigns INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    UNIQUE(user_id, manufacturer_id, year, quarter)
+  );
 `);
 
 // Migrate: add distributor_id to accounts if missing
