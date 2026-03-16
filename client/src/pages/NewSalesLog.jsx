@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 
@@ -242,9 +242,12 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
 // ── Main component ───────────────────────────────────────────────────────────
 export default function NewSalesLog() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { currentUser, users } = useUser();
 
-  const [type, setType] = useState(null);
+  const VALID_TYPES = ['operator_call', 'distributor_call', 'trade_show'];
+  const urlType = searchParams.get('type');
+  const [type] = useState(VALID_TYPES.includes(urlType) ? urlType : null);
   const [saving, setSaving] = useState(false);
   const [distributors, setDistributors] = useState([]);
   const [manufacturers, setManufacturers] = useState([]);
@@ -331,34 +334,22 @@ export default function NewSalesLog() {
           ← Back
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Log Activity</h1>
-          <p className="text-sm text-gray-500">Record a sales call or trade show event</p>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {TYPE_OPTIONS.find(o => o.value === type)?.icon}{' '}
+            {TYPE_OPTIONS.find(o => o.value === type)
+              ? `${TYPE_OPTIONS.find(o => o.value === type).label}${TYPE_OPTIONS.find(o => o.value === type).sub ? ` – ${TYPE_OPTIONS.find(o => o.value === type).sub}` : ''}`
+              : 'Log Activity'}
+          </h1>
+          <p className="text-sm text-gray-500">
+            {TYPE_OPTIONS.find(o => o.value === type)?.desc ?? 'Record a sales call or trade show event'}
+          </p>
         </div>
       </div>
 
-      {/* ── Type Selector ──────────────────────────────────────────────────── */}
-      <SectionHeader>Activity type</SectionHeader>
-      <div className="grid grid-cols-3 gap-4 mb-8">
-        {TYPE_OPTIONS.map(opt => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => setType(opt.value)}
-            className={`text-left p-4 rounded-xl border-2 transition-all ${
-              type === opt.value
-                ? 'border-green-500 bg-green-50'
-                : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-            }`}
-          >
-            <div className="text-2xl mb-2">{opt.icon}</div>
-            <div className="font-semibold text-gray-900 text-sm">{opt.label}</div>
-            {opt.sub && <div className="text-xs font-bold text-green-600 uppercase tracking-wide">{opt.sub}</div>}
-            <div className="text-xs text-gray-500 mt-1 leading-snug">{opt.desc}</div>
-          </button>
-        ))}
-      </div>
+      {!type && (
+        <div className="text-red-500 text-sm">No activity type selected. Please use the Log Activity dropdown.</div>
+      )}
 
-      {/* ── Form (only shown after type is chosen) ─────────────────────────── */}
       {type && (
         <form onSubmit={handleSubmit} className="space-y-5">
 

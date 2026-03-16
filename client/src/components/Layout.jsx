@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
+
+const ACTIVITY_TYPES = [
+  { to: '/sales-logs/new?type=operator_call',    icon: '🍽️', label: 'Sales Call – Operator' },
+  { to: '/sales-logs/new?type=distributor_call', icon: '🚚', label: 'Sales Call – Distributor' },
+  { to: '/sales-logs/new?type=trade_show',       icon: '🎪', label: 'Trade Show' },
+];
 
 const baseNavGroups = [
   {
@@ -52,6 +58,16 @@ const managerGroup = {
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const activityRef = useRef(null);
+
+  useEffect(() => {
+    function close(e) {
+      if (activityRef.current && !activityRef.current.contains(e.target)) setActivityOpen(false);
+    }
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
 
   const isManager = currentUser?.role === 'manager';
   const navGroups = isManager
@@ -143,12 +159,29 @@ export default function Layout() {
       <main className="flex-1 overflow-auto flex flex-col">
         {/* Top bar — always visible across all pages */}
         <div className="sticky top-0 z-20 bg-white border-b border-gray-100 px-6 py-2.5 flex justify-end shadow-sm">
-          <Link
-            to="/sales-logs/new"
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-colors shadow-sm"
-          >
-            <span className="text-base leading-none">+</span> Log Activity
-          </Link>
+          <div ref={activityRef} className="relative">
+            <button
+              onClick={() => setActivityOpen(o => !o)}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-colors shadow-sm"
+            >
+              <span className="text-base leading-none">+</span> Log Activity <span className="text-xs opacity-80">▾</span>
+            </button>
+            {activityOpen && (
+              <div className="absolute right-0 top-full mt-1 w-56 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden z-50">
+                {ACTIVITY_TYPES.map(({ to, icon, label }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    onClick={() => setActivityOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-green-50 hover:text-green-800 transition-colors border-b border-gray-50 last:border-0"
+                  >
+                    <span className="text-base">{icon}</span>
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <div className="flex-1">
           <Outlet />
