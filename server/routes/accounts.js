@@ -9,7 +9,7 @@ router.get('/', (req, res) => {
     SELECT a.*,
       COUNT(DISTINCT c.id) as contact_count,
       COUNT(DISTINCT o.id) as opportunity_count,
-      COALESCE(SUM(CASE WHEN o.stage != 'closed_lost' THEN o.value ELSE 0 END), 0) as pipeline_value
+      COALESCE(SUM(CASE WHEN o.stage != 'lost' THEN o.annual_cases ELSE 0 END), 0) as pipeline_value
     FROM accounts a
     LEFT JOIN contacts c ON c.account_id = a.id
     LEFT JOIN opportunities o ON o.account_id = a.id

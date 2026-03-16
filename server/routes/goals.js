@@ -121,8 +121,8 @@ function computeActual(goal_type, period, manufacturer_id) {
     }
 
     case 'revenue': {
-      let sql = `SELECT COALESCE(SUM(value), 0) as val FROM opportunities
-                 WHERE stage = 'closed_won' AND strftime('%Y', expected_close_date) = ?`;
+      let sql = `SELECT COALESCE(SUM(annual_cases), 0) as val FROM opportunities
+                 WHERE stage = 'won' AND strftime('%Y', expected_close_date) = ?`;
       const sqlParams = [period.slice(0, 4)];
       if (/^\d{4}-\d{2}$/.test(period)) {
         sql = sql.replace(`strftime('%Y', expected_close_date) = ?`, `strftime('%Y-%m', expected_close_date) = ?`);
