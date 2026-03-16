@@ -3,14 +3,12 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { StageBadge, ActivityTypeBadge } from '../components/StatusBadge';
 
-const STAGES = ['prospecting', 'discovery', 'proposal', 'negotiation', 'closed_won', 'closed_lost'];
+const STAGES = ['planning', 'in_process', 'won', 'lost'];
 const STAGE_LABELS = {
-  prospecting: 'Prospecting', discovery: 'Discovery', proposal: 'Proposal',
-  negotiation: 'Negotiation', closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+  planning: 'Planning', in_process: 'In Process', won: 'Won', lost: 'Lost',
 };
-const STAGE_PROB = { prospecting: 10, discovery: 20, proposal: 50, negotiation: 75, closed_won: 100, closed_lost: 0 };
 
-const fmt = (n) => n != null ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n) : '—';
+const fmt = (n) => n != null ? Number(n).toLocaleString() + ' cases/yr' : '—';
 
 export default function OpportunityDetail() {
   const { id } = useParams();
@@ -32,7 +30,7 @@ export default function OpportunityDetail() {
   useEffect(() => { load(); }, [id]);
 
   const handleStageChange = async (stage) => {
-    await api.updateOpportunity(id, { stage, probability: STAGE_PROB[stage] });
+    await api.updateOpportunity(id, { stage });
     load();
   };
 
@@ -44,8 +42,6 @@ export default function OpportunityDetail() {
 
   if (loading) return <div className="p-8 text-gray-500">Loading...</div>;
   if (!opp) return null;
-
-  const stageIdx = STAGES.indexOf(opp.stage);
 
   return (
     <div className="p-6">
@@ -61,14 +57,14 @@ export default function OpportunityDetail() {
             <h1 className="text-2xl font-bold text-gray-900">{opp.title}</h1>
             <div className="flex items-center gap-3 mt-2">
               <StageBadge stage={opp.stage} />
-              <span className="text-gray-500 text-sm">{opp.probability}% probability</span>
             </div>
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-              <div><span className="text-gray-500">Account: </span>
+              <div>
+                <span className="text-gray-500">Account: </span>
                 <Link to={`/accounts/${opp.account_id}`} className="text-brand-600 hover:underline">{opp.account_name}</Link>
               </div>
               {opp.contact_name && <div><span className="text-gray-500">Contact: </span>{opp.contact_name}</div>}
-              {opp.value != null && <div><span className="text-gray-500">Value: </span><span className="font-semibold">{fmt(opp.value)}</span></div>}
+              {opp.annual_cases != null && <div><span className="text-gray-500">Annual Cases: </span><span className="font-semibold">{fmt(opp.annual_cases)}</span></div>}
               {opp.expected_close_date && <div><span className="text-gray-500">Close: </span>{opp.expected_close_date}</div>}
             </div>
             {opp.notes && <p className="mt-3 text-sm text-gray-600">{opp.notes}</p>}
@@ -81,7 +77,7 @@ export default function OpportunityDetail() {
       <div className="card p-5 mb-6">
         <h2 className="font-semibold text-gray-900 mb-4">Move Stage</h2>
         <div className="flex gap-2 flex-wrap">
-          {STAGES.map((stage, i) => (
+          {STAGES.map(stage => (
             <button
               key={stage}
               onClick={() => handleStageChange(stage)}

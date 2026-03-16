@@ -45,7 +45,7 @@ router.get('/', (req, res) => {
     SELECT COALESCE(SUM(op.quantity), 0) as val
     FROM opportunity_products op
     JOIN opportunities o ON o.id = op.opportunity_id
-    WHERE o.stage = 'closed_won' AND ${dateCond('o.expected_close_date')}
+    WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
   `).get();
 
   const campaignsRow = db.prepare(`
@@ -77,7 +77,7 @@ router.get('/', (req, res) => {
       FROM opportunity_products op
       JOIN products p ON p.id = op.product_id
       JOIN opportunities o ON o.id = op.opportunity_id
-      WHERE p.manufacturer_id = ? AND o.stage = 'closed_won' AND ${dateCond('o.expected_close_date')}
+      WHERE p.manufacturer_id = ? AND o.stage = 'won' AND ${dateCond('o.expected_close_date')}
     `).get(khId);
 
     const khCampsRow = db.prepare(`
@@ -144,7 +144,7 @@ router.get('/', (req, res) => {
         FROM opportunity_products op
         JOIN products p ON p.id = op.product_id
         JOIN opportunities o ON o.id = op.opportunity_id
-        WHERE p.manufacturer_id = m.id AND o.stage = 'closed_won' ${qClose}
+        WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qClose}
       ) AS cases_sold,
       (
         SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCamp}
@@ -208,7 +208,7 @@ router.get('/manager', (req, res) => {
     SELECT COALESCE(SUM(op.quantity), 0) as val
     FROM opportunity_products op
     JOIN opportunities o ON o.id = op.opportunity_id
-    WHERE o.stage = 'closed_won' AND ${dateCond('o.expected_close_date')}
+    WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
   `).get();
 
   const campaignsRow = db.prepare(`
@@ -240,7 +240,7 @@ router.get('/manager', (req, res) => {
       FROM opportunity_products op
       JOIN products p ON p.id = op.product_id
       JOIN opportunities o ON o.id = op.opportunity_id
-      WHERE p.manufacturer_id = ? AND o.stage = 'closed_won' AND ${dateCond('o.expected_close_date')}
+      WHERE p.manufacturer_id = ? AND o.stage = 'won' AND ${dateCond('o.expected_close_date')}
     `).get(khId);
 
     const khCampsRow = db.prepare(`
@@ -291,7 +291,7 @@ router.get('/manager', (req, res) => {
       m.id, m.name, m.tier,
       COALESCE((SELECT SUM(sales_calls) FROM sales_targets WHERE manufacturer_id = m.id ${qGoal}), 0) AS goal_sales_calls,
       (SELECT COUNT(DISTINCT ap.activity_id) FROM activity_products ap JOIN products p ON p.id = ap.product_id JOIN activities a ON a.id = ap.activity_id WHERE p.manufacturer_id = m.id ${qAct}) AS actual_sales_calls,
-      (SELECT COALESCE(SUM(op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'closed_won' ${qClose}) AS cases_sold,
+      (SELECT COALESCE(SUM(op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qClose}) AS cases_sold,
       (SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCamp}) AS campaign_count,
       (SELECT COUNT(DISTINCT tsp.trade_show_id) FROM trade_show_products tsp LEFT JOIN products p ON p.id = tsp.product_id JOIN trade_shows ts ON ts.id = tsp.trade_show_id WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTS}) AS trade_show_count
     FROM manufacturers m WHERE m.active = 1

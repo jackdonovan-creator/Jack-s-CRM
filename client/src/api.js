@@ -35,7 +35,7 @@ export const api = {
   // Opportunities
   getOpportunities: (params = {}) => request(`/opportunities?${new URLSearchParams(params)}`),
   getOpportunity: (id) => request(`/opportunities/${id}`),
-  getPipeline: () => request('/opportunities/pipeline'),
+  getPipeline: (params = {}) => request(`/opportunities/pipeline?${new URLSearchParams(params)}`),
   createOpportunity: (data) => request('/opportunities', { method: 'POST', body: data }),
   updateOpportunity: (id, data) => request(`/opportunities/${id}`, { method: 'PUT', body: data }),
   deleteOpportunity: (id) => request(`/opportunities/${id}`, { method: 'DELETE' }),

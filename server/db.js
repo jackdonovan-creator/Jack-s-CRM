@@ -246,6 +246,43 @@ try { db.exec(`ALTER TABLE accounts ADD COLUMN distributor_id INTEGER REFERENCES
 try { db.exec(`ALTER TABLE products ADD COLUMN manufacturer_id INTEGER REFERENCES manufacturers(id) ON DELETE SET NULL`); } catch (_) {}
 // Migrate: add tier to manufacturers if missing
 try { db.exec(`ALTER TABLE manufacturers ADD COLUMN tier TEXT NOT NULL DEFAULT '1'`); } catch (_) {}
+// Migrate: opportunities → new schema (annual_cases, stages: planning/in_process/won/lost)
+try {
+  const cols = db.prepare('PRAGMA table_info(opportunities)').all().map(c => c.name);
+  if (!cols.includes('annual_cases')) {
+    db.exec(`
+      CREATE TABLE opportunities_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER NOT NULL,
+        contact_id INTEGER,
+        title TEXT NOT NULL,
+        stage TEXT NOT NULL DEFAULT 'planning',
+        annual_cases REAL,
+        expected_close_date TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+        FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL
+      );
+      INSERT INTO opportunities_new (id, account_id, contact_id, title, stage, annual_cases, expected_close_date, notes, created_at, updated_at)
+        SELECT id, account_id, contact_id, title,
+          CASE stage
+            WHEN 'prospecting' THEN 'planning'
+            WHEN 'discovery'   THEN 'planning'
+            WHEN 'proposal'    THEN 'in_process'
+            WHEN 'negotiation' THEN 'in_process'
+            WHEN 'closed_won'  THEN 'won'
+            WHEN 'closed_lost' THEN 'lost'
+            ELSE 'planning'
+          END,
+          value, expected_close_date, notes, created_at, updated_at
+        FROM opportunities;
+      DROP TABLE opportunities;
+      ALTER TABLE opportunities_new RENAME TO opportunities;
+    `);
+  }
+} catch (e) { console.error('Opportunities migration error:', e.message); }
 
 module.exports = db;
 

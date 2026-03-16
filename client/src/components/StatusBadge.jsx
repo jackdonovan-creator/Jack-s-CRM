@@ -6,12 +6,10 @@ const ACCOUNT_STATUS = {
 };
 
 const STAGE_COLORS = {
-  prospecting: 'bg-gray-100 text-gray-600',
-  discovery: 'bg-blue-100 text-blue-700',
-  proposal: 'bg-yellow-100 text-yellow-700',
-  negotiation: 'bg-orange-100 text-orange-700',
-  closed_won: 'bg-green-100 text-green-700',
-  closed_lost: 'bg-red-100 text-red-700',
+  planning:   'bg-blue-100 text-blue-700',
+  in_process: 'bg-yellow-100 text-yellow-700',
+  won:        'bg-green-100 text-green-700',
+  lost:       'bg-red-100 text-red-700',
 };
 
 const ACTIVITY_TYPE = {
@@ -23,12 +21,10 @@ const ACTIVITY_TYPE = {
 };
 
 const STAGE_LABELS = {
-  prospecting: 'Prospecting',
-  discovery: 'Discovery',
-  proposal: 'Proposal',
-  negotiation: 'Negotiation',
-  closed_won: 'Closed Won',
-  closed_lost: 'Closed Lost',
+  planning:   'Planning',
+  in_process: 'In Process',
+  won:        'Won',
+  lost:       'Lost',
 };
 
 export function AccountStatusBadge({ status }) {

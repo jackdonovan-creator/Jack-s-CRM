@@ -1,33 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { StageBadge } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import EmptyState from '../components/EmptyState';
 
-const STAGES = ['prospecting', 'discovery', 'proposal', 'negotiation', 'closed_won', 'closed_lost'];
+const STAGES = ['planning', 'in_process', 'won', 'lost'];
 const STAGE_LABELS = {
-  prospecting: 'Prospecting', discovery: 'Discovery', proposal: 'Proposal',
-  negotiation: 'Negotiation', closed_won: 'Closed Won', closed_lost: 'Closed Lost',
+  planning: 'Planning', in_process: 'In Process', won: 'Won', lost: 'Lost',
+};
+const STAGE_COLORS = {
+  planning:   'border-l-blue-400 bg-blue-50',
+  in_process: 'border-l-yellow-400 bg-yellow-50',
+  won:        'border-l-green-400 bg-green-50',
+  lost:       'border-l-red-400 bg-red-50',
 };
 
-const STAGE_PROB = { prospecting: 10, discovery: 20, proposal: 50, negotiation: 75, closed_won: 100, closed_lost: 0 };
+const YEARS = ['2024', '2025', '2026', '2027'];
+const QUARTERS = [
+  { value: '',  label: 'All Year' },
+  { value: '1', label: 'Q1 (Jan–Mar)' },
+  { value: '2', label: 'Q2 (Apr–Jun)' },
+  { value: '3', label: 'Q3 (Jul–Sep)' },
+  { value: '4', label: 'Q4 (Oct–Dec)' },
+];
+
+const SORT_FIELDS = ['title', 'account_name', 'stage', 'annual_cases', 'expected_close_date'];
 
 function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
-    title: '', account_id: '', contact_id: '', stage: 'prospecting',
-    value: '', probability: 10, expected_close_date: '', notes: '',
+    title: '', account_id: '', contact_id: '', stage: 'planning',
+    annual_cases: '', expected_close_date: '', notes: '',
     ...initial,
   });
-  const set = k => e => {
-    const val = e.target.value;
-    if (k === 'stage') {
-      setForm(f => ({ ...f, stage: val, probability: STAGE_PROB[val] ?? f.probability }));
-    } else {
-      setForm(f => ({ ...f, [k]: val }));
-    }
-  };
-
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
 
   return (
@@ -37,8 +43,7 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
         ...form,
         account_id: form.account_id || null,
         contact_id: form.contact_id || null,
-        value: form.value ? parseFloat(form.value) : null,
-        probability: parseInt(form.probability),
+        annual_cases: form.annual_cases ? parseFloat(form.annual_cases) : null,
       });
     }} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
@@ -67,12 +72,8 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
           </select>
         </div>
         <div>
-          <label className="label">Probability (%)</label>
-          <input className="input" type="number" min="0" max="100" value={form.probability} onChange={set('probability')} />
-        </div>
-        <div>
-          <label className="label">Value ($)</label>
-          <input className="input" type="number" min="0" step="0.01" value={form.value || ''} onChange={set('value')} />
+          <label className="label">Annual Cases</label>
+          <input className="input" type="number" min="0" step="1" placeholder="0" value={form.annual_cases || ''} onChange={set('annual_cases')} />
         </div>
         <div>
           <label className="label">Expected Close Date</label>
@@ -91,38 +92,58 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
   );
 }
 
+function SortIcon({ field, sortField, sortDir }) {
+  if (sortField !== field) return <span className="ml-1 text-gray-300 text-xs">↕</span>;
+  return <span className="ml-1 text-brand-600 text-xs">{sortDir === 'asc' ? '↑' : '↓'}</span>;
+}
+
 export default function Opportunities() {
   const [searchParams] = useSearchParams();
-  const [opps, setOpps] = useState([]);
+  const [opps, setOpps]       = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [pipeline, setPipeline] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading]  = useState(true);
+
+  // Filters
+  const [year, setYear]           = useState(String(new Date().getFullYear()));
+  const [quarter, setQuarter]     = useState('');
   const [filterStage, setFilterStage] = useState('');
+
+  // Sort
+  const [sortField, setSortField] = useState('expected_close_date');
+  const [sortDir, setSortDir]     = useState('asc');
+
+  // Inline editing
+  const [editingId, setEditingId]   = useState(null);
+  const [editField, setEditField]   = useState(null);
+  const [editValue, setEditValue]   = useState('');
+
+  // Modal
   const [showForm, setShowForm] = useState(searchParams.get('account_id') ? true : false);
-  const [editing, setEditing] = useState(null);
-  const [view, setView] = useState('list');
+  const [editing, setEditing]   = useState(null);
 
   const defaultNew = searchParams.get('account_id') ? { account_id: searchParams.get('account_id') } : {};
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const params = {};
-    if (filterStage) params.stage = filterStage;
+    const params = { year };
+    if (quarter)      params.quarter = quarter;
+    if (filterStage)  params.stage   = filterStage;
     const [o, a, c, p] = await Promise.all([
       api.getOpportunities(params),
       api.getAccounts(),
       api.getContacts(),
-      api.getPipeline(),
+      api.getPipeline(params),
     ]);
     setOpps(o);
     setAccounts(a);
     setContacts(c);
     setPipeline(p);
     setLoading(false);
-  };
+  }, [year, quarter, filterStage]);
 
-  useEffect(() => { load(); }, [filterStage]);
+  useEffect(() => { load(); }, [load]);
 
   const handleCreate = async (data) => {
     await api.createOpportunity(data);
@@ -142,134 +163,216 @@ export default function Opportunities() {
     load();
   };
 
-  const fmt = (n) => n != null ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n) : '—';
+  const startEdit = (opp, field) => {
+    setEditingId(opp.id);
+    setEditField(field);
+    setEditValue(opp[field] ?? '');
+  };
 
-  // Group by stage for kanban
-  const byStage = {};
-  STAGES.forEach(s => { byStage[s] = opps.filter(o => o.stage === s); });
+  const commitEdit = async (oppId) => {
+    if (editField === 'annual_cases') {
+      await api.updateOpportunity(oppId, { annual_cases: editValue ? parseFloat(editValue) : null });
+    } else if (editField === 'stage') {
+      await api.updateOpportunity(oppId, { stage: editValue });
+    }
+    setEditingId(null);
+    setEditField(null);
+    load();
+  };
+
+  const cancelEdit = () => { setEditingId(null); setEditField(null); };
+
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const sorted = [...opps].sort((a, b) => {
+    let av = a[sortField], bv = b[sortField];
+    if (av == null) av = '';
+    if (bv == null) bv = '';
+    if (sortField === 'annual_cases') { av = Number(av) || 0; bv = Number(bv) || 0; }
+    if (sortField === 'stage') { av = STAGES.indexOf(av); bv = STAGES.indexOf(bv); }
+    const cmp = av < bv ? -1 : av > bv ? 1 : 0;
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
+
+  const fmt = (n) => n != null ? Number(n).toLocaleString() : '—';
+  const periodLabel = quarter
+    ? `${year} ${QUARTERS.find(q => q.value === quarter)?.label}`
+    : `${year} — Full Year`;
+
+  const Th = ({ field, label, align = 'left' }) => (
+    <th
+      className={`px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide cursor-pointer select-none hover:text-gray-800 text-${align}`}
+      onClick={() => handleSort(field)}
+    >
+      {label}<SortIcon field={field} sortField={sortField} sortDir={sortDir} />
+    </th>
+  );
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className="p-6 space-y-5">
+      {/* ── Header ───────────────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Pipeline</h1>
-          {pipeline && (
-            <p className="text-gray-500 text-sm">
-              {opps.length} opportunities · Weighted: {fmt(pipeline.weighted_pipeline)}
-            </p>
-          )}
+          <p className="text-gray-500 text-sm">{opps.length} opportunities — {loading ? '…' : periodLabel}</p>
         </div>
-        <div className="flex gap-3">
-          <div className="flex bg-gray-100 rounded-lg p-0.5">
-            <button onClick={() => setView('list')} className={`px-3 py-1.5 text-sm rounded-md transition-colors ${view === 'list' ? 'bg-white shadow-sm font-medium' : 'text-gray-600'}`}>List</button>
-            <button onClick={() => setView('kanban')} className={`px-3 py-1.5 text-sm rounded-md transition-colors ${view === 'kanban' ? 'bg-white shadow-sm font-medium' : 'text-gray-600'}`}>Kanban</button>
-          </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Time frame */}
+          <select value={year} onChange={e => setYear(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <select value={quarter} onChange={e => setQuarter(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            {QUARTERS.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}
+          </select>
+          {/* Stage filter */}
+          <select value={filterStage} onChange={e => setFilterStage(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">All Stages</option>
+            {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+          </select>
           <button className="btn-primary" onClick={() => setShowForm(true)}>+ New Opportunity</button>
         </div>
       </div>
 
-      {/* Pipeline summary */}
+      {/* ── Stage summary cards ───────────────────────────────────────────── */}
       {pipeline && (
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 mb-6">
-          {pipeline.stages.filter(s => s.stage !== 'closed_lost').map(s => (
-            <div key={s.stage} className="card p-3 text-center">
-              <div className="text-lg font-bold text-gray-900">{s.count}</div>
-              <div className="text-xs text-gray-500 mt-0.5">{STAGE_LABELS[s.stage]}</div>
-              <div className="text-xs font-medium text-brand-600 mt-0.5">{fmt(s.total_value)}</div>
-            </div>
-          ))}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {STAGES.map(stage => {
+            const s = pipeline.stages.find(x => x.stage === stage) || { count: 0, total_annual_cases: 0 };
+            return (
+              <div key={stage} className={`rounded-xl border-l-4 p-4 shadow-sm ${STAGE_COLORS[stage]}`}>
+                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{STAGE_LABELS[stage]}</div>
+                <div className="text-2xl font-bold text-gray-900">{s.count}</div>
+                <div className="text-xs text-gray-600 mt-0.5">{fmt(s.total_annual_cases)} cases / yr</div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Filters (list view) */}
-      {view === 'list' && (
-        <div className="flex gap-3 mb-5">
-          <select className="input w-auto" value={filterStage} onChange={e => setFilterStage(e.target.value)}>
-            <option value="">All Stages</option>
-            {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
-          </select>
-        </div>
-      )}
-
+      {/* ── Table ────────────────────────────────────────────────────────── */}
       {loading ? (
-        <div className="p-8 text-center text-gray-500">Loading...</div>
-      ) : view === 'list' ? (
-        <div className="card overflow-hidden">
-          {opps.length === 0 ? (
+        <div className="p-8 text-center text-gray-500">Loading…</div>
+      ) : (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          {sorted.length === 0 ? (
             <EmptyState icon="📈" title="No opportunities found"
               action={<button className="btn-primary" onClick={() => setShowForm(true)}>+ New Opportunity</button>} />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Opportunity</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Account</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Stage</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Value</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Close Date</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Prob %</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {opps.map(o => (
-                  <tr key={o.id} className="table-row">
-                    <td className="px-4 py-3">
-                      <Link to={`/opportunities/${o.id}`} className="font-medium text-brand-600 hover:underline">{o.title}</Link>
-                      {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
-                    </td>
-                    <td className="px-4 py-3"><StageBadge stage={o.stage} /></td>
-                    <td className="px-4 py-3 font-medium">{fmt(o.value)}</td>
-                    <td className="px-4 py-3 text-gray-600">{o.expected_close_date || '—'}</td>
-                    <td className="px-4 py-3 text-gray-600">{o.probability}%</td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2 justify-end">
-                        <button className="text-gray-400 hover:text-brand-600 text-xs" onClick={() => setEditing(o)}>Edit</button>
-                        <button className="text-gray-400 hover:text-red-600 text-xs" onClick={() => handleDelete(o.id)}>Delete</button>
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-gray-50 border-b border-gray-200">
+                    <Th field="title"               label="Opportunity" />
+                    <Th field="account_name"        label="Account" />
+                    <Th field="stage"               label="Stage" />
+                    <Th field="annual_cases"        label="Annual Cases" align="right" />
+                    <Th field="expected_close_date" label="Close Date" />
+                    <th className="px-4 py-3 w-16" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      ) : (
-        /* Kanban view */
-        <div className="flex gap-4 overflow-x-auto pb-4">
-          {STAGES.filter(s => s !== 'closed_lost').map(stage => (
-            <div key={stage} className="flex-shrink-0 w-72">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-sm text-gray-700">{STAGE_LABELS[stage]}</h3>
-                <span className="text-xs text-gray-400 bg-gray-100 rounded-full px-2 py-0.5">
-                  {byStage[stage].length} · {fmt(byStage[stage].reduce((s, o) => s + (o.value || 0), 0))}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {byStage[stage].map(o => (
-                  <div key={o.id} className="card p-3">
-                    <Link to={`/opportunities/${o.id}`} className="text-sm font-medium text-brand-600 hover:underline block">{o.title}</Link>
-                    <div className="text-xs text-gray-500 mt-1">{o.account_name}</div>
-                    <div className="flex items-center justify-between mt-2">
-                      <span className="text-sm font-semibold">{fmt(o.value)}</span>
-                      <span className="text-xs text-gray-400">{o.expected_close_date || 'No date'}</span>
-                    </div>
-                  </div>
-                ))}
-                {byStage[stage].length === 0 && (
-                  <div className="text-center text-gray-400 text-xs py-6 border-2 border-dashed border-gray-200 rounded-lg">
-                    No deals
-                  </div>
-                )}
-              </div>
+                </thead>
+                <tbody>
+                  {sorted.map((o, idx) => {
+                    const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/40 border-b border-gray-50';
+                    return (
+                      <tr key={o.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
+                        {/* Title */}
+                        <td className="px-4 py-3">
+                          <Link to={`/opportunities/${o.id}`} className="font-medium text-brand-600 hover:underline">{o.title}</Link>
+                          {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
+                        </td>
+
+                        {/* Account */}
+                        <td className="px-4 py-3">
+                          <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
+                        </td>
+
+                        {/* Stage — inline editable */}
+                        <td className="px-4 py-3">
+                          {editingId === o.id && editField === 'stage' ? (
+                            <select
+                              value={editValue}
+                              autoFocus
+                              onChange={e => setEditValue(e.target.value)}
+                              onBlur={() => commitEdit(o.id)}
+                              onKeyDown={e => { if (e.key === 'Escape') cancelEdit(); }}
+                              className="text-sm border border-brand-400 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                            >
+                              {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+                            </select>
+                          ) : (
+                            <div
+                              className="flex items-center gap-1 cursor-pointer group w-fit"
+                              onClick={() => startEdit(o, 'stage')}
+                              title="Click to edit stage"
+                            >
+                              <StageBadge stage={o.stage} />
+                              <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Annual Cases — inline editable */}
+                        <td className="px-4 py-3 text-right">
+                          {editingId === o.id && editField === 'annual_cases' ? (
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={editValue}
+                              autoFocus
+                              onChange={e => setEditValue(e.target.value)}
+                              onBlur={() => commitEdit(o.id)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') commitEdit(o.id);
+                                if (e.key === 'Escape') cancelEdit();
+                              }}
+                              className="w-28 text-right text-sm border border-brand-400 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                            />
+                          ) : (
+                            <div
+                              className="flex items-center justify-end gap-1 cursor-pointer group"
+                              onClick={() => startEdit(o, 'annual_cases')}
+                              title="Click to edit annual cases"
+                            >
+                              <span className="font-medium text-gray-900">{fmt(o.annual_cases)}</span>
+                              <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Close Date */}
+                        <td className="px-4 py-3 text-gray-500 text-sm">
+                          {o.expected_close_date || <span className="text-gray-300">—</span>}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="px-4 py-3">
+                          <div className="flex gap-2 justify-end">
+                            <button className="text-gray-400 hover:text-brand-600 text-xs" onClick={() => setEditing(o)}>Edit</button>
+                            <button className="text-gray-400 hover:text-red-600 text-xs" onClick={() => handleDelete(o.id)}>Del</button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          ))}
+          )}
         </div>
       )}
 
+      {/* ── Modals ───────────────────────────────────────────────────────── */}
       {showForm && (
         <Modal title="New Opportunity" onClose={() => setShowForm(false)} size="lg">
           <OppForm initial={defaultNew} accounts={accounts} contacts={contacts} onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
