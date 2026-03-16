@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
@@ -48,6 +48,52 @@ function emptyClient(n) {
   return { client_number: n, client_name: '', products: [emptyProduct()] };
 }
 
+// ── AutocompleteInput ────────────────────────────────────────────────────────
+function AutocompleteInput({ value, onChange, options = [], placeholder, className, required }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    function onDown(e) {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    }
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, []);
+
+  const filtered = value
+    ? options.filter(o => o.toLowerCase().includes(value.toLowerCase())).slice(0, 8)
+    : options.slice(0, 8);
+
+  return (
+    <div ref={ref} className="relative">
+      <input
+        type="text"
+        value={value}
+        onChange={e => { onChange(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        placeholder={placeholder}
+        className={className}
+        required={required}
+        autoComplete="off"
+      />
+      {open && filtered.length > 0 && (
+        <ul className="absolute z-50 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-auto">
+          {filtered.map((opt, i) => (
+            <li
+              key={i}
+              onMouseDown={() => { onChange(opt); setOpen(false); }}
+              className="px-3 py-2 text-sm text-gray-700 hover:bg-green-50 hover:text-green-800 cursor-pointer border-b border-gray-50 last:border-0"
+            >
+              {opt}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ── Sub-components ───────────────────────────────────────────────────────────
 function SectionHeader({ children }) {
   return (
@@ -72,14 +118,14 @@ const inputCls = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm foc
 const selectCls = inputCls;
 
 // ── Product row ──────────────────────────────────────────────────────────────
-function ProductRow({ product, onChange, onRemove, canRemove }) {
+function ProductRow({ product, onChange, onRemove, canRemove, productSuggestions }) {
   return (
     <div className="flex gap-2 items-start">
-      <input
-        type="text"
-        placeholder="Product name"
+      <AutocompleteInput
         value={product.product_name}
-        onChange={e => onChange('product_name', e.target.value)}
+        onChange={val => onChange('product_name', val)}
+        options={productSuggestions}
+        placeholder="Product name"
         className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
       />
       <div className="flex gap-1">
@@ -122,7 +168,7 @@ function ProductRow({ product, onChange, onRemove, canRemove }) {
 }
 
 // ── Client block ─────────────────────────────────────────────────────────────
-function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel }) {
+function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, clientSuggestions, productSuggestions }) {
   const updateProduct = (pi, field, val) => {
     const updated = client.products.map((p, i) => i === pi ? { ...p, [field]: val } : p);
     onUpdate('products', updated);
@@ -147,11 +193,11 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel }) 
         )}
       </div>
 
-      <input
-        type="text"
-        placeholder={`Name of ${typeLabel.toLowerCase()} contact`}
+      <AutocompleteInput
         value={client.client_name}
-        onChange={e => onUpdate('client_name', e.target.value)}
+        onChange={val => onUpdate('client_name', val)}
+        options={clientSuggestions}
+        placeholder={`Name of ${typeLabel.toLowerCase()} contact`}
         className={inputCls}
       />
 
@@ -177,6 +223,7 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel }) 
             onChange={(field, val) => updateProduct(pi, field, val)}
             onRemove={() => removeProduct(pi)}
             canRemove={client.products.length > 1}
+            productSuggestions={productSuggestions}
           />
         ))}
 
@@ -201,6 +248,9 @@ export default function NewSalesLog() {
   const [saving, setSaving] = useState(false);
   const [distributors, setDistributors] = useState([]);
   const [manufacturers, setManufacturers] = useState([]);
+  const [accountNames, setAccountNames] = useState([]);
+  const [contactNames, setContactNames] = useState([]);
+  const [productNames, setProductNames] = useState([]);
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -222,6 +272,11 @@ export default function NewSalesLog() {
   useEffect(() => {
     api.getDistributors().then(setDistributors);
     api.getManufacturers().then(setManufacturers);
+    api.getAccounts().then(data => setAccountNames(data.map(a => a.name).sort()));
+    api.getContacts().then(data =>
+      setContactNames(data.map(c => `${c.first_name} ${c.last_name}`).sort())
+    );
+    api.getProducts().then(data => setProductNames(data.map(p => p.name).sort()));
   }, []);
 
   useEffect(() => {
@@ -462,6 +517,8 @@ export default function NewSalesLog() {
                     onUpdate={(field, val) => updateClient(idx, field, val)}
                     onRemove={() => removeClient(idx)}
                     canRemove={idx > 0}
+                    clientSuggestions={type === 'distributor_call' ? contactNames : accountNames}
+                    productSuggestions={productNames}
                   />
                 ))}
               </div>
