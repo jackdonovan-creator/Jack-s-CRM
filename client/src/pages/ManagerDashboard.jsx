@@ -210,7 +210,7 @@ export default function ManagerDashboard() {
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100">
                 <h2 className="font-semibold text-gray-900">Rep Performance — {periodLabel}</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Goal calls from sales targets · Actual calls from logged activities</p>
+                <p className="text-xs text-gray-500 mt-0.5">Goal calls from sales targets · Actual calls from team activities</p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -218,7 +218,7 @@ export default function ManagerDashboard() {
                     <tr className="bg-gray-50 border-b border-gray-200">
                       <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Rep</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
-                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Logged Calls</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                       <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-48">Progress</th>
                     </tr>
@@ -244,7 +244,7 @@ export default function ManagerDashboard() {
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-600">{fmt(rep.trade_shows_logged)}</td>
+                          <td className="px-3 py-3 text-right text-gray-600">{fmt(rep.trade_shows)}</td>
                           <td className="px-4 py-3 w-48">
                             <ProgressBar actual={rep.actual_calls} goal={rep.goal_calls} />
                           </td>
@@ -259,24 +259,25 @@ export default function ManagerDashboard() {
                   </tbody>
                   {teamPerformance.length > 1 && (() => {
                     const totalGoal = teamPerformance.reduce((s, r) => s + r.goal_calls, 0);
-                    const totalActual = teamPerformance.reduce((s, r) => s + r.actual_calls, 0);
-                    const totalTS = teamPerformance.reduce((s, r) => s + r.trade_shows_logged, 0);
+                    // actual_calls is a shared team total (not per-rep), take from first row
+                    const teamActual = teamPerformance[0]?.actual_calls ?? 0;
+                    const teamTS = teamPerformance[0]?.trade_shows ?? 0;
                     return (
                       <tfoot>
                         <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold">
                           <td className="px-4 py-3 text-gray-700">Team Total</td>
                           <td className="px-3 py-3 text-right text-gray-700">{fmt(totalGoal)}</td>
                           <td className="px-3 py-3 text-right">
-                            <span className="text-gray-900">{fmt(totalActual)}</span>
+                            <span className="text-gray-900">{fmt(teamActual)}</span>
                             {totalGoal > 0 && (
-                              <span className={`ml-2 text-xs font-semibold ${pct(totalActual, totalGoal) >= 100 ? 'text-green-600' : pct(totalActual, totalGoal) >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
-                                {pct(totalActual, totalGoal)}%
+                              <span className={`ml-2 text-xs font-semibold ${pct(teamActual, totalGoal) >= 100 ? 'text-green-600' : pct(teamActual, totalGoal) >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
+                                {pct(teamActual, totalGoal)}%
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-700">{fmt(totalTS)}</td>
+                          <td className="px-3 py-3 text-right text-gray-700">{fmt(teamTS)}</td>
                           <td className="px-4 py-3">
-                            <ProgressBar actual={totalActual} goal={totalGoal} />
+                            <ProgressBar actual={teamActual} goal={totalGoal} />
                           </td>
                         </tr>
                       </tfoot>

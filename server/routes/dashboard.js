@@ -299,28 +299,29 @@ router.get('/manager', (req, res) => {
   `).all();
 
   // ── Team performance (per rep) ───────────────────────────────────────────────
+  // actual_calls mirrors the individual dashboard source (activities table, no user_id filter)
+  const sharedActualCalls = db.prepare(`
+    SELECT COUNT(DISTINCT id) as val FROM activities
+    WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
+  `).get();
+  const sharedActual = sharedActualCalls ? sharedActualCalls.val : 0;
+
   const repUsers = db.prepare(`SELECT id, name FROM users WHERE role = 'rep' ORDER BY name`).all();
   const teamPerformance = repUsers.map(u => {
     const gRow = quarter
       ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE user_id = ? AND year = ? AND quarter = ?`).get(u.id, yearInt, quarter)
       : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE user_id = ? AND year = ?`).get(u.id, yearInt);
 
-    const aRow = db.prepare(`
-      SELECT COUNT(*) as val FROM sales_logs
-      WHERE user_id = ? AND type IN ('operator_call','distributor_call') AND ${dateCond('activity_date')}
-    `).get(u.id);
-
     const tradeShowActRow = db.prepare(`
-      SELECT COUNT(*) as val FROM sales_logs
-      WHERE user_id = ? AND type = 'trade_show' AND ${dateCond('activity_date')}
-    `).get(u.id);
+      SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
+    `).get();
 
     return {
       user_id: u.id,
       name: u.name,
       goal_calls: gRow ? gRow.val : 0,
-      actual_calls: aRow ? aRow.val : 0,
-      trade_shows_logged: tradeShowActRow ? tradeShowActRow.val : 0,
+      actual_calls: sharedActual,
+      trade_shows: tradeShowActRow ? tradeShowActRow.val : 0,
     };
   });
 
