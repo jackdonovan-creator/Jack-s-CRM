@@ -132,12 +132,9 @@ export default function Accounts() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Accounts</h1>
-          <p className="text-gray-500 text-sm">{accounts.length} accounts</p>
-        </div>
-        <button className="btn-primary" onClick={() => setShowForm(true)}>+ New Account</button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Accounts</h1>
+        <p className="text-gray-500 text-sm">{accounts.length} accounts</p>
       </div>
 
       {/* Filters */}
@@ -163,12 +160,7 @@ export default function Accounts() {
         {loading ? (
           <div className="p-8 text-center text-gray-500">Loading...</div>
         ) : accounts.length === 0 ? (
-          <EmptyState
-            icon="🏢"
-            title="No accounts found"
-            description="Add your first account to get started."
-            action={<button className="btn-primary" onClick={() => setShowForm(true)}>+ New Account</button>}
-          />
+          <EmptyState icon="🏢" title="No accounts found" description="No accounts match the current filters." />
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -209,11 +201,6 @@ export default function Accounts() {
         )}
       </div>
 
-      {showForm && (
-        <Modal title="New Account" onClose={() => setShowForm(false)} size="lg">
-          <AccountForm onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
-        </Modal>
-      )}
       {editing && (
         <Modal title={`Edit: ${editing.name}`} onClose={() => setEditing(null)} size="lg">
           <AccountForm initial={editing} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />

@@ -55,16 +55,57 @@ export default function Layout() {
 
   const isManager = currentUser?.role === 'manager';
   const navGroups = isManager
-    ? [...baseNavGroups, managerGroup]
+    ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
     : baseNavGroups;
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">
       {/* Sidebar */}
       <aside className="w-56 flex-shrink-0 bg-gray-900 flex flex-col overflow-y-auto">
-        <div className="px-4 py-5 border-b border-gray-700">
+        <div className="px-4 pt-5 pb-3 border-b border-gray-700">
           <div className="text-brand-400 text-xl font-bold">🍽️ Jack's CRM</div>
           <div className="text-gray-400 text-xs mt-0.5">Foodservice Sales Agency</div>
+
+          {/* User switcher */}
+          <div className="mt-3 relative">
+            <button
+              onClick={() => setSwitcherOpen(o => !o)}
+              className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors text-left"
+            >
+              <span className="text-base">{currentUser?.role === 'manager' ? '👔' : '👤'}</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold text-gray-200 truncate">{currentUser?.name ?? '…'}</div>
+                <div className="text-xs text-gray-500 capitalize">{currentUser?.role}</div>
+              </div>
+              <span className="text-gray-500 text-xs">{switcherOpen ? '▲' : '▼'}</span>
+            </button>
+
+            {switcherOpen && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl overflow-hidden z-50">
+                <div className="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide border-b border-gray-700">
+                  Switch User
+                </div>
+                <div className="max-h-64 overflow-y-auto">
+                  {users.map(u => (
+                    <button
+                      key={u.id}
+                      onClick={() => { switchUser(u); setSwitcherOpen(false); }}
+                      className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-700 transition-colors ${
+                        u.id === currentUser?.id ? 'bg-gray-700' : ''
+                      }`}
+                    >
+                      <span className="text-sm">{u.role === 'manager' ? '👔' : '👤'}</span>
+                      <div>
+                        <div className="text-xs font-medium text-gray-200">{u.name}</div>
+                        <div className="text-xs text-gray-500 capitalize">{u.role}</div>
+                      </div>
+                      {u.id === currentUser?.id && <span className="ml-auto text-brand-400 text-xs">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
         <nav className="flex-1 px-3 py-3 space-y-4">
           {navGroups.map(({ label, items }) => (
@@ -93,48 +134,7 @@ export default function Layout() {
           ))}
         </nav>
 
-        {/* User switcher at bottom */}
-        <div className="px-3 pb-3 border-t border-gray-700 pt-3 relative">
-          <button
-            onClick={() => setSwitcherOpen(o => !o)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors text-left"
-          >
-            <span className="text-lg">{currentUser?.role === 'manager' ? '👔' : '👤'}</span>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-gray-200 truncate">{currentUser?.name ?? '…'}</div>
-              <div className="text-xs text-gray-500 capitalize">{currentUser?.role}</div>
-            </div>
-            <span className="text-gray-500 text-xs">{switcherOpen ? '▲' : '▼'}</span>
-          </button>
-
-          {switcherOpen && (
-            <div className="absolute bottom-full left-3 right-3 mb-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl overflow-hidden z-50">
-              <div className="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide border-b border-gray-700">
-                Switch User
-              </div>
-              <div className="max-h-64 overflow-y-auto">
-                {users.map(u => (
-                  <button
-                    key={u.id}
-                    onClick={() => { switchUser(u); setSwitcherOpen(false); }}
-                    className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-700 transition-colors ${
-                      u.id === currentUser?.id ? 'bg-gray-700' : ''
-                    }`}
-                  >
-                    <span className="text-sm">{u.role === 'manager' ? '👔' : '👤'}</span>
-                    <div>
-                      <div className="text-xs font-medium text-gray-200">{u.name}</div>
-                      <div className="text-xs text-gray-500 capitalize">{u.role}</div>
-                    </div>
-                    {u.id === currentUser?.id && <span className="ml-auto text-brand-400 text-xs">✓</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="px-4 py-2 text-gray-600 text-xs border-t border-gray-800">
+        <div className="px-4 py-2 text-gray-600 text-xs border-t border-gray-700">
           v2.1.0
         </div>
       </aside>

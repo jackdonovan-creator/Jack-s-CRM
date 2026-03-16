@@ -71,12 +71,9 @@ export default function Manufacturers() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Manufacturers</h1>
-          <p className="text-sm text-gray-500 mt-1">The product lines we represent</p>
-        </div>
-        <button onClick={openNew} className="btn-primary">+ Add Manufacturer</button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Manufacturers</h1>
+        <p className="text-sm text-gray-500 mt-1">The product lines we represent</p>
       </div>
 
       <div className="mb-4">
@@ -136,7 +133,7 @@ export default function Manufacturers() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Manufacturer' : 'Add Manufacturer'}>
+      <Modal open={modalOpen && !!editing} onClose={() => setModalOpen(false)} title="Edit Manufacturer">
         {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
         <div className="space-y-3">
           <div>

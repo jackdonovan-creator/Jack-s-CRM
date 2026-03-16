@@ -111,12 +111,9 @@ export default function Campaigns() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Campaigns</h1>
-          <p className="text-sm text-gray-500 mt-1">Email campaigns and marketing outreach</p>
-        </div>
-        <button onClick={openNew} className="btn-primary">+ New Campaign</button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Campaigns</h1>
+        <p className="text-sm text-gray-500 mt-1">Email campaigns and marketing outreach</p>
       </div>
 
       {/* Filters */}
@@ -168,7 +165,7 @@ export default function Campaigns() {
       )}
 
       {/* Campaign form modal */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Campaign' : 'New Campaign'}>
+      <Modal open={modalOpen && !!editing} onClose={() => setModalOpen(false)} title="Edit Campaign">
         {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
         <div className="space-y-3">
           <div>

@@ -128,12 +128,9 @@ export default function TradeShows() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Trade Shows</h1>
-          <p className="text-sm text-gray-500 mt-1">Distributor-hosted shows and demos with operators</p>
-        </div>
-        <button onClick={openNew} className="btn-primary">+ New Trade Show</button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Trade Shows</h1>
+        <p className="text-sm text-gray-500 mt-1">Distributor-hosted shows and demos with operators</p>
       </div>
 
       {loading ? (
@@ -175,7 +172,7 @@ export default function TradeShows() {
       )}
 
       {/* New/Edit modal */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Trade Show' : 'New Trade Show'}>
+      <Modal open={modalOpen && !!editing} onClose={() => setModalOpen(false)} title="Edit Trade Show">
         {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
         <div className="space-y-3">
           <div>

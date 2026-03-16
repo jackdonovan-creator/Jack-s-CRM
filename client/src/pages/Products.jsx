@@ -137,12 +137,9 @@ export default function Products() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Products</h1>
-          <p className="text-gray-500 text-sm">{products.length} active products</p>
-        </div>
-        <button className="btn-primary" onClick={() => setShowForm(true)}>+ New Product</button>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Products</h1>
+        <p className="text-gray-500 text-sm">{products.length} active products</p>
       </div>
 
       <div className="flex flex-wrap gap-3 mb-5">
@@ -160,8 +157,7 @@ export default function Products() {
       {loading ? (
         <div className="p-8 text-center text-gray-500">Loading...</div>
       ) : products.length === 0 ? (
-        <EmptyState icon="📦" title="No products found"
-          action={<button className="btn-primary" onClick={() => setShowForm(true)}>+ New Product</button>} />
+        <EmptyState icon="📦" title="No products found" description="No products match the current filters." />
       ) : (
         <div className="space-y-4">
           {Object.entries(byCategory).sort(([a], [b]) => a.localeCompare(b)).map(([mfrName, prods]) => (
@@ -210,11 +206,6 @@ export default function Products() {
         </div>
       )}
 
-      {showForm && (
-        <Modal title="New Product" onClose={() => setShowForm(false)}>
-          <ProductForm manufacturers={manufacturers} onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
-        </Modal>
-      )}
       {editing && (
         <Modal title="Edit Product" onClose={() => setEditing(null)}>
           <ProductForm initial={editing} manufacturers={manufacturers} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />
