@@ -752,4 +752,172 @@ for (const userId of reps) {
 }
 console.log(`✓ ${targetCount} sales targets (10 reps × 21 manufacturers × 4 quarters)`);
 
+// ── 2025 Sales Targets (same structure as 2026) ────────────────────────────
+const insertTarget2025 = db.prepare(`
+  INSERT INTO sales_targets (user_id, manufacturer_id, year, quarter, sales_calls, campaigns)
+  VALUES (?, ?, 2025, ?, ?, ?)
+`);
+let targetCount2025 = 0;
+for (const userId of reps) {
+  for (let mi = 0; mi < M.length; mi++) {
+    const tier = mfrData[mi][1];
+    const qs = tierTargets[tier];
+    for (let q = 1; q <= 4; q++) {
+      const [calls, camps] = qs[q - 1];
+      insertTarget2025.run(userId, M[mi], q, calls, camps);
+      targetCount2025++;
+    }
+  }
+}
+console.log(`✓ ${targetCount2025} 2025 sales targets`);
+
+// ── 2025 Actuals: activities spread across all 4 quarters ─────────────────
+const quarterDates2025 = [
+  ['2025-01-08','2025-01-22','2025-02-05','2025-02-19','2025-03-04','2025-03-18'], // Q1
+  ['2025-04-02','2025-04-16','2025-05-07','2025-05-21','2025-06-04','2025-06-18'], // Q2
+  ['2025-07-09','2025-07-23','2025-08-06','2025-08-20','2025-09-03','2025-09-17'], // Q3
+  ['2025-10-01','2025-10-15','2025-11-05','2025-11-19','2025-12-03','2025-12-17'], // Q4
+];
+// 2026 Q2-Q4 planned activities
+const quarterDates2026rest = [
+  ['2026-04-02','2026-04-16','2026-05-07','2026-05-21','2026-06-04'], // Q2
+  ['2026-07-09','2026-07-23','2026-08-06','2026-08-20','2026-09-03'], // Q3
+  ['2026-10-01','2026-10-15','2026-11-05','2026-11-19','2026-12-03'], // Q4
+];
+
+// Activity count per tier per quarter
+const actsByTierQ = { KH: 4, '1': 3, '2': 2, '3': 1 };
+
+let extraActs = 0;
+// 2025: all 4 quarters
+for (let qi = 0; qi < 4; qi++) {
+  const qDates = quarterDates2025[qi];
+  for (let mi = 0; mi < M.length; mi++) {
+    const tier = mfrData[mi][1];
+    const numActs = actsByTierQ[tier];
+    const prods = P[mi];
+    for (let ai = 0; ai < numActs; ai++) {
+      const acctIdx = (ai + qi * 3) % acctPool.length;
+      const tpl = tpls[(ai + qi) % tpls.length];
+      const date = qDates[ai % qDates.length];
+      const p0 = prods[ai % prods.length];
+      const p1 = prods[(ai + 2) % prods.length];
+      const actId = insertAct.run(
+        acctPool[acctIdx], contactPool[acctIdx], tpl[0],
+        tpl[1].replace('{acct}', mfrData[mi][0]),
+        `2025 Q${qi + 1} — ${mfrData[mi][0]} account visit.`,
+        tpl[2].replace('{p1}', productsByMfr[mi][ai % prods.length][0]).replace('{p2}', productsByMfr[mi][(ai + 2) % prods.length][0]),
+        date, tpl[3]
+      ).lastInsertRowid;
+      insertAP.run(actId, p0);
+      if (p0 !== p1) insertAP.run(actId, p1);
+      extraActs++;
+    }
+  }
+}
+// 2026 Q2-Q4: planned activities (lighter cadence)
+for (let qi = 0; qi < 3; qi++) {
+  const qDates = quarterDates2026rest[qi];
+  for (let mi = 0; mi < M.length; mi++) {
+    const tier = mfrData[mi][1];
+    const numActs = Math.max(1, Math.floor(actsByTierQ[tier] / 2));
+    const prods = P[mi];
+    for (let ai = 0; ai < numActs; ai++) {
+      const acctIdx = (ai + qi * 2 + 5) % acctPool.length;
+      const tpl = tpls[(ai + qi + 2) % tpls.length];
+      const date = qDates[ai % qDates.length];
+      const p0 = prods[ai % prods.length];
+      const p1 = prods[(ai + 3) % prods.length];
+      const actId = insertAct.run(
+        acctPool[acctIdx], contactPool[acctIdx], tpl[0],
+        tpl[1].replace('{acct}', mfrData[mi][0]),
+        `2026 Q${qi + 2} — ${mfrData[mi][0]} account visit.`,
+        tpl[2].replace('{p1}', productsByMfr[mi][ai % prods.length][0]).replace('{p2}', productsByMfr[mi][(ai + 3) % prods.length][0]),
+        date, tpl[3]
+      ).lastInsertRowid;
+      insertAP.run(actId, p0);
+      if (p0 !== p1) insertAP.run(actId, p1);
+      extraActs++;
+    }
+  }
+}
+console.log(`✓ ${extraActs} additional activities (2025 full year + 2026 Q2–Q4)`);
+
+// ── 2025 Campaigns (spread across all 4 quarters) ─────────────────────────
+const camp2025Tpls = [
+  (mfr) => [`${mfr} — Q1 2025 New Year Intro`,  'email', `New Year Lineup — ${mfr}`,   `Q1 2025 intro campaign for ${mfr}.`,  'sent', '2025-01-28'],
+  (mfr) => [`${mfr} — Q2 2025 Summer Promo`,    'email', `Summer Features — ${mfr}`,   `Summer 2025 promo for ${mfr}.`,       'sent', '2025-05-14'],
+  (mfr) => [`${mfr} — Q3 2025 Fall Preview`,    'flyer', `Fall Preview — ${mfr}`,       `Fall 2025 flyer for ${mfr}.`,         'sent', '2025-08-20'],
+  (mfr) => [`${mfr} — Q4 2025 Holiday Drive`,   'email', `Holiday Favorites — ${mfr}`, `Holiday 2025 campaign for ${mfr}.`,   'sent', '2025-11-05'],
+];
+let extraCamps = 0;
+for (let mi = 0; mi < M.length; mi++) {
+  const tier = mfrData[mi][1];
+  const mfrName = mfrData[mi][0];
+  const numCamps = tier === 'KH' ? 4 : tier === '1' ? 3 : tier === '2' ? 2 : 1;
+  for (let ci = 0; ci < numCamps; ci++) {
+    const [name, type, subject, desc, status, sentDate] = camp2025Tpls[ci](mfrName);
+    const campId = insertCamp.run(name, type, subject, desc, status, sentDate, M[mi]).lastInsertRowid;
+    restaurantAccts.forEach((aId, idx) => {
+      insertRecip.run(campId, aId, restaurantContacts[idx] || null, 'opened', `${sentDate}T09:00:00Z`);
+    });
+    extraCamps++;
+  }
+}
+console.log(`✓ ${extraCamps} additional 2025 campaigns`);
+
+// ── 2025 Trade Shows ───────────────────────────────────────────────────────
+const [TS3, TS4] = [
+  ['Sysco Chicago Spring Showcase 2025', D[0], 'Rosemont Convention Center, Rosemont IL', '2025-03-12',
+   'Spring 2025 showcase. Multi-line presentation across all tier 1 manufacturers.', 'Strong interest in KH and protein lines. 32 operators attended.'],
+  ['US Foods Midwest Food Show 2025', D[1], "Chicago Marriott O'Hare, Chicago IL", '2025-09-17',
+   'Fall 2025 healthcare and school-focused operators.', 'Golden Fields and Frontier Natural Foods highlighted. 20 operators attended.'],
+].map(r => insertTS.run(...r).lastInsertRowid);
+[[A[0],C[0]],[A[1],C[2]],[A[2],C[4]],[A[7],C[11]],[A[8],C[12]],[A[16],C[21]]].forEach(([a,c]) => insertTSA.run(TS3, a, c));
+[[P[0][0],M[0]],[P[0][6],M[0]],[P[1][0],M[1]],[P[2][0],M[2]],[P[4][2],M[4]],[P[3][0],M[3]]].forEach(([p,m]) => insertTSP.run(TS3, p, m));
+[[A[12],C[16]],[A[13],C[17]],[A[14],C[19]],[A[10],C[14]],[A[15],C[20]]].forEach(([a,c]) => insertTSA.run(TS4, a, c));
+[[P[0][0],M[0]],[P[9][0],M[9]],[P[9][3],M[9]],[P[19][0],M[19]],[P[8][1],M[8]]].forEach(([p,m]) => insertTSP.run(TS4, p, m));
+console.log('✓ 2 additional 2025 trade shows');
+
+// ── 2025 Closed Opportunities (cases sold spread by quarter) ──────────────
+const O2025 = [
+  // Q1 2025
+  [A[0], C[0],  'Golden Fork — 2025 Annual Agreement',       'closed_won', 78000,  100, '2025-01-20', 'Annual contract renewal 2025.'],
+  [A[16],C[21], 'Chicago Corp Catering — 2025 Q1',           'closed_won', 295000, 100, '2025-01-10', 'Largest deal Q1 2025.'],
+  [A[12],C[16], 'Lake Shore CC Spring Semester 2025',         'closed_won', 40000,  100, '2025-02-15', 'Spring semester 2025.'],
+  // Q2 2025
+  [A[7], C[10], 'Riverside Hotel — 2025 Spring Renewal',     'closed_won', 188000, 100, '2025-04-30', '2025 hotel spring agreement.'],
+  [A[9], C[13], 'Schaumburg Conf Ctr — Q2 2025',             'closed_won', 52000,  100, '2025-05-20', 'Conference center Q2 2025.'],
+  // Q3 2025
+  [A[8], C[12], 'Grant Park Inn — Summer 2025',              'closed_won', 120000, 100, '2025-07-15', 'Summer 2025 F&B agreement.'],
+  [A[4], C[6],  'Holy Smokes BBQ — Summer Proteins 2025',    'closed_won', 24000,  100, '2025-08-01', 'Summer protein supply 2025.'],
+  // Q4 2025
+  [A[13],C[17], 'Sunrise Senior — Q4 2025 Expansion',        'closed_won', 72000,  100, '2025-10-01', 'Q4 2025 senior care expansion.'],
+  [A[17],C[23], 'Taste of Elegance — Holiday Events 2025',   'closed_won', 58000,  100, '2025-11-15', 'Holiday catering supply 2025.'],
+].map(r => insertOpp.run(...r).lastInsertRowid);
+[
+  // Q1 — Golden Fork 2025
+  [O2025[0], P[1][0], 380, 89.99],  [O2025[0], P[2][0], 160, 118.00], [O2025[0], P[0][0],  90, 44.99],
+  // Q1 — Chicago Corp Catering 2025
+  [O2025[1], P[1][0], 700, 89.99],  [O2025[1], P[2][0], 260, 118.00], [O2025[1], P[4][1], 170, 88.00],
+  [O2025[1], P[0][0], 130, 44.99],  [O2025[1], P[9][0], 160,  19.99], [O2025[1], P[0][5],  70, 78.00],
+  // Q1 — Lake Shore CC 2025
+  [O2025[2], P[1][0], 180, 89.99],  [O2025[2], P[9][0], 100,  19.99], [O2025[2], P[0][2],  25, 28.50],
+  // Q2 — Riverside Hotel 2025
+  [O2025[3], P[1][0], 350, 89.99],  [O2025[3], P[2][0], 190, 118.00], [O2025[3], P[4][2], 135, 98.00],
+  [O2025[3], P[5][0],  95, 89.99],  [O2025[3], P[0][5],  50,  78.00],
+  // Q2 — Schaumburg Conf 2025
+  [O2025[4], P[6][0], 120, 48.00],  [O2025[4], P[9][0],  90,  19.99], [O2025[4], P[0][0],  40, 44.99],
+  // Q3 — Grant Park Inn 2025
+  [O2025[5], P[1][2], 240, 54.99],  [O2025[5], P[2][1], 170, 124.00], [O2025[5], P[4][1], 115, 88.00],
+  [O2025[5], P[0][0],  55, 44.99],
+  // Q3 — Holy Smokes 2025
+  [O2025[6], P[1][4],  80, 98.00],  [O2025[6], P[10][4], 30,  24.00],
+  // Q4 — Sunrise Senior 2025
+  [O2025[7], P[1][0], 195, 89.99],  [O2025[7], P[9][0],  85,  19.99], [O2025[7], P[4][0],  55, 46.00],
+  // Q4 — Taste of Elegance 2025
+  [O2025[8], P[2][0], 140, 118.00], [O2025[8], P[5][3], 110, 228.00], [O2025[8], P[17][0], 60, 68.00],
+].forEach(r => insertOP.run(...r));
+console.log(`✓ ${O2025.length} additional 2025 closed opportunities (cases sold by quarter)`);
+
 console.log('');
