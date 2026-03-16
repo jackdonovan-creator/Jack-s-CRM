@@ -15,6 +15,7 @@ import TradeShows from './pages/TradeShows';
 import Goals from './pages/Goals';
 import Reports from './pages/Reports';
 import ManagerGoals from './pages/ManagerGoals';
+import ManagerDashboard from './pages/ManagerDashboard';
 import NewSalesLog from './pages/NewSalesLog';
 import { UserProvider } from './context/UserContext';
 
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="goals" element={<Goals />} />
           <Route path="reports" element={<Reports />} />
           <Route path="manager-goals" element={<ManagerGoals />} />
+          <Route path="manager-dashboard" element={<ManagerDashboard />} />
           <Route path="sales-logs/new" element={<NewSalesLog />} />
         </Route>
       </Routes>

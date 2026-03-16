@@ -1,0 +1,293 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api';
+
+const YEARS = [2025, 2026, 2027];
+const QUARTERS = [
+  { value: '',  label: 'All Year' },
+  { value: '1', label: 'Q1 (Jan–Mar)' },
+  { value: '2', label: 'Q2 (Apr–Jun)' },
+  { value: '3', label: 'Q3 (Jul–Sep)' },
+  { value: '4', label: 'Q4 (Oct–Dec)' },
+];
+
+const TIER_LABELS = { KH: 'Key Account', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
+const TIER_COLORS = {
+  KH: 'bg-amber-100 text-amber-800 border border-amber-300 font-bold',
+  '1': 'bg-blue-100 text-blue-700',
+  '2': 'bg-gray-100 text-gray-600',
+  '3': 'bg-gray-50 text-gray-500',
+};
+
+function pct(actual, goal) {
+  if (!goal) return null;
+  return Math.min(100, Math.round((actual / goal) * 100));
+}
+
+function ProgressBar({ actual, goal }) {
+  const p = pct(actual, goal);
+  if (p === null) return <div className="w-full h-2 bg-gray-100 rounded-full" />;
+  const color = p >= 100 ? 'bg-green-500' : p >= 70 ? 'bg-yellow-400' : 'bg-red-400';
+  return (
+    <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+      <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${p}%` }} />
+    </div>
+  );
+}
+
+function PctBadge({ actual, goal }) {
+  const p = pct(actual, goal);
+  if (p === null) return <span className="text-gray-300 text-xs">—</span>;
+  const color = p >= 100 ? 'text-green-600' : p >= 70 ? 'text-yellow-600' : 'text-red-500';
+  return <span className={`text-xs font-semibold ${color}`}>{p}%</span>;
+}
+
+function MiniBar({ actual, goal }) {
+  const p = pct(actual, goal);
+  if (p === null) return null;
+  const color = p >= 100 ? 'bg-green-500' : p >= 70 ? 'bg-yellow-400' : 'bg-red-400';
+  return (
+    <div className="w-16 h-1.5 bg-gray-100 rounded-full overflow-hidden inline-block ml-1 align-middle">
+      <div className={`h-full rounded-full ${color}`} style={{ width: `${p}%` }} />
+    </div>
+  );
+}
+
+function SummaryCard({ label, value, sub, icon, accent }) {
+  const accents = {
+    amber: 'border-l-amber-400 bg-amber-50',
+    blue: 'border-l-blue-400 bg-blue-50',
+    green: 'border-l-green-400 bg-green-50',
+    purple: 'border-l-purple-400 bg-purple-50',
+    orange: 'border-l-orange-400 bg-orange-50',
+  };
+  return (
+    <div className={`rounded-xl border-l-4 p-4 shadow-sm ${accents[accent] || accents.blue}`}>
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-lg">{icon}</span>
+        {sub && <span className="text-xs text-gray-500">{sub}</span>}
+      </div>
+      <div className="text-2xl font-bold text-gray-900">{value}</div>
+      <div className="text-xs text-gray-600 mt-0.5">{label}</div>
+    </div>
+  );
+}
+
+export default function ManagerDashboard() {
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [quarter, setQuarter] = useState('');
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = { year };
+    if (quarter) params.quarter = quarter;
+    api.getManagerDashboard(params).then(setData).finally(() => setLoading(false));
+  }, [year, quarter]);
+
+  const fmt = (n) => Number(n || 0).toLocaleString();
+
+  const periodLabel = quarter
+    ? `${year} ${QUARTERS.find(q => q.value === quarter)?.label}`
+    : `${year} — Full Year`;
+
+  return (
+    <div className="p-6 space-y-6">
+      {/* ── Header ──────────────────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Team Dashboard</h1>
+          <p className="text-gray-500 text-sm">
+            All reps combined — {loading ? '…' : periodLabel}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <select
+            value={year}
+            onChange={e => setYear(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          >
+            {YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
+          </select>
+          <select
+            value={quarter}
+            onChange={e => setQuarter(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          >
+            {QUARTERS.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {loading && <div className="text-gray-400 text-sm py-8 text-center">Loading dashboard…</div>}
+      {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
+
+      {!loading && data && (() => {
+        const { summary, khStats, manufacturerActivity, teamPerformance } = data;
+        return (
+          <>
+            {/* ── Overall KPIs ─────────────────────────────────────────────── */}
+            <div>
+              <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Team Totals — All Manufacturers</h2>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
+                <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
+                  sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls)}% of goal` : undefined} accent="green" />
+                <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)} accent="orange" />
+                <SummaryCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)} accent="purple" />
+                <SummaryCard icon="🎪" label="Trade Shows" value={fmt(summary.trade_shows)} accent="amber" />
+              </div>
+            </div>
+
+            {/* ── Kraft Heinz KPIs ─────────────────────────────────────────── */}
+            <div>
+              <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Account</h2>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} sub="Kraft Heinz" accent="amber" />
+                <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)}
+                  sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls)}% of goal` : 'Kraft Heinz'} accent="amber" />
+                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} sub="Kraft Heinz" accent="amber" />
+                <SummaryCard icon="📧" label="Campaigns" value={fmt(khStats.campaigns)} sub="Kraft Heinz" accent="amber" />
+                <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} sub="Kraft Heinz" accent="amber" />
+              </div>
+            </div>
+
+            {/* ── Manufacturer Activity Table ───────────────────────────────── */}
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h2>
+                <Link to="/reports" className="text-sm text-brand-600 hover:text-brand-700 font-medium">Client Reports →</Link>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 border-b border-gray-200">
+                      <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-56">Manufacturer</th>
+                      <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Sold</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
+                      <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {manufacturerActivity.map((m, idx) => {
+                      const isKH = m.tier === 'KH';
+                      const rowBg = isKH ? 'bg-amber-50 border-b border-amber-100' : idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
+                      return (
+                        <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              {isKH && <span className="text-amber-500">★</span>}
+                              <span className={`font-medium ${isKH ? 'text-amber-900' : 'text-gray-800'}`}>{m.name}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span className={`text-xs px-2 py-0.5 rounded-full ${TIER_COLORS[m.tier] || 'bg-gray-100 text-gray-500'}`}>
+                              {TIER_LABELS[m.tier] || m.tier}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right text-gray-700 font-medium">{fmt(m.goal_sales_calls)}</td>
+                          <td className="px-3 py-3 text-right">
+                            <span className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</span>
+                            <MiniBar actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                            <PctBadge actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                          </td>
+                          <td className="px-3 py-3 text-right font-medium text-gray-900">{fmt(m.cases_sold)}</td>
+                          <td className="px-3 py-3 text-right text-gray-600">{m.campaign_count}</td>
+                          <td className="px-4 py-3 text-right text-gray-600">{m.trade_show_count}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* ── Team Performance Table ────────────────────────────────────── */}
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-gray-100">
+                <h2 className="font-semibold text-gray-900">Rep Performance — {periodLabel}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Goal calls from sales targets · Actual calls from logged activities</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 border-b border-gray-200">
+                      <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Rep</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Logged Calls</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
+                      <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-48">Progress</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teamPerformance.map((rep, idx) => {
+                      const p = pct(rep.actual_calls, rep.goal_calls);
+                      const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
+                      return (
+                        <tr key={rep.user_id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-base">👤</span>
+                              <span className="font-medium text-gray-800">{rep.name}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-right text-gray-700 font-medium">{fmt(rep.goal_calls)}</td>
+                          <td className="px-3 py-3 text-right">
+                            <span className="font-medium text-gray-900">{fmt(rep.actual_calls)}</span>
+                            {p !== null && (
+                              <span className={`ml-2 text-xs font-semibold ${p >= 100 ? 'text-green-600' : p >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
+                                {p}%
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right text-gray-600">{fmt(rep.trade_shows_logged)}</td>
+                          <td className="px-4 py-3 w-48">
+                            <ProgressBar actual={rep.actual_calls} goal={rep.goal_calls} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {teamPerformance.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">No rep data available</td>
+                      </tr>
+                    )}
+                  </tbody>
+                  {teamPerformance.length > 1 && (() => {
+                    const totalGoal = teamPerformance.reduce((s, r) => s + r.goal_calls, 0);
+                    const totalActual = teamPerformance.reduce((s, r) => s + r.actual_calls, 0);
+                    const totalTS = teamPerformance.reduce((s, r) => s + r.trade_shows_logged, 0);
+                    return (
+                      <tfoot>
+                        <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold">
+                          <td className="px-4 py-3 text-gray-700">Team Total</td>
+                          <td className="px-3 py-3 text-right text-gray-700">{fmt(totalGoal)}</td>
+                          <td className="px-3 py-3 text-right">
+                            <span className="text-gray-900">{fmt(totalActual)}</span>
+                            {totalGoal > 0 && (
+                              <span className={`ml-2 text-xs font-semibold ${pct(totalActual, totalGoal) >= 100 ? 'text-green-600' : pct(totalActual, totalGoal) >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
+                                {pct(totalActual, totalGoal)}%
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right text-gray-700">{fmt(totalTS)}</td>
+                          <td className="px-4 py-3">
+                            <ProgressBar actual={totalActual} goal={totalGoal} />
+                          </td>
+                        </tr>
+                      </tfoot>
+                    );
+                  })()}
+                </table>
+              </div>
+            </div>
+          </>
+        );
+      })()}
+    </div>
+  );
+}

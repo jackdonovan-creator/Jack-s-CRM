@@ -16,6 +16,7 @@ async function request(path, options = {}) {
 export const api = {
   // Dashboard
   getDashboard: (params = {}) => request(`/dashboard?${new URLSearchParams(params)}`),
+  getManagerDashboard: (params = {}) => request(`/dashboard/manager?${new URLSearchParams(params)}`),
 
   // Accounts
   getAccounts: (params = {}) => request(`/accounts?${new URLSearchParams(params)}`),

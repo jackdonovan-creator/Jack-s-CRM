@@ -178,4 +178,166 @@ router.get('/', (req, res) => {
   });
 });
 
+router.get('/manager', (req, res) => {
+  const year = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
+  const qParam = parseInt(req.query.quarter);
+  const quarter = [1, 2, 3, 4].includes(qParam) ? qParam : null;
+  const yearInt = parseInt(year);
+
+  function dateCond(col) {
+    const base = `strftime('%Y', ${col}) = '${year}'`;
+    if (!quarter) return base;
+    const { start, end } = Q_MONTHS[quarter];
+    return `${base} AND strftime('%m', ${col}) BETWEEN '${start}' AND '${end}'`;
+  }
+
+  const kh = db.prepare(`SELECT id FROM manufacturers WHERE tier = 'KH' LIMIT 1`).get();
+  const khId = kh ? kh.id : null;
+
+  // ── Summary (all reps combined) ─────────────────────────────────────────────
+  const goalCallsRow = quarter
+    ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? AND quarter = ?`).get(yearInt, quarter)
+    : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ?`).get(yearInt);
+
+  const actualCallsRow = db.prepare(`
+    SELECT COUNT(DISTINCT id) as val FROM activities
+    WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
+  `).get();
+
+  const casesSoldRow = db.prepare(`
+    SELECT COALESCE(SUM(op.quantity), 0) as val
+    FROM opportunity_products op
+    JOIN opportunities o ON o.id = op.opportunity_id
+    WHERE o.stage = 'closed_won' AND ${dateCond('o.expected_close_date')}
+  `).get();
+
+  const campaignsRow = db.prepare(`
+    SELECT COUNT(*) as val FROM campaigns
+    WHERE status = 'sent' AND ${dateCond('sent_date')}
+  `).get();
+
+  const tradeShowsRow = db.prepare(`
+    SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
+  `).get();
+
+  // ── KH stats ─────────────────────────────────────────────────────────────────
+  let khStats = { goal_calls: 0, actual_calls: 0, cases_sold: 0, campaigns: 0, trade_shows: 0 };
+  if (khId) {
+    const khGoalRow = quarter
+      ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ? AND quarter = ?`).get(khId, yearInt, quarter)
+      : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ?`).get(khId, yearInt);
+
+    const khActualRow = db.prepare(`
+      SELECT COUNT(DISTINCT ap.activity_id) as val
+      FROM activity_products ap
+      JOIN products p ON p.id = ap.product_id
+      JOIN activities a ON a.id = ap.activity_id
+      WHERE p.manufacturer_id = ? AND ${dateCond('a.activity_date')}
+    `).get(khId);
+
+    const khCasesRow = db.prepare(`
+      SELECT COALESCE(SUM(op.quantity), 0) as val
+      FROM opportunity_products op
+      JOIN products p ON p.id = op.product_id
+      JOIN opportunities o ON o.id = op.opportunity_id
+      WHERE p.manufacturer_id = ? AND o.stage = 'closed_won' AND ${dateCond('o.expected_close_date')}
+    `).get(khId);
+
+    const khCampsRow = db.prepare(`
+      SELECT COUNT(*) as val FROM campaigns
+      WHERE manufacturer_id = ? AND status = 'sent' AND ${dateCond('sent_date')}
+    `).get(khId);
+
+    const khTSRow = db.prepare(`
+      SELECT COUNT(DISTINCT tsp.trade_show_id) as val
+      FROM trade_show_products tsp
+      LEFT JOIN products p ON p.id = tsp.product_id
+      JOIN trade_shows ts ON ts.id = tsp.trade_show_id
+      WHERE (tsp.manufacturer_id = ? OR p.manufacturer_id = ?) AND ${dateCond('ts.show_date')}
+    `).get(khId, khId);
+
+    khStats = {
+      goal_calls: khGoalRow ? khGoalRow.val : 0,
+      actual_calls: khActualRow ? khActualRow.val : 0,
+      cases_sold: khCasesRow ? khCasesRow.val : 0,
+      campaigns: khCampsRow ? khCampsRow.val : 0,
+      trade_shows: khTSRow ? khTSRow.val : 0,
+    };
+  }
+
+  // ── Manufacturer activity table (all reps) ──────────────────────────────────
+  const qAct = quarter
+    ? `AND strftime('%Y', a.activity_date) = '${year}' AND strftime('%m', a.activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `AND strftime('%Y', a.activity_date) = '${year}'`;
+
+  const qClose = quarter
+    ? `AND strftime('%Y', o.expected_close_date) = '${year}' AND strftime('%m', o.expected_close_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `AND strftime('%Y', o.expected_close_date) = '${year}'`;
+
+  const qCamp = quarter
+    ? `AND strftime('%Y', sent_date) = '${year}' AND strftime('%m', sent_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}' AND status = 'sent'`
+    : `AND strftime('%Y', sent_date) = '${year}' AND status = 'sent'`;
+
+  const qTS = quarter
+    ? `AND strftime('%Y', ts.show_date) = '${year}' AND strftime('%m', ts.show_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `AND strftime('%Y', ts.show_date) = '${year}'`;
+
+  const qGoal = quarter
+    ? `AND year = ${yearInt} AND quarter = ${quarter}`
+    : `AND year = ${yearInt}`;
+
+  const manufacturerActivity = db.prepare(`
+    SELECT
+      m.id, m.name, m.tier,
+      COALESCE((SELECT SUM(sales_calls) FROM sales_targets WHERE manufacturer_id = m.id ${qGoal}), 0) AS goal_sales_calls,
+      (SELECT COUNT(DISTINCT ap.activity_id) FROM activity_products ap JOIN products p ON p.id = ap.product_id JOIN activities a ON a.id = ap.activity_id WHERE p.manufacturer_id = m.id ${qAct}) AS actual_sales_calls,
+      (SELECT COALESCE(SUM(op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'closed_won' ${qClose}) AS cases_sold,
+      (SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCamp}) AS campaign_count,
+      (SELECT COUNT(DISTINCT tsp.trade_show_id) FROM trade_show_products tsp LEFT JOIN products p ON p.id = tsp.product_id JOIN trade_shows ts ON ts.id = tsp.trade_show_id WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTS}) AS trade_show_count
+    FROM manufacturers m WHERE m.active = 1
+    ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name
+  `).all();
+
+  // ── Team performance (per rep) ───────────────────────────────────────────────
+  const repUsers = db.prepare(`SELECT id, name FROM users WHERE role = 'rep' ORDER BY name`).all();
+  const teamPerformance = repUsers.map(u => {
+    const gRow = quarter
+      ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE user_id = ? AND year = ? AND quarter = ?`).get(u.id, yearInt, quarter)
+      : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE user_id = ? AND year = ?`).get(u.id, yearInt);
+
+    const aRow = db.prepare(`
+      SELECT COUNT(*) as val FROM sales_logs
+      WHERE user_id = ? AND type IN ('operator_call','distributor_call') AND ${dateCond('activity_date')}
+    `).get(u.id);
+
+    const tradeShowActRow = db.prepare(`
+      SELECT COUNT(*) as val FROM sales_logs
+      WHERE user_id = ? AND type = 'trade_show' AND ${dateCond('activity_date')}
+    `).get(u.id);
+
+    return {
+      user_id: u.id,
+      name: u.name,
+      goal_calls: gRow ? gRow.val : 0,
+      actual_calls: aRow ? aRow.val : 0,
+      trade_shows_logged: tradeShowActRow ? tradeShowActRow.val : 0,
+    };
+  });
+
+  res.json({
+    currentYear: year,
+    currentQuarter: quarter,
+    summary: {
+      goal_calls: goalCallsRow ? goalCallsRow.val : 0,
+      actual_calls: actualCallsRow ? actualCallsRow.val : 0,
+      cases_sold: casesSoldRow ? casesSoldRow.val : 0,
+      campaigns: campaignsRow ? campaignsRow.val : 0,
+      trade_shows: tradeShowsRow ? tradeShowsRow.val : 0,
+    },
+    khStats,
+    manufacturerActivity,
+    teamPerformance,
+  });
+});
+
 module.exports = router;

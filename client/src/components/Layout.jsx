@@ -51,6 +51,7 @@ const baseNavGroups = [
 const managerGroup = {
   label: 'Management',
   items: [
+    { to: '/manager-dashboard', label: 'Team Dashboard', icon: '📊' },
     { to: '/manager-goals', label: 'Sales Targets', icon: '📐' },
   ],
 };
