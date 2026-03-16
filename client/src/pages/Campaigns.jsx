@@ -154,8 +154,6 @@ export default function Campaigns() {
                 </div>
                 <div className="flex gap-2 flex-shrink-0">
                   <button onClick={() => openRecipients(c)} className="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium">Recipients</button>
-                  <button onClick={() => openEdit(c)} className="text-xs text-gray-500 hover:text-gray-800 px-2 py-1 rounded hover:bg-gray-100">Edit</button>
-                  <button onClick={() => del(c)} className="text-xs text-red-500 hover:text-red-700 px-2 py-1 rounded hover:bg-red-50">Delete</button>
                 </div>
               </div>
             </div>

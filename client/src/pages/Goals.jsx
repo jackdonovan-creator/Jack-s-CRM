@@ -128,7 +128,6 @@ export default function Goals() {
           <h1 className="text-2xl font-bold text-gray-900">Goals & Actuals</h1>
           <p className="text-sm text-gray-500 mt-1">Track activity targets vs real performance</p>
         </div>
-        <button onClick={openNew} className="btn-primary">+ Add Goal</button>
       </div>
 
       {/* Period and filter controls */}
@@ -206,10 +205,6 @@ export default function Goals() {
                     </div>
                     <ProgressBar value={p} />
                     {g.notes && <p className="text-xs text-gray-400 mt-1">{g.notes}</p>}
-                  </div>
-                  <div className="flex gap-1 flex-shrink-0">
-                    <button onClick={() => openEdit(g)} className="text-xs text-gray-400 hover:text-gray-700 px-2 py-1 rounded hover:bg-gray-100">Edit</button>
-                    <button onClick={() => del(g)} className="text-xs text-red-400 hover:text-red-600 px-2 py-1 rounded hover:bg-red-50">Del</button>
                   </div>
                 </div>
               </div>

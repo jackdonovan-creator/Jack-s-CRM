@@ -21,12 +21,22 @@ const baseNavGroups = [
   {
     label: 'Our Lines',
     items: [
+      { to: '/manufacturers', label: 'Manufacturers', icon: '🏭' },
       { to: '/products', label: 'Products', icon: '📦' },
+      { to: '/distributors', label: 'Distributors', icon: '🚚' },
+    ],
+  },
+  {
+    label: 'Marketing',
+    items: [
+      { to: '/campaigns', label: 'Campaigns', icon: '📧' },
+      { to: '/trade-shows', label: 'Trade Shows', icon: '🎪' },
     ],
   },
   {
     label: 'Reporting',
     items: [
+      { to: '/goals', label: 'Goals & Actuals', icon: '🎯' },
       { to: '/reports', label: 'Client Reports', icon: '📋' },
     ],
   },

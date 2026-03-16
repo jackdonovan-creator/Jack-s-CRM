@@ -73,7 +73,6 @@ export default function Distributors() {
           <h1 className="text-2xl font-bold text-gray-900">Distributors</h1>
           <p className="text-sm text-gray-500 mt-1">Sysco, US Foods, and other delivery partners</p>
         </div>
-        <button onClick={openNew} className="btn-primary">+ Add Distributor</button>
       </div>
 
       <div className="mb-4">
@@ -106,10 +105,6 @@ export default function Distributors() {
               <div className="flex items-center gap-4 pt-3 border-t border-gray-100">
                 <span className="text-sm text-gray-600"><span className="font-semibold text-gray-900">{dist.account_count}</span> operators</span>
                 <span className="text-sm text-gray-600"><span className="font-semibold text-gray-900">{dist.trade_show_count}</span> trade shows</span>
-                <div className="ml-auto flex gap-2">
-                  <button onClick={() => openEdit(dist)} className="text-xs text-gray-500 hover:text-gray-800 px-2 py-1 rounded hover:bg-gray-100">Edit</button>
-                  <button onClick={() => del(dist)} className="text-xs text-red-500 hover:text-red-700 px-2 py-1 rounded hover:bg-red-50">Delete</button>
-                </div>
               </div>
 
               {dist.notes && (
