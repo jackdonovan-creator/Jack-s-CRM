@@ -437,27 +437,27 @@ console.log(`✓ ${C.length} contacts`);
 
 // ── Opportunities (17) ────────────────────────────────────────────────────────
 const insertOpp = db.prepare(`
-  INSERT INTO opportunities (account_id, contact_id, title, stage, value, probability, expected_close_date, notes)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO opportunities (account_id, contact_id, title, stage, annual_cases, expected_close_date, notes)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
 `);
 const O = [
-  [A[0],C[0],'Golden Fork — 2026 Annual Agreement','closed_won',84000,100,'2026-01-15','Renewed annual contract for all protein and produce.'],
-  [A[2],C[4],'Stadium Grill Opening Inventory','closed_won',14800,100,'2026-02-01','Full opening order — proteins, wings, produce, and supplies.'],
-  [A[12],C[16],'Lake Shore CC Spring Semester','closed_won',42000,100,'2026-01-20','Renewed semester contract.'],
-  [A[16],C[21],'Chicago Corp Catering Q1 Agreement','closed_won',310000,100,'2026-01-10','Largest deal of the year. All categories.'],
-  [A[5],C[8],'Noodle House — Full Line Switch','closed_lost',22000,0,'2026-02-15','Lost to GFS on price.'],
-  [A[9],C[13],'Schaumburg Conf Ctr — Breakfast','closed_lost',48000,0,'2026-02-28','Lost to US Foods. Regional relationship too strong.'],
-  [A[7],C[10],'Riverside Hotel — 2026 Renewal','negotiation',195000,80,'2026-03-31','Renewing annual agreement. Dairy pricing discussion.'],
-  [A[13],C[17],'Sunrise Senior — Q2 Expansion','negotiation',88000,75,'2026-04-15','Adding Elmhurst location. Pricing agreed.'],
-  [A[3],C[5],'Café Lumière — Protein Conversion','proposal',36000,55,'2026-04-30','Proposal submitted. Comparing us vs Sysco.'],
-  [A[10],C[14],'Lincoln Elementary Food Contract','proposal',95000,50,'2026-04-30','Formal proposal submitted. Board approval needed.'],
-  [A[8],C[12],'Grant Park Inn — F&B Agreement','proposal',172000,55,'2026-05-15','RFP response submitted.'],
-  [A[4],C[6],'Holy Smokes BBQ — Pilsen Launch','discovery',28000,25,'2026-06-15','Q3 opening confirmed.'],
-  [A[15],C[20],'Elmhurst Rehab — Low-Sodium Trial','discovery',32000,20,'2026-06-30','90-day trial requested.'],
-  [A[17],C[23],'Taste of Elegance — Premium Supply','discovery',68000,25,'2026-07-31','Premium seafood and beef for summer events.'],
-  [A[1],C[2],'Antler & Oak — USDA Prime Upsell','prospecting',45000,10,'2026-07-31','Brett interested in USDA Prime beef program.'],
-  [A[11],C[15],'Northshore District — RFP','prospecting',580000,10,'2026-08-31','Largest school district opportunity.'],
-  [A[14],C[19],'Rush Medical Center — Qualification','prospecting',820000,5,'2026-12-31','Initial outreach made. Long sales cycle.'],
+  [A[0],C[0],'Golden Fork — 2026 Annual Agreement','won',840,'2026-01-15','Renewed annual contract for all protein and produce.'],
+  [A[2],C[4],'Stadium Grill Opening Inventory','won',148,'2026-02-01','Full opening order — proteins, wings, produce, and supplies.'],
+  [A[12],C[16],'Lake Shore CC Spring Semester','won',420,'2026-01-20','Renewed semester contract.'],
+  [A[16],C[21],'Chicago Corp Catering Q1 Agreement','won',3100,'2026-01-10','Largest deal of the year. All categories.'],
+  [A[5],C[8],'Noodle House — Full Line Switch','lost',220,'2026-02-15','Lost to GFS on price.'],
+  [A[9],C[13],'Schaumburg Conf Ctr — Breakfast','lost',480,'2026-02-28','Lost to US Foods. Regional relationship too strong.'],
+  [A[7],C[10],'Riverside Hotel — 2026 Renewal','in_process',1950,'2026-03-31','Renewing annual agreement. Dairy pricing discussion.'],
+  [A[13],C[17],'Sunrise Senior — Q2 Expansion','in_process',880,'2026-04-15','Adding Elmhurst location. Pricing agreed.'],
+  [A[3],C[5],'Café Lumière — Protein Conversion','in_process',360,'2026-04-30','Proposal submitted. Comparing us vs Sysco.'],
+  [A[10],C[14],'Lincoln Elementary Food Contract','in_process',950,'2026-04-30','Formal proposal submitted. Board approval needed.'],
+  [A[8],C[12],'Grant Park Inn — F&B Agreement','in_process',1720,'2026-05-15','RFP response submitted.'],
+  [A[4],C[6],'Holy Smokes BBQ — Pilsen Launch','planning',280,'2026-06-15','Q3 opening confirmed.'],
+  [A[15],C[20],'Elmhurst Rehab — Low-Sodium Trial','planning',320,'2026-06-30','90-day trial requested.'],
+  [A[17],C[23],'Taste of Elegance — Premium Supply','planning',680,'2026-07-31','Premium seafood and beef for summer events.'],
+  [A[1],C[2],'Antler & Oak — USDA Prime Upsell','planning',450,'2026-07-31','Brett interested in USDA Prime beef program.'],
+  [A[11],C[15],'Northshore District — RFP','planning',5800,'2026-08-31','Largest school district opportunity.'],
+  [A[14],C[19],'Rush Medical Center — Qualification','planning',8200,'2026-12-31','Initial outreach made. Long sales cycle.'],
 ].map(r => insertOpp.run(...r).lastInsertRowid);
 console.log(`✓ ${O.length} opportunities`);
 
@@ -683,8 +683,8 @@ const s = db.prepare(`
     (SELECT COUNT(*) FROM campaigns) as camps,
     (SELECT COUNT(*) FROM trade_shows) as ts,
     (SELECT COUNT(*) FROM goals) as goals,
-    (SELECT COALESCE(SUM(op.quantity),0) FROM opportunity_products op JOIN opportunities o ON o.id = op.opportunity_id WHERE o.stage='closed_won') as total_cases,
-    (SELECT COALESCE(SUM(value),0) FROM opportunities WHERE stage='closed_won') as won_rev
+    (SELECT COALESCE(SUM(op.quantity),0) FROM opportunity_products op JOIN opportunities o ON o.id = op.opportunity_id WHERE o.stage='won') as total_cases,
+    (SELECT COALESCE(SUM(annual_cases),0) FROM opportunities WHERE stage='won') as won_cases
 `).get();
 
 console.log(`\n✅ Seed complete!`);
@@ -698,7 +698,7 @@ console.log(`   Campaigns:      ${s.camps}`);
 console.log(`   Trade Shows:    ${s.ts}`);
 console.log(`   Goals:          ${s.goals}`);
 console.log(`   Cases Sold:     ${Number(s.total_cases).toLocaleString()}`);
-console.log(`   Closed Won:     $${Number(s.won_rev).toLocaleString()}`);
+console.log(`   Won Cases/yr:   ${Number(s.won_cases).toLocaleString()}`);
 
 // ── Users (1 manager + 10 reps) ───────────────────────────────────────────────
 const insertUser = db.prepare(`
@@ -882,18 +882,18 @@ console.log('✓ 2 additional 2025 trade shows');
 // ── 2025 Closed Opportunities (cases sold spread by quarter) ──────────────
 const O2025 = [
   // Q1 2025
-  [A[0], C[0],  'Golden Fork — 2025 Annual Agreement',       'closed_won', 78000,  100, '2025-01-20', 'Annual contract renewal 2025.'],
-  [A[16],C[21], 'Chicago Corp Catering — 2025 Q1',           'closed_won', 295000, 100, '2025-01-10', 'Largest deal Q1 2025.'],
-  [A[12],C[16], 'Lake Shore CC Spring Semester 2025',         'closed_won', 40000,  100, '2025-02-15', 'Spring semester 2025.'],
+  [A[0], C[0],  'Golden Fork — 2025 Annual Agreement',       'won', 780,  '2025-01-20', 'Annual contract renewal 2025.'],
+  [A[16],C[21], 'Chicago Corp Catering — 2025 Q1',           'won', 2950, '2025-01-10', 'Largest deal Q1 2025.'],
+  [A[12],C[16], 'Lake Shore CC Spring Semester 2025',         'won', 400,  '2025-02-15', 'Spring semester 2025.'],
   // Q2 2025
-  [A[7], C[10], 'Riverside Hotel — 2025 Spring Renewal',     'closed_won', 188000, 100, '2025-04-30', '2025 hotel spring agreement.'],
-  [A[9], C[13], 'Schaumburg Conf Ctr — Q2 2025',             'closed_won', 52000,  100, '2025-05-20', 'Conference center Q2 2025.'],
+  [A[7], C[10], 'Riverside Hotel — 2025 Spring Renewal',     'won', 1880, '2025-04-30', '2025 hotel spring agreement.'],
+  [A[9], C[13], 'Schaumburg Conf Ctr — Q2 2025',             'won', 520,  '2025-05-20', 'Conference center Q2 2025.'],
   // Q3 2025
-  [A[8], C[12], 'Grant Park Inn — Summer 2025',              'closed_won', 120000, 100, '2025-07-15', 'Summer 2025 F&B agreement.'],
-  [A[4], C[6],  'Holy Smokes BBQ — Summer Proteins 2025',    'closed_won', 24000,  100, '2025-08-01', 'Summer protein supply 2025.'],
+  [A[8], C[12], 'Grant Park Inn — Summer 2025',              'won', 1200, '2025-07-15', 'Summer 2025 F&B agreement.'],
+  [A[4], C[6],  'Holy Smokes BBQ — Summer Proteins 2025',    'won', 240,  '2025-08-01', 'Summer protein supply 2025.'],
   // Q4 2025
-  [A[13],C[17], 'Sunrise Senior — Q4 2025 Expansion',        'closed_won', 72000,  100, '2025-10-01', 'Q4 2025 senior care expansion.'],
-  [A[17],C[23], 'Taste of Elegance — Holiday Events 2025',   'closed_won', 58000,  100, '2025-11-15', 'Holiday catering supply 2025.'],
+  [A[13],C[17], 'Sunrise Senior — Q4 2025 Expansion',        'won', 720,  '2025-10-01', 'Q4 2025 senior care expansion.'],
+  [A[17],C[23], 'Taste of Elegance — Holiday Events 2025',   'won', 580,  '2025-11-15', 'Holiday catering supply 2025.'],
 ].map(r => insertOpp.run(...r).lastInsertRowid);
 [
   // Q1 — Golden Fork 2025
