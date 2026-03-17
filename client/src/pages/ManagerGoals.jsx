@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 
 const QUARTERS = [1, 2, 3, 4];
@@ -274,9 +275,14 @@ export default function ManagerGoals() {
                     key={mfrId}
                     className={`border-b border-gray-100 hover:bg-opacity-80 transition-colors ${rowCls} ${idx % 2 === 1 && !rowCls ? 'bg-gray-50' : ''}`}
                   >
-                    <td className={`px-4 py-2 font-medium text-gray-800 sticky left-0 ${TIER_ROW_CLS[mfr.tier] || 'bg-white'}`}>
+                    <td className={`px-4 py-2 font-bold sticky left-0 ${TIER_ROW_CLS[mfr.tier] || 'bg-white'} ${mfr.tier === 'KH' ? 'text-amber-900' : 'text-gray-900'}`}>
                       {mfr.tier === 'KH' && <span className="mr-1 text-amber-500">★</span>}
-                      {mfr.name}
+                      <Link
+                        to={`/operator-targets/${mfrId}?year=${year}`}
+                        className="hover:underline hover:text-brand-600"
+                      >
+                        {mfr.name}
+                      </Link>
                     </td>
                     <td className="px-2 py-2 text-center">
                       <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${TIER_BADGE[mfr.tier]}`}>

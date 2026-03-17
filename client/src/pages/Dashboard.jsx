@@ -173,7 +173,6 @@ export default function Dashboard() {
                   <tbody>
                     {manufacturerActivity.map((m, idx) => {
                       const isKH = m.tier === 'KH';
-                      const hasTargets = m.has_targets > 0;
                       const rowBg = isKH ? 'bg-amber-50 border-b border-amber-100' : idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
                       const targetParams = new URLSearchParams({ year, user_id: currentUser.id });
                       if (quarter) targetParams.set('quarter', quarter);
@@ -182,16 +181,14 @@ export default function Dashboard() {
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
                               {isKH && <span className="text-amber-500">★</span>}
-                              {hasTargets ? (
-                                <Link
-                                  to={`/operator-targets/${m.id}?${targetParams}`}
-                                  className={`font-bold underline decoration-dotted underline-offset-2 ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
-                                  title="View operator targets"
-                                >
-                                  {m.name}
-                                </Link>
-                              ) : (
-                                <span className={`font-medium ${isKH ? 'text-amber-900' : 'text-gray-800'}`}>{m.name}</span>
+                              <Link
+                                to={`/operator-targets/${m.id}?${targetParams}`}
+                                className={`font-bold hover:underline ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
+                              >
+                                {m.name}
+                              </Link>
+                              {m.has_targets > 0 && (
+                                <span className="text-xs bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded-full font-medium">{m.has_targets}</span>
                               )}
                             </div>
                           </td>
