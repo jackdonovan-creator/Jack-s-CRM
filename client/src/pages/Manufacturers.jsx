@@ -1,15 +1,10 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api';
-import Modal from '../components/Modal';
 
 export default function Manufacturers() {
   const [manufacturers, setManufacturers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({});
-  const [error, setError] = useState('');
 
   useEffect(() => {
     load();
@@ -29,45 +24,6 @@ export default function Manufacturers() {
     !search || m.name.toLowerCase().includes(search.toLowerCase()) ||
     (m.contact_name || '').toLowerCase().includes(search.toLowerCase())
   );
-
-  function openNew() {
-    setEditing(null);
-    setForm({ name: '', contact_name: '', contact_email: '', contact_phone: '', website: '', notes: '', active: true });
-    setError('');
-    setModalOpen(true);
-  }
-
-  function openEdit(mfr) {
-    setEditing(mfr);
-    setForm({ ...mfr, active: mfr.active === 1 });
-    setError('');
-    setModalOpen(true);
-  }
-
-  async function save() {
-    if (!form.name) { setError('Name is required'); return; }
-    try {
-      if (editing) {
-        await api.updateManufacturer(editing.id, form);
-      } else {
-        await api.createManufacturer(form);
-      }
-      setModalOpen(false);
-      load();
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function del(mfr) {
-    if (!confirm(`Delete ${mfr.name}?`)) return;
-    try {
-      await api.deleteManufacturer(mfr.id);
-      load();
-    } catch (e) {
-      alert(e.message);
-    }
-  }
 
   return (
     <div className="p-6">
@@ -128,46 +84,6 @@ export default function Manufacturers() {
           )}
         </div>
       )}
-
-      <Modal open={modalOpen && !!editing} onClose={() => setModalOpen(false)} title="Edit Manufacturer">
-        {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
-        <div className="space-y-3">
-          <div>
-            <label className="label">Name *</label>
-            <input className="input" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Contact Name</label>
-              <input className="input" value={form.contact_name || ''} onChange={e => setForm(f => ({ ...f, contact_name: e.target.value }))} />
-            </div>
-            <div>
-              <label className="label">Contact Phone</label>
-              <input className="input" value={form.contact_phone || ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} />
-            </div>
-          </div>
-          <div>
-            <label className="label">Contact Email</label>
-            <input className="input" type="email" value={form.contact_email || ''} onChange={e => setForm(f => ({ ...f, contact_email: e.target.value }))} />
-          </div>
-          <div>
-            <label className="label">Website</label>
-            <input className="input" value={form.website || ''} onChange={e => setForm(f => ({ ...f, website: e.target.value }))} />
-          </div>
-          <div>
-            <label className="label">Notes</label>
-            <textarea className="input" rows={3} value={form.notes || ''} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-          </div>
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="active" checked={!!form.active} onChange={e => setForm(f => ({ ...f, active: e.target.checked }))} />
-            <label htmlFor="active" className="text-sm text-gray-700">Active</label>
-          </div>
-        </div>
-        <div className="flex justify-end gap-2 mt-4">
-          <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
-          <button onClick={save} className="btn-primary">Save</button>
-        </div>
-      </Modal>
     </div>
   );
 }
