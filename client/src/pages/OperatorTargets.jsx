@@ -37,6 +37,7 @@ export default function OperatorTargets() {
   const [manufacturer, setManufacturer] = useState(null);
   const [accounts, setAccounts]         = useState([]);
   const [distributors, setDistributors] = useState([]);
+  const [mfrProducts, setMfrProducts]   = useState([]);
   const [targets, setTargets]           = useState([]);
   const [loading, setLoading]           = useState(true);
 
@@ -55,10 +56,12 @@ export default function OperatorTargets() {
       api.getManufacturer(manufacturerId),
       api.getAccounts(),
       api.getDistributors(),
-    ]).then(([mfr, accts, dists]) => {
+      api.getProducts({ manufacturer_id: manufacturerId }),
+    ]).then(([mfr, accts, dists, prods]) => {
       setManufacturer(mfr);
       setAccounts(accts);
       setDistributors(dists);
+      setMfrProducts(prods);
     });
   }, [manufacturerId]);
 
@@ -323,10 +326,9 @@ export default function OperatorTargets() {
                   <span className="text-sm font-semibold text-gray-700 shrink-0">Client {ci + 1}</span>
                   <input
                     type="text"
-                    list="client-list"
                     value={client.client_name}
                     onChange={e => setClientField(ci, 'client_name', e.target.value)}
-                    placeholder="Type or pick a client…"
+                    placeholder="Client name…"
                     className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                   {form.clients.length > 1 && (
@@ -336,11 +338,6 @@ export default function OperatorTargets() {
                     </button>
                   )}
                 </div>
-                <datalist id="client-list">
-                  {accounts.map(a => (
-                    <option key={a.id} value={a.name}>{a.city ? `${a.name} — ${a.city}` : a.name}</option>
-                  ))}
-                </datalist>
 
                 {/* Product rows */}
                 <div className="space-y-2">
@@ -349,10 +346,14 @@ export default function OperatorTargets() {
                     <span className="col-span-3">Volume (cases)</span>
                     <span className="col-span-2"></span>
                   </div>
+                  <datalist id={`product-list-${ci}`}>
+                    {mfrProducts.map(p => <option key={p.id} value={p.name} />)}
+                  </datalist>
                   {client.products.map((prod, pi) => (
                     <div key={pi} className="grid grid-cols-12 gap-2 items-center">
                       <input
                         type="text"
+                        list={`product-list-${ci}`}
                         value={prod.product_name}
                         onChange={e => setProductField(ci, pi, 'product_name', e.target.value)}
                         placeholder="Product name"
@@ -385,14 +386,6 @@ export default function OperatorTargets() {
               className="text-sm text-gray-500 hover:text-gray-700 border border-dashed border-gray-300 rounded-lg px-4 py-2 w-full hover:border-gray-400 transition-colors">
               + Add another client
             </button>
-
-            {/* Notes */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Notes</label>
-              <textarea value={form.notes} onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
-                rows={2} placeholder="Any additional context…"
-                className={`${inputCls} resize-none`} />
-            </div>
 
             {error && <p className="text-sm text-red-600">{error}</p>}
 
