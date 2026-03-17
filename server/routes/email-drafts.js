@@ -51,7 +51,7 @@ router.get('/', (req, res) => {
 
 // ── POST generate a draft using Claude API ─────────────────────────────────
 router.post('/generate', async (req, res) => {
-  const { manufacturer_id, user_id, week_of } = req.body;
+  const { manufacturer_id, user_id, week_of, date_from, date_to, period_label } = req.body;
   if (!manufacturer_id) return res.status(400).json({ error: 'manufacturer_id is required' });
 
   const mfr = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(manufacturer_id);
@@ -60,8 +60,10 @@ router.post('/generate', async (req, res) => {
   const user = user_id ? db.prepare('SELECT * FROM users WHERE id = ?').get(user_id) : null;
   const salespersonName = user ? user.name : 'Your Sales Representative';
 
-  const weekStart = getWeekStart(week_of);
-  const weekEnd   = getWeekEnd(weekStart);
+  // Support explicit date range (period picker) or legacy week_of
+  const weekStart = date_from || getWeekStart(week_of);
+  const weekEnd   = date_to   || getWeekEnd(weekStart);
+  const periodDisplay = period_label || `Week of ${weekStart}`;
 
   // ── Gather CRM data for the week ──────────────────────────────────────────
 
@@ -123,7 +125,7 @@ router.post('/generate', async (req, res) => {
     `SALESPERSON: ${salespersonName}`,
     `MANUFACTURER / RECIPIENT: ${mfr.name}`,
     mfr.contact_name ? `RECIPIENT NAME: ${mfr.contact_name}` : null,
-    `WEEK COVERED: ${weekStart} through ${weekEnd}`,
+    `PERIOD: ${periodDisplay} (${weekStart} through ${weekEnd})`,
     '',
     `--- ACTIVITIES (${activities.length}) ---`,
   ].filter(Boolean);
@@ -183,16 +185,52 @@ router.post('/generate', async (req, res) => {
   // ── Call Claude API ────────────────────────────────────────────────────────
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    // No API key — save a placeholder draft so the UI still works
+    // No API key — generate a realistic sample so the UI shows what output looks like
+    const recipientFirst = (mfr.contact_name || mfr.name).split(' ')[0];
+    const wonOpps = opportunities.filter(o => o.stage === 'won');
+    const activeOpps = opportunities.filter(o => o.stage !== 'won' && o.stage !== 'lost');
+    const topAccount = wonOpps[0] || opportunities[0];
+    const totalCases = wonOpps.reduce((s, o) => s + (Number(o.annual_cases) || 0), 0);
+
+    const sampleSubject = activities.length > 0
+      ? `${periodDisplay} — field notes + a few things to flag`
+      : `${periodDisplay} check-in — ${mfr.name}`;
+
+    const activityPara = activities.length > 0
+      ? `${activities[0].account_name || 'one of our key accounts'} was the standout visit this period. ${activities[0].outcome || 'The conversation was productive and they are showing real interest in the line'}. I followed up with pricing and will know more early next week.`
+      : `It was a lighter week on the call front, but I spent the time doing some account planning and setting up visits for the coming weeks.`;
+
+    const pipelinePara = topAccount
+      ? `On the pipeline side, ${topAccount.account_name} remains our anchor — sitting at ${Number(topAccount.annual_cases || 0).toLocaleString()} cases a year${topAccount.notes ? ' (' + topAccount.notes + ')' : ''}. Across the board we're at roughly ${totalCases.toLocaleString()} cases of committed annual volume on the ${mfr.name} line, which is solid. ${activeOpps.length > 0 ? `I have ${activeOpps.length} active opportunit${activeOpps.length === 1 ? 'y' : 'ies'} in progress — ${activeOpps[0].account_name} is the one I'm most focused on closing.` : 'The focus now is protecting and growing what we have.'}`
+      : `The pipeline is building. I want to make sure we have the right tools in front of the right accounts as I push into Q2.`;
+
+    const tradeShowPara = tradeShows.length > 0
+      ? `The ${tradeShows[0].name} was worth the day — good operator traffic and real conversations, not just badge scans. The ${mfr.name} products got solid attention and I came away with a couple of follow-ups worth pursuing.`
+      : '';
+
+    const sampleBody = `Hey ${recipientFirst},
+
+${periodDisplay} — wanted to get you a quick read on where things stand before the week closes.
+
+${activityPara}
+
+${pipelinePara}
+
+${tradeShowPara ? tradeShowPara + '\n\n' : ''}Next week I'm planning to push further into accounts I haven't touched yet this quarter. If you have anything new on the innovation side — seasonals, LTOs, updated sell sheets — I'd love to have something fresh to work with. Makes a difference when I'm walking into a meeting cold.
+
+Talk soon,
+${salespersonName}
+
+---
+⚠️  SAMPLE EMAIL — Add ANTHROPIC_API_KEY to server/.env to generate real AI-written emails from your CRM data.`;
+
     const placeholder = db.prepare(`
       INSERT INTO email_drafts (manufacturer_id, user_id, salesperson_name, to_email, to_name, subject, body, week_of)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       manufacturer_id, user_id || null, salespersonName,
       mfr.contact_email || '', mfr.contact_name || mfr.name,
-      `[ANTHROPIC_API_KEY not set] Weekly Summary — ${mfr.name} — ${weekStart}`,
-      `ANTHROPIC_API_KEY environment variable is not set.\n\nSet it to enable AI-generated emails.\n\nCRM DATA COLLECTED:\n\n${context}`,
-      weekStart,
+      sampleSubject, sampleBody, weekStart,
     );
     return res.status(201).json(draftWithMfr(placeholder.lastInsertRowid));
   }
@@ -253,7 +291,7 @@ FORMAT: Start with "SUBJECT: " on the first line (write a subject line that soun
     const subjectMatch = fullText.match(/^SUBJECT:\s*(.+?)(?:\n|$)/im);
     const subject = subjectMatch
       ? subjectMatch[1].trim()
-      : `Weekly Activity Summary — ${mfr.name} — Week of ${weekStart}`;
+      : `${periodDisplay} — ${mfr.name}`;
     const body = fullText.replace(/^SUBJECT:.*\n+/im, '').trim();
 
     const result = db.prepare(`

@@ -2,12 +2,47 @@ import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 
-// Monday of the week containing `date`
-function weekStart(date = new Date()) {
-  const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
-  return d.toISOString().slice(0, 10);
+// ── Period helpers ─────────────────────────────────────────────────────────
+function fmt(d) { return d.toISOString().slice(0, 10); }
+
+const PERIODS = [
+  { value: 'last_week',    label: 'Last Week' },
+  { value: 'this_week',   label: 'This Week' },
+  { value: 'last_month',  label: 'Last Month' },
+  { value: 'this_month',  label: 'This Month' },
+  { value: 'last_quarter',label: 'Last Quarter' },
+  { value: 'custom',      label: 'Custom Range' },
+];
+
+function getPeriodRange(period) {
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const iso = d => fmt(d);
+  const monday = d => { const n = new Date(d); const dy = n.getDay(); n.setDate(n.getDate() - (dy === 0 ? 6 : dy - 1)); return n; };
+
+  if (period === 'last_week') {
+    const m = monday(t); m.setDate(m.getDate() - 7);
+    const s = new Date(m); s.setDate(m.getDate() + 6);
+    return { date_from: iso(m), date_to: iso(s), label: 'Last Week' };
+  }
+  if (period === 'this_week') {
+    return { date_from: iso(monday(t)), date_to: iso(t), label: 'This Week' };
+  }
+  if (period === 'last_month') {
+    const s = new Date(t.getFullYear(), t.getMonth() - 1, 1);
+    const e = new Date(t.getFullYear(), t.getMonth(), 0);
+    return { date_from: iso(s), date_to: iso(e), label: s.toLocaleString('default', { month: 'long', year: 'numeric' }) };
+  }
+  if (period === 'this_month') {
+    const s = new Date(t.getFullYear(), t.getMonth(), 1);
+    return { date_from: iso(s), date_to: iso(t), label: t.toLocaleString('default', { month: 'long', year: 'numeric' }) };
+  }
+  if (period === 'last_quarter') {
+    const q = Math.floor(t.getMonth() / 3);
+    const s = new Date(q === 0 ? t.getFullYear() - 1 : t.getFullYear(), ((q - 1) * 3 + 12) % 12, 1);
+    const e = new Date(s.getFullYear(), s.getMonth() + 3, 0);
+    return { date_from: iso(s), date_to: iso(e), label: `Q${Math.floor(s.getMonth() / 3) + 1} ${s.getFullYear()}` };
+  }
+  return null; // custom — caller provides dates
 }
 
 const STATUS_STYLES = {
@@ -30,7 +65,9 @@ export default function EmailDrafts() {
   const [genForm, setGenForm] = useState({
     manufacturer_id: '',
     user_id: String(currentUser?.id || ''),
-    week_of: weekStart(),
+    period: 'last_week',
+    custom_from: '',
+    custom_to: '',
   });
   const [generating, setGenerating] = useState(false);
 
@@ -65,9 +102,19 @@ export default function EmailDrafts() {
 
   async function generate() {
     if (!genForm.manufacturer_id) return;
+    const range = genForm.period === 'custom'
+      ? { date_from: genForm.custom_from, date_to: genForm.custom_to, label: `${genForm.custom_from} – ${genForm.custom_to}` }
+      : getPeriodRange(genForm.period);
+    if (!range?.date_from || !range?.date_to) return alert('Please select a valid period');
     setGenerating(true);
     try {
-      const draft = await api.generateEmailDraft(genForm);
+      const draft = await api.generateEmailDraft({
+        manufacturer_id: genForm.manufacturer_id,
+        user_id: genForm.user_id,
+        date_from: range.date_from,
+        date_to: range.date_to,
+        period_label: range.label,
+      });
       setDrafts(d => [draft, ...d]);
       setExpandedId(draft.id);
       setEditBody({ subject: draft.subject, body: draft.body, to_email: draft.to_email, to_name: draft.to_name });
@@ -165,12 +212,30 @@ export default function EmailDrafts() {
               </select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500">Week of</label>
-              <input type="date" className="input text-sm py-1.5"
-                value={genForm.week_of}
-                onChange={e => setGenForm(f => ({ ...f, week_of: e.target.value }))} />
+              <label className="text-xs font-medium text-gray-500">Period</label>
+              <select className="input text-sm py-1.5"
+                value={genForm.period}
+                onChange={e => setGenForm(f => ({ ...f, period: e.target.value }))}>
+                {PERIODS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
             </div>
           </div>
+          {genForm.period === 'custom' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-gray-500">From</label>
+                <input type="date" className="input text-sm py-1.5"
+                  value={genForm.custom_from}
+                  onChange={e => setGenForm(f => ({ ...f, custom_from: e.target.value }))} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-gray-500">To</label>
+                <input type="date" className="input text-sm py-1.5"
+                  value={genForm.custom_to}
+                  onChange={e => setGenForm(f => ({ ...f, custom_to: e.target.value }))} />
+              </div>
+            </div>
+          )}
           <div className="flex justify-end">
             <button onClick={generate} disabled={!genForm.manufacturer_id || generating}
               className="btn-primary disabled:opacity-50 flex items-center gap-2">
@@ -259,7 +324,7 @@ export default function EmailDrafts() {
                     <span>·</span>
                     <span>From: {d.salesperson_name}</span>
                     <span>·</span>
-                    <span>📅 Week of {d.week_of}</span>
+                    <span>📅 {d.week_of}</span>
                     {d.sent_at && <><span>·</span><span className="text-green-600">Sent {d.sent_at?.slice(0, 10)}</span></>}
                   </div>
                 </div>
