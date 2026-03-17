@@ -4,28 +4,19 @@ import Modal from '../components/Modal';
 
 export default function TradeShows() {
   const [shows, setShows] = useState([]);
-  const [distributors, setDistributors] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [products, setProducts] = useState([]);
-  const [manufacturers, setManufacturers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailShow, setDetailShow] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({});
-  const [error, setError] = useState('');
-  // For adding attendees/products
   const [addAttendeeForm, setAddAttendeeForm] = useState({ account_id: '', contact_id: '' });
   const [addProductForm, setAddProductForm] = useState({ product_id: '', manufacturer_id: '', notes: '' });
   const [contacts, setContacts] = useState([]);
 
   useEffect(() => {
     load();
-    api.getDistributors().then(setDistributors);
     api.getAccounts().then(setAccounts);
     api.getProducts().then(setProducts);
-    api.getManufacturers().then(setManufacturers);
   }, []);
 
   async function load() {
@@ -83,43 +74,6 @@ export default function TradeShows() {
     load();
   }
 
-  function openNew() {
-    setEditing(null);
-    setForm({ name: '', distributor_id: '', location: '', show_date: '', description: '', notes: '' });
-    setError('');
-    setModalOpen(true);
-  }
-
-  function openEdit(show) {
-    setEditing(show);
-    setForm({ ...show, distributor_id: show.distributor_id || '' });
-    setError('');
-    setModalOpen(true);
-  }
-
-  async function save() {
-    if (!form.name) { setError('Name is required'); return; }
-    try {
-      const data = { ...form, distributor_id: form.distributor_id || null };
-      if (editing) {
-        await api.updateTradeShow(editing.id, data);
-      } else {
-        await api.createTradeShow(data);
-      }
-      setModalOpen(false);
-      load();
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function del(show) {
-    if (!confirm(`Delete "${show.name}"?`)) return;
-    await api.deleteTradeShow(show.id);
-    load();
-  }
-
-  // Load contacts when account selected for attendee
   useEffect(() => {
     if (addAttendeeForm.account_id) {
       api.getContacts({ account_id: addAttendeeForm.account_id }).then(setContacts);
@@ -164,50 +118,10 @@ export default function TradeShows() {
             </div>
           ))}
           {shows.length === 0 && (
-            <div className="text-center py-12 text-gray-400">No trade shows yet. Add your first!</div>
+            <div className="text-center py-12 text-gray-400">No trade shows found</div>
           )}
         </div>
       )}
-
-      {/* New/Edit modal */}
-      <Modal open={modalOpen && !!editing} onClose={() => setModalOpen(false)} title="Edit Trade Show">
-        {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
-        <div className="space-y-3">
-          <div>
-            <label className="label">Name *</label>
-            <input className="input" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Distributor</label>
-              <select className="input" value={form.distributor_id || ''} onChange={e => setForm(f => ({ ...f, distributor_id: e.target.value }))}>
-                <option value="">— Select distributor —</option>
-                {distributors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Date</label>
-              <input className="input" type="date" value={form.show_date || ''} onChange={e => setForm(f => ({ ...f, show_date: e.target.value }))} />
-            </div>
-          </div>
-          <div>
-            <label className="label">Location / Venue</label>
-            <input className="input" value={form.location || ''} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
-          </div>
-          <div>
-            <label className="label">Description</label>
-            <textarea className="input" rows={3} value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
-          </div>
-          <div>
-            <label className="label">Notes / Outcomes</label>
-            <textarea className="input" rows={2} value={form.notes || ''} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-          </div>
-        </div>
-        <div className="flex justify-end gap-2 mt-4">
-          <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
-          <button onClick={save} className="btn-primary">Save</button>
-        </div>
-      </Modal>
 
       {/* Detail modal */}
       {detailShow && (

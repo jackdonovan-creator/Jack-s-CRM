@@ -21,13 +21,9 @@ export default function Campaigns() {
   const [loading, setLoading] = useState(true);
   const [filterMfr, setFilterMfr] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
   const [recipientModalOpen, setRecipientModalOpen] = useState(false);
   const [selectedCampaign, setSelectedCampaign] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({});
   const [selectedAccounts, setSelectedAccounts] = useState([]);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     load();
@@ -49,42 +45,6 @@ export default function Campaigns() {
     if (filterStatus && c.status !== filterStatus) return false;
     return true;
   });
-
-  function openNew() {
-    setEditing(null);
-    setForm({ name: '', type: 'email', subject: '', description: '', status: 'draft', sent_date: '', manufacturer_id: '' });
-    setError('');
-    setModalOpen(true);
-  }
-
-  function openEdit(c) {
-    setEditing(c);
-    setForm({ ...c, manufacturer_id: c.manufacturer_id || '' });
-    setError('');
-    setModalOpen(true);
-  }
-
-  async function save() {
-    if (!form.name) { setError('Name is required'); return; }
-    try {
-      const data = { ...form, manufacturer_id: form.manufacturer_id || null };
-      if (editing) {
-        await api.updateCampaign(editing.id, data);
-      } else {
-        await api.createCampaign(data);
-      }
-      setModalOpen(false);
-      load();
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function del(c) {
-    if (!confirm(`Delete campaign "${c.name}"?`)) return;
-    await api.deleteCampaign(c.id);
-    load();
-  }
 
   async function openRecipients(campaign) {
     const full = await api.getCampaign(campaign.id);
@@ -161,60 +121,6 @@ export default function Campaigns() {
           {filtered.length === 0 && <div className="text-center py-12 text-gray-400">No campaigns found</div>}
         </div>
       )}
-
-      {/* Campaign form modal */}
-      <Modal open={modalOpen && !!editing} onClose={() => setModalOpen(false)} title="Edit Campaign">
-        {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
-        <div className="space-y-3">
-          <div>
-            <label className="label">Name *</label>
-            <input className="input" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Type</label>
-              <select className="input" value={form.type || 'email'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
-                <option value="email">Email</option>
-                <option value="flyer">Flyer</option>
-                <option value="newsletter">Newsletter</option>
-              </select>
-            </div>
-            <div>
-              <label className="label">Status</label>
-              <select className="input" value={form.status || 'draft'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
-                <option value="draft">Draft</option>
-                <option value="sent">Sent</option>
-                <option value="scheduled">Scheduled</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="label">Manufacturer</label>
-            <select className="input" value={form.manufacturer_id || ''} onChange={e => setForm(f => ({ ...f, manufacturer_id: e.target.value }))}>
-              <option value="">— Not tied to a specific manufacturer —</option>
-              {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label">Subject Line</label>
-            <input className="input" value={form.subject || ''} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} />
-          </div>
-          <div>
-            <label className="label">Description / Notes</label>
-            <textarea className="input" rows={3} value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
-          </div>
-          {(form.status === 'sent') && (
-            <div>
-              <label className="label">Sent Date</label>
-              <input className="input" type="date" value={form.sent_date || ''} onChange={e => setForm(f => ({ ...f, sent_date: e.target.value }))} />
-            </div>
-          )}
-        </div>
-        <div className="flex justify-end gap-2 mt-4">
-          <button onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
-          <button onClick={save} className="btn-primary">Save</button>
-        </div>
-      </Modal>
 
       {/* Recipients modal */}
       {selectedCampaign && (
