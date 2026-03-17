@@ -100,6 +100,7 @@ db.exec(`
     title TEXT NOT NULL,
     stage TEXT NOT NULL DEFAULT 'planning',
     annual_cases REAL,
+    opening_date TEXT,
     expected_close_date TEXT,
     notes TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
