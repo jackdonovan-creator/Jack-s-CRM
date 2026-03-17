@@ -11,6 +11,10 @@ console.log("🌱 Seeding Jack's CRM...\n");
 // ── Wipe ──────────────────────────────────────────────────────────────────────
 db.exec(`
   DELETE FROM sales_targets; DELETE FROM users;
+  DELETE FROM operator_call_target_client_products;
+  DELETE FROM operator_call_target_clients;
+  DELETE FROM operator_call_targets;
+  DELETE FROM sales_log_products; DELETE FROM sales_log_clients; DELETE FROM sales_logs;
   DELETE FROM goals; DELETE FROM trade_show_products; DELETE FROM trade_show_attendees;
   DELETE FROM trade_shows; DELETE FROM campaign_recipients; DELETE FROM campaigns;
   DELETE FROM activity_products; DELETE FROM activities; DELETE FROM opportunity_products;
@@ -21,7 +25,9 @@ db.exec(`
     'manufacturers','distributors','accounts','contacts','products',
     'opportunities','opportunity_products','activities','activity_products',
     'campaigns','campaign_recipients','trade_shows','trade_show_attendees',
-    'trade_show_products','goals'
+    'trade_show_products','goals',
+    'operator_call_targets','operator_call_target_clients','operator_call_target_client_products',
+    'sales_logs','sales_log_clients','sales_log_products'
   );
 `);
 
@@ -921,3 +927,73 @@ const O2025 = [
 console.log(`✓ ${O2025.length} additional 2025 closed opportunities (cases sold by quarter)`);
 
 console.log('');
+
+// ── Operator Call Targets & Clients (links each 2026 opportunity to its manufacturer clients) ──
+// Each target = one planning call for an operator account, representing which manufacturers were pitched.
+// Client 1 links back to the seeded opportunity (opportunity_id); clients 2–3 are additional context.
+const insertOCT = db.prepare(`
+  INSERT INTO operator_call_targets
+    (user_id, manufacturer_id, year, quarter, operator_name, due_date, notes, created_by)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`);
+const insertOCTC = db.prepare(`
+  INSERT INTO operator_call_target_clients
+    (target_id, account_id, client_name, client_order, opportunity_id)
+  VALUES (?, ?, ?, ?, ?)
+`);
+
+// M index reference: 0=Kraft Heinz, 1=Summit Ridge, 2=Blue Harbor, 3=Verde Valley,
+//   4=American Dairy, 5=Heartland, 6=Pacific Coast, 9=Golden Fields, 10=Mesa Verde,
+//   11=Olympia, 14=Bayou Flavors, 17=Colonial Pastry, 19=Frontier Natural
+// O index = position in the 2026 O[] array (O[0]..O[16])
+// [repIdx, mfrIdx, year, qtr, operator_name, due_date, notes, [[clientName, order, oppIdx|null], ...]]
+const octData = [
+  // ── Won ──────────────────────────────────────────────────────────────────────
+  [0, 0, 2026, 1, 'The Golden Fork',           '2026-01-15', 'Annual renewal — full line agreement.',
+   [['Kraft Heinz', 1, 0], ['Summit Ridge Proteins', 2, null], ['Blue Harbor Seafood Co.', 3, null]]],
+  [1, 1, 2026, 1, 'Stadium Grill & Bar',        '2026-02-01', 'Full opening inventory order.',
+   [['Summit Ridge Proteins', 1, 1], ['Kraft Heinz', 2, null], ['Mesa Verde Sauce Co.', 3, null]]],
+  [2, 0, 2026, 1, 'Lake Shore Community College','2026-01-20', 'Spring semester contract renewal.',
+   [['Kraft Heinz', 1, 2], ['Summit Ridge Proteins', 2, null], ['Golden Fields Grain Co.', 3, null]]],
+  [3, 0, 2026, 1, 'Chicago Corporate Catering',  '2026-01-10', 'Full-line Q1 agreement — all categories.',
+   [['Kraft Heinz', 1, 3], ['Summit Ridge Proteins', 2, null], ['Blue Harbor Seafood Co.', 3, null]]],
+  // ── Lost ─────────────────────────────────────────────────────────────────────
+  [4, 0, 2026, 1, 'Noodle House Chicago',        '2026-02-15', 'Full line switch attempt — lost to GFS on price.',
+   [['Kraft Heinz', 1, 4], ['Golden Fields Grain Co.', 2, null], ['Mesa Verde Sauce Co.', 3, null]]],
+  [5, 4, 2026, 1, 'Schaumburg Conference Ctr',   '2026-02-28', 'Breakfast/lunch program bid — lost to US Foods.',
+   [['American Dairy Collective', 1, 5], ['Pacific Coast Provisions', 2, null], ['Summit Ridge Proteins', 3, null]]],
+  // ── In Process ───────────────────────────────────────────────────────────────
+  [0, 0, 2026, 1, 'Riverside Hotel & Suites',    '2026-03-31', '2026 renewal — dairy pricing in discussion.',
+   [['Kraft Heinz', 1, 6], ['Blue Harbor Seafood Co.', 2, null], ['Heartland Meat Co.', 3, null]]],
+  [1, 4, 2026, 2, 'Sunrise Senior Living',        '2026-04-15', 'Expanding to Elmhurst location.',
+   [['American Dairy Collective', 1, 7], ['Verde Valley Produce', 2, null], ['Frontier Natural Foods', 3, null]]],
+  [2, 5, 2026, 2, 'Café Lumière',                 '2026-04-30', 'Protein conversion — competing vs Sysco.',
+   [['Heartland Meat Co.', 1, 8], ['Blue Harbor Seafood Co.', 2, null], ['Olympia Specialty Dairy', 3, null]]],
+  [3, 9, 2026, 2, 'Lincoln Elementary School',    '2026-04-30', 'Formal proposal submitted — board approval pending.',
+   [['Golden Fields Grain Co.', 1, 9], ['Summit Ridge Proteins', 2, null], ['Mesa Verde Sauce Co.', 3, null]]],
+  [4, 0, 2026, 2, 'The Grant Park Inn',            '2026-05-15', 'RFP response submitted.',
+   [['Kraft Heinz', 1, 10], ['Heartland Meat Co.', 2, null], ['Blue Harbor Seafood Co.', 3, null]]],
+  // ── Planning ─────────────────────────────────────────────────────────────────
+  [5, 5, 2026, 2, 'Holy Smokes BBQ',              '2026-06-15', 'Q3 Pilsen location opening — BBQ protein focus.',
+   [['Heartland Meat Co.', 1, 11], ['Summit Ridge Proteins', 2, null], ['Bayou Flavors Inc.', 3, null]]],
+  [6, 4, 2026, 2, 'Elmhurst Rehabilitation',      '2026-06-30', '90-day low-sodium product trial.',
+   [['American Dairy Collective', 1, 12], ['Frontier Natural Foods', 2, null], ['Verde Valley Produce', 3, null]]],
+  [7, 5, 2026, 3, 'Taste of Elegance Events',     '2026-07-31', 'Premium proteins and desserts for summer events.',
+   [['Heartland Meat Co.', 1, 13], ['Blue Harbor Seafood Co.', 2, null], ['Colonial Pastry Co.', 3, null]]],
+  [8, 5, 2026, 3, 'Antler & Oak Steakhouse',      '2026-07-31', 'USDA Prime upsell — Brett confirmed interest.',
+   [['Heartland Meat Co.', 1, 14], ['Kraft Heinz', 2, null], ['American Dairy Collective', 3, null]]],
+  [9, 9, 2026, 3, 'Northshore Unified District',  '2026-08-31', '6-school district RFP — largest school opportunity.',
+   [['Golden Fields Grain Co.', 1, 15], ['Summit Ridge Proteins', 2, null], ['Verde Valley Produce', 3, null]]],
+  [0,19, 2026, 4, 'Rush Medical Center',           '2026-12-31', 'Initial qualification — long sales cycle expected.',
+   [['Frontier Natural Foods', 1, 16], ['American Dairy Collective', 2, null], ['Verde Valley Produce', 3, null]]],
+];
+
+let octCount = 0;
+for (const [ri, mi, yr, qtr, opName, due, notes, clients] of octData) {
+  const tid = insertOCT.run(reps[ri], M[mi], yr, qtr, opName, due, notes, U[0]).lastInsertRowid;
+  for (const [cname, corder, oi] of clients) {
+    insertOCTC.run(tid, null, cname, corder, oi !== null ? O[oi] : null);
+  }
+  octCount++;
+}
+console.log(`✓ ${octCount} operator call targets with manufacturer client links`);
