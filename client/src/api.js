@@ -105,6 +105,12 @@ export const api = {
   getSalesTargets: (params = {}) => request(`/sales-targets?${new URLSearchParams(params)}`),
   upsertSalesTarget: (data) => request('/sales-targets', { method: 'PUT', body: data }),
 
+  // Operator Call Targets
+  getOperatorTargets: (params = {}) => request(`/operator-targets?${new URLSearchParams(params)}`),
+  createOperatorTarget: (data) => request('/operator-targets', { method: 'POST', body: data }),
+  updateOperatorTarget: (id, data) => request(`/operator-targets/${id}`, { method: 'PUT', body: data }),
+  deleteOperatorTarget: (id) => request(`/operator-targets/${id}`, { method: 'DELETE' }),
+
   // Sales Logs (structured activity logging)
   getSalesLogs: (params = {}) => request(`/sales-logs?${new URLSearchParams(params)}`),
   getSalesLog: (id) => request(`/sales-logs/${id}`),

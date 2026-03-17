@@ -326,3 +326,36 @@ db.exec(`
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
   );
 `);
+
+// ── Operator Call Targets ───────────────────────────────────────────────────
+db.exec(`
+  CREATE TABLE IF NOT EXISTS operator_call_targets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    manufacturer_id INTEGER NOT NULL,
+    year INTEGER NOT NULL,
+    quarter INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+    account_id INTEGER NOT NULL,
+    potential_volume INTEGER,
+    due_date TEXT,
+    notes TEXT,
+    created_by INTEGER,
+    opportunity_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS operator_call_target_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    UNIQUE(target_id, product_id),
+    FOREIGN KEY (target_id) REFERENCES operator_call_targets(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  );
+`);

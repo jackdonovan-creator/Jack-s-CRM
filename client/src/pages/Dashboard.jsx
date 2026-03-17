@@ -173,13 +173,26 @@ export default function Dashboard() {
                   <tbody>
                     {manufacturerActivity.map((m, idx) => {
                       const isKH = m.tier === 'KH';
+                      const hasTargets = m.has_targets > 0;
                       const rowBg = isKH ? 'bg-amber-50 border-b border-amber-100' : idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
+                      const targetParams = new URLSearchParams({ year, user_id: currentUser.id });
+                      if (quarter) targetParams.set('quarter', quarter);
                       return (
                         <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
                               {isKH && <span className="text-amber-500">★</span>}
-                              <span className={`font-medium ${isKH ? 'text-amber-900' : 'text-gray-800'}`}>{m.name}</span>
+                              {hasTargets ? (
+                                <Link
+                                  to={`/operator-targets/${m.id}?${targetParams}`}
+                                  className={`font-bold underline decoration-dotted underline-offset-2 ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
+                                  title="View operator targets"
+                                >
+                                  {m.name}
+                                </Link>
+                              ) : (
+                                <span className={`font-medium ${isKH ? 'text-amber-900' : 'text-gray-800'}`}>{m.name}</span>
+                              )}
                             </div>
                           </td>
                           <td className="px-3 py-3 text-center">

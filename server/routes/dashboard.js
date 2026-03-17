@@ -123,6 +123,10 @@ router.get('/', (req, res) => {
     ? `AND year = ${yearInt} AND quarter = ${quarter} ${userFilter}`
     : `AND year = ${yearInt} ${userFilter}`;
 
+  const qTargets = quarter
+    ? `AND year = ${yearInt} AND quarter = ${quarter} ${userFilter}`
+    : `AND year = ${yearInt} ${userFilter}`;
+
   const manufacturerActivity = db.prepare(`
     SELECT
       m.id,
@@ -155,7 +159,11 @@ router.get('/', (req, res) => {
         LEFT JOIN products p ON p.id = tsp.product_id
         JOIN trade_shows ts ON ts.id = tsp.trade_show_id
         WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTS}
-      ) AS trade_show_count
+      ) AS trade_show_count,
+      (
+        SELECT COUNT(*) FROM operator_call_targets
+        WHERE manufacturer_id = m.id ${qTargets}
+      ) AS has_targets
     FROM manufacturers m
     WHERE m.active = 1
     ORDER BY
@@ -286,6 +294,10 @@ router.get('/manager', (req, res) => {
     ? `AND year = ${yearInt} AND quarter = ${quarter}`
     : `AND year = ${yearInt}`;
 
+  const qTargetsMgr = quarter
+    ? `AND year = ${yearInt} AND quarter = ${quarter}`
+    : `AND year = ${yearInt}`;
+
   const manufacturerActivity = db.prepare(`
     SELECT
       m.id, m.name, m.tier,
@@ -293,7 +305,8 @@ router.get('/manager', (req, res) => {
       (SELECT COUNT(DISTINCT ap.activity_id) FROM activity_products ap JOIN products p ON p.id = ap.product_id JOIN activities a ON a.id = ap.activity_id WHERE p.manufacturer_id = m.id ${qAct}) AS actual_sales_calls,
       (SELECT COALESCE(SUM(op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qClose}) AS cases_sold,
       (SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCamp}) AS campaign_count,
-      (SELECT COUNT(DISTINCT tsp.trade_show_id) FROM trade_show_products tsp LEFT JOIN products p ON p.id = tsp.product_id JOIN trade_shows ts ON ts.id = tsp.trade_show_id WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTS}) AS trade_show_count
+      (SELECT COUNT(DISTINCT tsp.trade_show_id) FROM trade_show_products tsp LEFT JOIN products p ON p.id = tsp.product_id JOIN trade_shows ts ON ts.id = tsp.trade_show_id WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTS}) AS trade_show_count,
+      (SELECT COUNT(*) FROM operator_call_targets WHERE manufacturer_id = m.id ${qTargetsMgr}) AS has_targets
     FROM manufacturers m WHERE m.active = 1
     ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name
   `).all();
