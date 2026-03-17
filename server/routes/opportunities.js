@@ -12,7 +12,17 @@ router.get('/', (req, res) => {
   let query = `
     SELECT o.*,
       a.name as account_name,
-      c.first_name || ' ' || c.last_name as contact_name
+      c.first_name || ' ' || c.last_name as contact_name,
+      (
+        SELECT GROUP_CONCAT(c2.client_name, '||')
+        FROM (
+          SELECT client_name FROM operator_call_target_clients
+          WHERE target_id = (
+            SELECT target_id FROM operator_call_target_clients WHERE opportunity_id = o.id LIMIT 1
+          )
+          ORDER BY client_order LIMIT 3
+        ) c2
+      ) as client_names
     FROM opportunities o
     LEFT JOIN accounts a ON a.id = o.account_id
     LEFT JOIN contacts c ON c.id = o.contact_id
@@ -29,16 +39,17 @@ router.get('/', (req, res) => {
     params.push(account_id);
   }
   if (year && VALID_YEARS.includes(year)) {
-    query += ` AND strftime('%Y', o.expected_close_date) = ?`;
+    // Planning stage items always show regardless of date; other stages filter by year
+    query += ` AND (o.stage = 'planning' OR strftime('%Y', o.expected_close_date) = ?)`;
     params.push(year);
   }
   const qInt = parseInt(quarter);
   if ([1,2,3,4].includes(qInt) && Q_MONTHS[qInt]) {
-    query += ` AND strftime('%m', o.expected_close_date) BETWEEN ? AND ?`;
+    query += ` AND (o.stage = 'planning' OR strftime('%m', o.expected_close_date) BETWEEN ? AND ?)`;
     params.push(Q_MONTHS[qInt][0], Q_MONTHS[qInt][1]);
   }
 
-  query += ` ORDER BY o.expected_close_date ASC, o.annual_cases DESC`;
+  query += ` ORDER BY o.created_at DESC, o.annual_cases DESC`;
 
   const opportunities = db.prepare(query).all(...params);
   res.json(opportunities);

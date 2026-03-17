@@ -25,7 +25,7 @@ const QUARTERS = [
   { value: '4', label: 'Q4 (Oct–Dec)' },
 ];
 
-const SORT_FIELDS = ['title', 'account_name', 'stage', 'annual_cases', 'expected_close_date'];
+const SORT_FIELDS = ['created_at', 'title', 'account_name', 'stage', 'annual_cases'];
 
 function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
@@ -111,7 +111,7 @@ export default function Opportunities() {
   const [filterStage, setFilterStage] = useState('');
 
   // Sort
-  const [sortField, setSortField] = useState('expected_close_date');
+  const [sortField, setSortField] = useState('created_at');
   const [sortDir, setSortDir]     = useState('asc');
 
   // Inline editing
@@ -239,7 +239,6 @@ export default function Opportunities() {
             <option value="">All Stages</option>
             {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
           </select>
-          <button className="btn-primary" onClick={() => setShowForm(true)}>+ New Opportunity</button>
         </div>
       </div>
 
@@ -265,26 +264,31 @@ export default function Opportunities() {
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           {sorted.length === 0 ? (
-            <EmptyState icon="📈" title="No opportunities found"
-              action={<button className="btn-primary" onClick={() => setShowForm(true)}>+ New Opportunity</button>} />
+            <EmptyState icon="📈" title="No opportunities found" />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-200">
-                    <Th field="title"               label="Opportunity" />
-                    <Th field="account_name"        label="Account" />
-                    <Th field="stage"               label="Stage" />
-                    <Th field="annual_cases"        label="Annual Cases" align="right" />
-                    <Th field="expected_close_date" label="Close Date" />
+                    <Th field="created_at"   label="Date Created" />
+                    <Th field="title"        label="Opportunity" />
+                    <Th field="account_name" label="Account" />
+                    <Th field="stage"        label="Stage" />
+                    <Th field="annual_cases" label="Annual Cases" align="right" />
+                    <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Clients</th>
                     <th className="px-4 py-3 w-16" />
                   </tr>
                 </thead>
                 <tbody>
                   {sorted.map((o, idx) => {
                     const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/40 border-b border-gray-50';
+                    const clients = o.client_names ? o.client_names.split('||').slice(0, 3) : [];
+                    const createdDate = o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' }) : '—';
                     return (
                       <tr key={o.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
+                        {/* Date Created */}
+                        <td className="px-4 py-3 text-gray-500 text-sm whitespace-nowrap">{createdDate}</td>
+
                         {/* Title */}
                         <td className="px-4 py-3">
                           <Link to={`/opportunities/${o.id}`} className="font-medium text-brand-600 hover:underline">{o.title}</Link>
@@ -350,9 +354,17 @@ export default function Opportunities() {
                           )}
                         </td>
 
-                        {/* Close Date */}
-                        <td className="px-4 py-3 text-gray-500 text-sm">
-                          {o.expected_close_date || <span className="text-gray-300">—</span>}
+                        {/* Clients */}
+                        <td className="px-4 py-3">
+                          {clients.length > 0 ? (
+                            <div className="flex flex-col gap-0.5">
+                              {clients.map((name, i) => (
+                                <span key={i} className="text-xs text-gray-600 leading-tight">{name}</span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-gray-300">—</span>
+                          )}
                         </td>
 
                         {/* Actions */}
