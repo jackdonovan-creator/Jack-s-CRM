@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
+import VoiceDictateButton from '../components/VoiceDictateButton';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const TYPE_OPTIONS = [
@@ -480,7 +481,13 @@ export default function NewSalesLog() {
 
           {/* ── Trade show notes ────────────────────────────────────────────── */}
           {type === 'trade_show' && (
-            <Field label="Description / notes">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700">Description / notes</label>
+                <VoiceDictateButton
+                  onTranscript={text => set('notes', form.notes ? form.notes + ' ' + text : text)}
+                />
+              </div>
               <textarea
                 rows={5}
                 placeholder="Describe the day — operators met, products showcased, outcomes, follow-ups needed…"
@@ -488,7 +495,7 @@ export default function NewSalesLog() {
                 onChange={e => set('notes', e.target.value)}
                 className={inputCls + ' resize-none'}
               />
-            </Field>
+            </div>
           )}
 
           {/* ── Clients (call types only) ───────────────────────────────────── */}
@@ -528,7 +535,13 @@ export default function NewSalesLog() {
 
           {/* ── Notes (call types) ─────────────────────────────────────────── */}
           {isCallType && (
-            <Field label="Additional notes">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700">Additional notes</label>
+                <VoiceDictateButton
+                  onTranscript={text => set('notes', form.notes ? form.notes + ' ' + text : text)}
+                />
+              </div>
               <textarea
                 rows={3}
                 placeholder="Any additional context, follow-ups needed, next steps…"
@@ -536,7 +549,7 @@ export default function NewSalesLog() {
                 onChange={e => set('notes', e.target.value)}
                 className={inputCls + ' resize-none'}
               />
-            </Field>
+            </div>
           )}
 
           {/* ── Submit ─────────────────────────────────────────────────────── */}

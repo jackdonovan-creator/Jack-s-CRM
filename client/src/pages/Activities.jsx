@@ -4,6 +4,7 @@ import { api } from '../api';
 import { ActivityTypeBadge } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import EmptyState from '../components/EmptyState';
+import VoiceDictateButton from '../components/VoiceDictateButton';
 
 const ACTIVITY_TYPES = ['call', 'visit', 'email', 'demo', 'other'];
 
@@ -73,7 +74,14 @@ function ActivityForm({ initial = {}, accounts = [], contacts = [], opportunitie
           <input className="input" type="number" min="1" value={form.duration_minutes || ''} onChange={set('duration_minutes')} />
         </div>
         <div className="col-span-2">
-          <label className="label">Description / Notes</label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="label !mb-0">Description / Notes</label>
+            <VoiceDictateButton
+              onTranscript={text =>
+                setForm(f => ({ ...f, description: f.description ? f.description + ' ' + text : text }))
+              }
+            />
+          </div>
           <textarea className="input" rows={3} value={form.description || ''} onChange={set('description')} />
         </div>
         <div className="col-span-2">
