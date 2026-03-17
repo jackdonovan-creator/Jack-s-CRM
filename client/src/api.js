@@ -128,4 +128,7 @@ export const api = {
   sendEmailDraft: (id) => request(`/email-drafts/${id}/send`, { method: 'POST', body: {} }),
   discardEmailDraft: (id) => request(`/email-drafts/${id}`, { method: 'DELETE' }),
   getEmailDraftStats: () => request('/email-drafts/stats/manager'),
+
+  // AI utilities
+  parseSalesLog: (data) => request('/ai/parse-sales-log', { method: 'POST', body: data }),
 };

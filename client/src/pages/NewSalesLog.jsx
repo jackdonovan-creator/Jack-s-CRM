@@ -240,6 +240,168 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
   );
 }
 
+// ── VoiceToFormModal ──────────────────────────────────────────────────────────
+const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+function VoiceToFormModal({ type, distributors, manufacturers, accounts, contacts, products, onFill, onClose }) {
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [error, setError] = useState('');
+  const recRef = useRef(null);
+
+  const startListening = () => {
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    rec.continuous = true;
+    let finalText = transcript;
+
+    rec.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) {
+          finalText += (finalText ? ' ' : '') + e.results[i][0].transcript.trim();
+        } else {
+          interim += e.results[i][0].transcript;
+        }
+      }
+      setTranscript(finalText + (interim ? ' ' + interim : ''));
+    };
+
+    rec.onend = () => { setListening(false); recRef.current = null; };
+    rec.onerror = (e) => {
+      if (e.error !== 'aborted') setError('Microphone error: ' + e.error);
+      setListening(false);
+    };
+
+    recRef.current = rec;
+    rec.start();
+    setListening(true);
+  };
+
+  const stopListening = () => {
+    recRef.current?.stop();
+    recRef.current = null;
+    setListening(false);
+  };
+
+  const handleFill = async () => {
+    if (!transcript.trim()) return;
+    setError('');
+    setParsing(true);
+    try {
+      const result = await api.parseSalesLog({
+        transcript: transcript.trim(),
+        type,
+        distributors,
+        manufacturers,
+        accounts,
+        contacts,
+        products,
+        today: new Date().toISOString().slice(0, 10),
+      });
+      onFill(result);
+    } catch (err) {
+      setError(err.message || 'AI parsing failed. Please try again.');
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  // Stop mic when modal closes
+  const handleClose = () => { stopListening(); onClose(); };
+
+  const typeLabel = { operator_call: 'Sales Call (Operator)', distributor_call: 'Sales Call (Distributor)', trade_show: 'Trade Show' }[type] || type;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col gap-5 p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Fill by Voice</h2>
+            <p className="text-sm text-gray-500 mt-0.5">{typeLabel}</p>
+          </div>
+          <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+        </div>
+
+        {/* Hint */}
+        <p className="text-sm text-gray-500 -mt-2">
+          {type === 'trade_show'
+            ? 'Describe the trade show — who hosted it, which manufacturer, products showcased, operators you met, outcomes.'
+            : 'Describe your visit — who you saw, what you pitched, the result, how many cases per week.'}
+        </p>
+
+        {/* Big mic button */}
+        <div className="flex flex-col items-center gap-3 py-2">
+          <button
+            type="button"
+            onClick={listening ? stopListening : startListening}
+            disabled={!SR || parsing}
+            className={`w-20 h-20 rounded-full flex items-center justify-center shadow-lg transition-all ${
+              listening
+                ? 'bg-red-500 hover:bg-red-600 animate-pulse'
+                : 'bg-green-600 hover:bg-green-700'
+            } disabled:opacity-40`}
+          >
+            {listening ? (
+              // Stop square
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" className="w-8 h-8">
+                <rect x="5" y="5" width="10" height="10" rx="1" />
+              </svg>
+            ) : (
+              // Mic
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" className="w-8 h-8">
+                <path d="M7 4a3 3 0 016 0v6a3 3 0 11-6 0V4z" />
+                <path d="M5.5 9.643a.75.75 0 00-1.5 0V10c0 3.06 2.29 5.585 5.25 5.954V17.5h-1.5a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5H10.5v-1.546A6.001 6.001 0 0016 10v-.357a.75.75 0 00-1.5 0V10a4.5 4.5 0 01-9 0v-.357z" />
+              </svg>
+            )}
+          </button>
+          <span className="text-xs text-gray-400">
+            {!SR ? 'Speech recognition not supported in this browser' : listening ? 'Listening… tap to stop' : 'Tap to speak'}
+          </span>
+        </div>
+
+        {/* Live transcript */}
+        <textarea
+          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-green-500"
+          rows={5}
+          placeholder="Your words will appear here as you speak…"
+          value={transcript}
+          onChange={e => setTranscript(e.target.value)}
+        />
+
+        {error && <p className="text-sm text-red-600 -mt-2">{error}</p>}
+
+        {/* Actions */}
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={handleFill}
+            disabled={!transcript.trim() || parsing}
+            className="flex-1 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
+          >
+            {parsing ? (
+              <>
+                <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+                Filling form…
+              </>
+            ) : 'Fill Form with AI'}
+          </button>
+          <button type="button" onClick={handleClose} className="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-600 text-sm hover:bg-gray-50 transition-colors">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main component ───────────────────────────────────────────────────────────
 export default function NewSalesLog() {
   const navigate = useNavigate();
@@ -250,6 +412,7 @@ export default function NewSalesLog() {
   const urlType = searchParams.get('type');
   const [type] = useState(VALID_TYPES.includes(urlType) ? urlType : null);
   const [saving, setSaving] = useState(false);
+  const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [distributors, setDistributors] = useState([]);
   const [manufacturers, setManufacturers] = useState([]);
   const [accountNames, setAccountNames] = useState([]);
@@ -303,6 +466,33 @@ export default function NewSalesLog() {
       cs.filter((_, i) => i !== idx).map((c, i) => ({ ...c, client_number: i + 1 }))
     );
 
+  const handleVoiceFill = (parsed) => {
+    setShowVoiceModal(false);
+    // Merge top-level form fields
+    setForm(f => ({
+      ...f,
+      ...(parsed.activity_date && { activity_date: parsed.activity_date }),
+      ...(parsed.operator_name !== undefined && { operator_name: parsed.operator_name }),
+      ...(parsed.distributor_id !== undefined && { distributor_id: String(parsed.distributor_id || '') }),
+      ...(parsed.manufacturer_id !== undefined && { manufacturer_id: String(parsed.manufacturer_id || '') }),
+      ...(parsed.stage && { stage: parsed.stage }),
+      ...(parsed.outcome !== undefined && { outcome: parsed.outcome }),
+      ...(parsed.notes !== undefined && { notes: parsed.notes }),
+    }));
+    // Merge clients for call types
+    if (isCallType && Array.isArray(parsed.clients) && parsed.clients.length > 0) {
+      setClients(parsed.clients.slice(0, 3).map((c, i) => ({
+        client_number: i + 1,
+        client_name: c.client_name || '',
+        products: (c.products || [emptyProduct()]).map(p => ({
+          product_name: p.product_name || '',
+          result: p.result || 'pending',
+          weekly_volume: p.weekly_volume ?? '',
+        })),
+      })));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!type) return;
@@ -334,7 +524,7 @@ export default function NewSalesLog() {
         >
           ← Back
         </button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-2xl font-bold text-gray-900">
             {TYPE_OPTIONS.find(o => o.value === type)?.icon}{' '}
             {TYPE_OPTIONS.find(o => o.value === type)
@@ -345,10 +535,36 @@ export default function NewSalesLog() {
             {TYPE_OPTIONS.find(o => o.value === type)?.desc ?? 'Record a sales call or trade show event'}
           </p>
         </div>
+        {type && SR && (
+          <button
+            type="button"
+            onClick={() => setShowVoiceModal(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 border border-green-200 text-green-700 hover:bg-green-100 transition-colors text-sm font-medium"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+              <path d="M7 4a3 3 0 016 0v6a3 3 0 11-6 0V4z" />
+              <path d="M5.5 9.643a.75.75 0 00-1.5 0V10c0 3.06 2.29 5.585 5.25 5.954V17.5h-1.5a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5H10.5v-1.546A6.001 6.001 0 0016 10v-.357a.75.75 0 00-1.5 0V10a4.5 4.5 0 01-9 0v-.357z" />
+            </svg>
+            Fill by Voice
+          </button>
+        )}
       </div>
 
       {!type && (
         <div className="text-red-500 text-sm">No activity type selected. Please use the Log Activity dropdown.</div>
+      )}
+
+      {showVoiceModal && (
+        <VoiceToFormModal
+          type={type}
+          distributors={distributors}
+          manufacturers={manufacturers}
+          accounts={accountNames}
+          contacts={contactNames}
+          products={productNames}
+          onFill={handleVoiceFill}
+          onClose={() => setShowVoiceModal(false)}
+        />
       )}
 
       {type && (
