@@ -1,3 +1,4 @@
+console.log('Starting server... Node', process.version);
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
