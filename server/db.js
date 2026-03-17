@@ -447,3 +447,23 @@ try {
     db.exec(`ALTER TABLE opportunity_products ADD COLUMN stage TEXT NOT NULL DEFAULT 'planning'`);
   }
 } catch (e) { console.error('opportunity_products stage migration:', e.message); }
+
+// Create email_drafts table (weekly AI-generated email summaries)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS email_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manufacturer_id INTEGER NOT NULL,
+    user_id INTEGER,
+    salesperson_name TEXT NOT NULL DEFAULT '',
+    to_email TEXT NOT NULL DEFAULT '',
+    to_name TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','sent','discarded')),
+    week_of TEXT,
+    generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sent_at TEXT,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  )
+`);

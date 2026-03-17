@@ -44,6 +44,7 @@ const baseNavGroups = [
     items: [
       { to: '/goals', label: 'Goals & Actuals', icon: '🎯' },
       { to: '/reports', label: 'Client Reports', icon: '📋' },
+      { to: '/email-drafts', label: 'Weekly Emails', icon: '✉️' },
     ],
   },
 ];

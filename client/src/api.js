@@ -120,4 +120,12 @@ export const api = {
   createSalesLog: (data) => request('/sales-logs', { method: 'POST', body: data }),
   updateSalesLog: (id, data) => request(`/sales-logs/${id}`, { method: 'PUT', body: data }),
   deleteSalesLog: (id) => request(`/sales-logs/${id}`, { method: 'DELETE' }),
+
+  // Email Drafts (AI-generated weekly summaries)
+  getEmailDrafts: (params = {}) => request(`/email-drafts?${new URLSearchParams(params)}`),
+  generateEmailDraft: (data) => request('/email-drafts/generate', { method: 'POST', body: data }),
+  updateEmailDraft: (id, data) => request(`/email-drafts/${id}`, { method: 'PUT', body: data }),
+  sendEmailDraft: (id) => request(`/email-drafts/${id}/send`, { method: 'POST', body: {} }),
+  discardEmailDraft: (id) => request(`/email-drafts/${id}`, { method: 'DELETE' }),
+  getEmailDraftStats: () => request('/email-drafts/stats/manager'),
 };

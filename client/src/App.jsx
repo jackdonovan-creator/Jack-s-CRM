@@ -18,6 +18,7 @@ import ManagerGoals from './pages/ManagerGoals';
 import ManagerDashboard from './pages/ManagerDashboard';
 import NewSalesLog from './pages/NewSalesLog';
 import OperatorTargets from './pages/OperatorTargets';
+import EmailDrafts from './pages/EmailDrafts';
 import { UserProvider } from './context/UserContext';
 
 export default function App() {
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="manager-dashboard" element={<ManagerDashboard />} />
           <Route path="sales-logs/new" element={<NewSalesLog />} />
           <Route path="operator-targets/:manufacturerId" element={<OperatorTargets />} />
+          <Route path="email-drafts" element={<EmailDrafts />} />
         </Route>
       </Routes>
     </UserProvider>

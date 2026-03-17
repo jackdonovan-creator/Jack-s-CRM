@@ -1,0 +1,345 @@
+import { useState, useEffect } from 'react';
+import { api } from '../api';
+import { useUser } from '../context/UserContext';
+
+// Monday of the week containing `date`
+function weekStart(date = new Date()) {
+  const d = new Date(date);
+  const day = d.getDay();
+  d.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+  return d.toISOString().slice(0, 10);
+}
+
+const STATUS_STYLES = {
+  draft:      'bg-yellow-50 text-yellow-700',
+  sent:       'bg-green-50  text-green-700',
+  discarded:  'bg-gray-100  text-gray-400',
+};
+
+export default function EmailDrafts() {
+  const { currentUser, users } = useUser();
+  const isManager = currentUser?.role === 'manager';
+
+  const [manufacturers, setManufacturers] = useState([]);
+  const [drafts, setDrafts] = useState([]);
+  const [statsRows, setStatsRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  // Generate form
+  const [showForm, setShowForm] = useState(false);
+  const [genForm, setGenForm] = useState({
+    manufacturer_id: '',
+    user_id: String(currentUser?.id || ''),
+    week_of: weekStart(),
+  });
+  const [generating, setGenerating] = useState(false);
+
+  // Draft expansion / editing
+  const [expandedId, setExpandedId] = useState(null);
+  const [editBody, setEditBody] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(null);
+
+  // Filters
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterMfr, setFilterMfr] = useState('');
+
+  useEffect(() => {
+    api.getManufacturers({ active: 'true' }).then(setManufacturers);
+    load();
+    if (isManager) api.getEmailDraftStats().then(setStatsRows);
+  }, []);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const params = {};
+      if (filterStatus) params.status = filterStatus;
+      if (filterMfr) params.manufacturer_id = filterMfr;
+      setDrafts(await api.getEmailDrafts(params));
+    } finally { setLoading(false); }
+  }
+
+  // Re-fetch when filters change
+  useEffect(() => { load(); }, [filterStatus, filterMfr]);
+
+  async function generate() {
+    if (!genForm.manufacturer_id) return;
+    setGenerating(true);
+    try {
+      const draft = await api.generateEmailDraft(genForm);
+      setDrafts(d => [draft, ...d]);
+      setExpandedId(draft.id);
+      setEditBody({ subject: draft.subject, body: draft.body, to_email: draft.to_email, to_name: draft.to_name });
+      setShowForm(false);
+    } catch (e) { alert(e.message); }
+    finally { setGenerating(false); }
+  }
+
+  function openDraft(d) {
+    if (expandedId === d.id) { setExpandedId(null); return; }
+    setExpandedId(d.id);
+    setEditBody({ subject: d.subject, body: d.body, to_email: d.to_email, to_name: d.to_name });
+  }
+
+  async function saveDraft(id) {
+    setSaving(true);
+    try {
+      const updated = await api.updateEmailDraft(id, editBody);
+      setDrafts(ds => ds.map(d => d.id === id ? updated : d));
+    } catch (e) { alert(e.message); }
+    finally { setSaving(false); }
+  }
+
+  async function sendDraft(id) {
+    setSending(id);
+    try {
+      const res = await api.sendEmailDraft(id);
+      setDrafts(ds => ds.map(d => d.id === id ? res.draft : d));
+      setExpandedId(null);
+      if (res.simulated) alert('Email logged as sent. (No SMTP configured — set SMTP_HOST, SMTP_USER, SMTP_PASS env vars to send real emails.)');
+      if (isManager) api.getEmailDraftStats().then(setStatsRows);
+    } catch (e) { alert(e.message); }
+    finally { setSending(null); }
+  }
+
+  async function discardDraft(id) {
+    if (!confirm('Discard this draft?')) return;
+    try {
+      await api.discardEmailDraft(id);
+      setDrafts(ds => ds.map(d => d.id === id ? { ...d, status: 'discarded' } : d));
+      if (expandedId === id) setExpandedId(null);
+    } catch (e) { alert(e.message); }
+  }
+
+  const ef = key => ({
+    value: editBody[key] ?? '',
+    onChange: e => setEditBody(b => ({ ...b, [key]: e.target.value })),
+  });
+
+  // ── Manager stats grouping ─────────────────────────────────────────────────
+  const statsByRep = {};
+  statsRows.forEach(r => {
+    const key = r.user_name || r.salesperson_name;
+    if (!statsByRep[key]) statsByRep[key] = { name: key, manufacturers: [], total_sent: 0 };
+    statsByRep[key].manufacturers.push(r);
+    statsByRep[key].total_sent += r.emails_sent;
+  });
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Weekly Email Summaries</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            AI-generated weekly activity emails from each rep to their manufacturer contacts
+          </p>
+        </div>
+        <button onClick={() => setShowForm(s => !s)} className="btn-primary">
+          {showForm ? 'Cancel' : '+ Generate Draft'}
+        </button>
+      </div>
+
+      {/* ── Generate form ────────────────────────────────────────────────── */}
+      {showForm && (
+        <div className="bg-white rounded-xl border border-brand-200 shadow-sm p-5 mb-6 space-y-4">
+          <h2 className="font-semibold text-gray-800">Generate New Email Draft</h2>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-500">Manufacturer (Client)</label>
+              <select className="input text-sm py-1.5"
+                value={genForm.manufacturer_id}
+                onChange={e => setGenForm(f => ({ ...f, manufacturer_id: e.target.value }))}>
+                <option value="">— Select —</option>
+                {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-500">Salesperson (From)</label>
+              <select className="input text-sm py-1.5"
+                value={genForm.user_id}
+                onChange={e => setGenForm(f => ({ ...f, user_id: e.target.value }))}>
+                <option value="">— Select —</option>
+                {users.filter(u => u.role === 'rep' || u.id === currentUser?.id).map(u =>
+                  <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-500">Week of</label>
+              <input type="date" className="input text-sm py-1.5"
+                value={genForm.week_of}
+                onChange={e => setGenForm(f => ({ ...f, week_of: e.target.value }))} />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button onClick={generate} disabled={!genForm.manufacturer_id || generating}
+              className="btn-primary disabled:opacity-50 flex items-center gap-2">
+              {generating ? (
+                <><span className="animate-spin">⟳</span> Claude is writing…</>
+              ) : '✨ Generate with Claude'}
+            </button>
+          </div>
+          {generating && (
+            <p className="text-xs text-center text-gray-400 italic">
+              Pulling this week's CRM data and drafting the email… usually takes 5–10 seconds.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ── Manager stats panel ───────────────────────────────────────────── */}
+      {isManager && Object.keys(statsByRep).length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 mb-6">
+          <h2 className="font-semibold text-gray-800 mb-3">Rep Email Activity (CRM-sent)</h2>
+          <div className="space-y-3">
+            {Object.values(statsByRep).map(rep => (
+              <div key={rep.name}>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-medium text-sm text-gray-800">{rep.name}</span>
+                  <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-medium">
+                    {rep.total_sent} sent
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
+                  {rep.manufacturers.map(r => (
+                    <div key={r.manufacturer_id} className="text-xs bg-gray-50 rounded-lg px-2.5 py-1.5 flex justify-between items-center">
+                      <span className="text-gray-700">{r.manufacturer_name}</span>
+                      <span className="text-gray-400">{r.emails_sent}/{r.total_drafts}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400 mt-3 italic">
+            Showing emails sent via this CRM. For full Gmail/Outlook tracking, see the integration note below.
+          </p>
+        </div>
+      )}
+
+      {/* ── Filters ───────────────────────────────────────────────────────── */}
+      <div className="flex gap-3 mb-4">
+        <select className="input text-sm py-1 w-40" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="sent">Sent</option>
+          <option value="discarded">Discarded</option>
+        </select>
+        <select className="input text-sm py-1 w-52" value={filterMfr} onChange={e => setFilterMfr(e.target.value)}>
+          <option value="">All manufacturers</option>
+          {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+      </div>
+
+      {/* ── Draft list ────────────────────────────────────────────────────── */}
+      {loading && <div className="text-center py-12 text-gray-400">Loading drafts…</div>}
+
+      {!loading && drafts.length === 0 && (
+        <div className="text-center py-16 text-gray-400">
+          <p className="text-4xl mb-3">✉️</p>
+          <p className="font-medium">No drafts yet</p>
+          <p className="text-sm mt-1">Click "Generate Draft" to create your first AI-written weekly summary</p>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {drafts.map(d => {
+          const isOpen = expandedId === d.id;
+          return (
+            <div key={d.id} className={`bg-white rounded-xl border transition-colors shadow-sm ${isOpen ? 'border-brand-200' : 'border-gray-200'}`}>
+              {/* Summary row */}
+              <button onClick={() => openDraft(d)} className="w-full text-left p-4 flex items-start gap-3">
+                <span className={`flex-shrink-0 text-xs px-2 py-0.5 rounded-full font-medium mt-0.5 ${STATUS_STYLES[d.status]}`}>
+                  {d.status}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-gray-800 text-sm truncate">{d.subject}</p>
+                  <div className="flex gap-3 text-xs text-gray-500 mt-0.5 flex-wrap">
+                    <span>To: {d.to_name || d.to_email || '—'}</span>
+                    <span>·</span>
+                    <span>From: {d.salesperson_name}</span>
+                    <span>·</span>
+                    <span>📅 Week of {d.week_of}</span>
+                    {d.sent_at && <><span>·</span><span className="text-green-600">Sent {d.sent_at?.slice(0, 10)}</span></>}
+                  </div>
+                </div>
+                <span className="text-gray-400 text-xs flex-shrink-0 mt-1">{isOpen ? '▲' : '▼'}</span>
+              </button>
+
+              {/* Expanded editor */}
+              {isOpen && (
+                <div className="border-t border-brand-100 p-4 space-y-3">
+                  {/* To / Subject row */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <label className="text-xs font-medium text-gray-500">To (Name)</label>
+                      <input type="text" className="input text-sm py-1" {...ef('to_name')}
+                        disabled={d.status === 'sent'} />
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <label className="text-xs font-medium text-gray-500">To (Email)</label>
+                      <input type="email" className="input text-sm py-1" {...ef('to_email')}
+                        disabled={d.status === 'sent'} />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <label className="text-xs font-medium text-gray-500">Subject</label>
+                    <input type="text" className="input text-sm py-1" {...ef('subject')}
+                      disabled={d.status === 'sent'} />
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <label className="text-xs font-medium text-gray-500">Email Body</label>
+                    <textarea className="input text-sm py-1.5 leading-relaxed font-mono" rows={16}
+                      {...ef('body')} disabled={d.status === 'sent'} />
+                  </div>
+
+                  {d.status !== 'sent' && d.status !== 'discarded' && (
+                    <div className="flex justify-between items-center pt-1 border-t border-brand-100">
+                      <button onClick={() => discardDraft(d.id)} className="text-xs text-red-400 hover:text-red-600">
+                        Discard
+                      </button>
+                      <div className="flex gap-2">
+                        <button onClick={() => saveDraft(d.id)} disabled={saving}
+                          className="btn-secondary text-sm py-1 px-3 disabled:opacity-50">
+                          {saving ? 'Saving…' : 'Save Changes'}
+                        </button>
+                        <button onClick={() => sendDraft(d.id)} disabled={sending === d.id}
+                          className="btn-primary text-sm py-1 px-3 disabled:opacity-50">
+                          {sending === d.id ? 'Sending…' : '✉️ Send Email'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {d.status === 'sent' && (
+                    <p className="text-xs text-green-600 text-center pt-1 border-t border-brand-100">
+                      Sent on {d.sent_at?.slice(0, 10)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Gmail/Outlook integration note ───────────────────────────────── */}
+      {isManager && (
+        <div className="mt-8 bg-blue-50 border border-blue-200 rounded-xl p-5">
+          <h3 className="font-semibold text-blue-900 mb-2">📬 Full Email Tracking (Gmail / Outlook)</h3>
+          <p className="text-sm text-blue-800 mb-3">
+            The stats above show emails sent <strong>from this CRM</strong>. To track all back-and-forth
+            email between reps and clients (including replies, externally composed emails, etc.), you need:
+          </p>
+          <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
+            <li><strong>Gmail:</strong> Register a Google OAuth 2.0 app in Google Cloud Console → grant <code>gmail.readonly</code> scope → each rep authorizes once → we sync thread counts nightly</li>
+            <li><strong>Outlook / Microsoft 365:</strong> Register an Azure AD app → grant <code>Mail.Read</code> Microsoft Graph scope → same OAuth flow</li>
+          </ul>
+          <p className="text-sm text-blue-700 mt-3 italic">
+            This requires your IT team to register the OAuth app and provide credentials. Once set up, we can show full conversation history and reply counts per rep/client pair here.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
