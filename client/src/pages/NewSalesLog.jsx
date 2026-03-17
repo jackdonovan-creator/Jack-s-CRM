@@ -243,48 +243,92 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
 // ── VoiceToFormModal ──────────────────────────────────────────────────────────
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 
+const MIC_ERRORS = {
+  'not-allowed':         'Microphone permission denied. Click the lock icon in your browser address bar, allow microphone access, then try again.',
+  'audio-capture':       'Cannot access your microphone. If using Bluetooth: open System Settings → Sound → Input and make sure your Bluetooth headset is selected as the input device, then reload the page.',
+  'no-speech':           'No speech detected. Make sure your Bluetooth headset is set as the default input in system sound settings.',
+  'network':             'Speech recognition needs an internet connection. Check your network and try again.',
+  'service-not-allowed': 'Speech recognition is blocked. Make sure the app is running on https:// or localhost.',
+};
+
 function VoiceToFormModal({ type, distributors, manufacturers, accounts, contacts, products, onFill, onClose }) {
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [interimText, setInterimText] = useState('');
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState('');
   const recRef = useRef(null);
+  const shouldRestartRef = useRef(false);
+  const finalTextRef = useRef('');
 
-  const startListening = () => {
+  // Single-shot sessions with auto-restart — more reliable with Bluetooth
+  // than continuous=true, which holds the audio stream open the whole time.
+  const startSession = () => {
     if (!SR) return;
     const rec = new SR();
     rec.lang = 'en-US';
     rec.interimResults = true;
-    rec.continuous = true;
-    let finalText = transcript;
+    rec.continuous = false;
 
     rec.onresult = (e) => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) {
-          finalText += (finalText ? ' ' : '') + e.results[i][0].transcript.trim();
+          const chunk = e.results[i][0].transcript.trim();
+          finalTextRef.current = finalTextRef.current ? finalTextRef.current + ' ' + chunk : chunk;
+          setTranscript(finalTextRef.current);
+          setInterimText('');
         } else {
           interim += e.results[i][0].transcript;
+          setInterimText(interim);
         }
       }
-      setTranscript(finalText + (interim ? ' ' + interim : ''));
     };
 
-    rec.onend = () => { setListening(false); recRef.current = null; };
+    rec.onend = () => {
+      recRef.current = null;
+      setInterimText('');
+      if (shouldRestartRef.current) {
+        setTimeout(startSession, 150); // short gap so Bluetooth can breathe
+      } else {
+        setListening(false);
+      }
+    };
+
     rec.onerror = (e) => {
-      if (e.error !== 'aborted') setError('Microphone error: ' + e.error);
-      setListening(false);
+      const msg = MIC_ERRORS[e.error];
+      if (msg) {
+        shouldRestartRef.current = false;
+        setError(msg);
+        setListening(false);
+        setInterimText('');
+      }
+      // no-speech just means silence — restart quietly
     };
 
     recRef.current = rec;
-    rec.start();
+    try {
+      rec.start();
+    } catch (err) {
+      setError('Could not start microphone: ' + err.message);
+      setListening(false);
+    }
+  };
+
+  const startListening = () => {
+    setError('');
+    finalTextRef.current = transcript;
+    shouldRestartRef.current = true;
     setListening(true);
+    startSession();
   };
 
   const stopListening = () => {
+    shouldRestartRef.current = false;
     recRef.current?.stop();
     recRef.current = null;
     setListening(false);
+    setInterimText('');
   };
 
   const handleFill = async () => {
@@ -359,21 +403,36 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
               </svg>
             )}
           </button>
-          <span className="text-xs text-gray-400">
-            {!SR ? 'Speech recognition not supported in this browser' : listening ? 'Listening… tap to stop' : 'Tap to speak'}
+          <span className="text-xs text-gray-400 text-center max-w-xs">
+            {!SR
+              ? 'Speech recognition not supported in this browser (try Chrome or Edge)'
+              : listening
+              ? 'Listening — speak naturally, tap stop when done'
+              : 'Tap to speak'}
           </span>
         </div>
 
-        {/* Live transcript */}
-        <textarea
-          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-green-500"
-          rows={5}
-          placeholder="Your words will appear here as you speak…"
-          value={transcript}
-          onChange={e => setTranscript(e.target.value)}
-        />
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 -mt-2">
+            <span className="font-semibold">Microphone error: </span>{error}
+          </div>
+        )}
 
-        {error && <p className="text-sm text-red-600 -mt-2">{error}</p>}
+        {/* Live transcript */}
+        <div className="relative">
+          <textarea
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-green-500"
+            rows={5}
+            placeholder="Your words will appear here as you speak…"
+            value={transcript}
+            onChange={e => { setTranscript(e.target.value); finalTextRef.current = e.target.value; }}
+          />
+          {interimText && (
+            <p className="absolute bottom-2 left-3 right-3 text-sm text-gray-400 pointer-events-none truncate">
+              {interimText}…
+            </p>
+          )}
+        </div>
 
         {/* Actions */}
         <div className="flex gap-3">
