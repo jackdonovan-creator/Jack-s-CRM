@@ -11,31 +11,16 @@ const PERIODS = [
   { value: '2025', label: '2025' },
 ];
 
-const TYPE_ICONS = { call: '📞', visit: '🤝', email: '📧', demo: '🍽️' };
+const STAGES = [
+  { value: 'planning',   label: 'Planning',     bg: 'bg-gray-100',   text: 'text-gray-700',  activeBg: 'bg-gray-500',   activeText: 'text-white' },
+  { value: 'in_process', label: 'In Progress',  bg: 'bg-blue-50',    text: 'text-blue-700',  activeBg: 'bg-blue-600',   activeText: 'text-white' },
+  { value: 'won',        label: 'Won',          bg: 'bg-green-50',   text: 'text-green-700', activeBg: 'bg-green-600',  activeText: 'text-white' },
+  { value: 'lost',       label: 'Lost',         bg: 'bg-red-50',     text: 'text-red-600',   activeBg: 'bg-red-500',    activeText: 'text-white' },
+];
 
-const STAGE_LABELS = {
-  planning:   { label: 'Planning',     color: 'bg-gray-100 text-gray-600' },
-  in_process: { label: 'In Progress',  color: 'bg-blue-100 text-blue-700' },
-  won:        { label: 'Won',          color: 'bg-green-100 text-green-700' },
-  lost:       { label: 'Lost',         color: 'bg-red-100 text-red-500' },
-};
+const STAGE_MAP = Object.fromEntries(STAGES.map(s => [s.value, s]));
 
-const ACTIVITY_TYPES = ['call', 'visit', 'email', 'demo'];
 const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sent'];
-
-function EditRow({ children, onSave, onCancel, saving }) {
-  return (
-    <div className="border border-brand-200 bg-brand-50/40 rounded-lg p-3 space-y-2">
-      {children}
-      <div className="flex justify-end gap-2 pt-1">
-        <button onClick={onCancel} className="text-xs px-3 py-1 rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50">Cancel</button>
-        <button onClick={onSave} disabled={saving} className="text-xs px-3 py-1 rounded bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export default function Reports() {
   const location = useLocation();
@@ -45,10 +30,18 @@ export default function Reports() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Inline editing state
-  const [editKey, setEditKey] = useState(null); // "activity-5", "campaign-2", "opp-7", "ts-3"
+  // Simple inline edit state for campaigns & trade shows
+  const [editKey, setEditKey] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // Rich inline edit state for opportunities
+  const [expandedOppId, setExpandedOppId] = useState(null);
+  const [oppDetail, setOppDetail] = useState(null);
+  const [oppDetailLoading, setOppDetailLoading] = useState(false);
+  const [oppEditForm, setOppEditForm] = useState({});
+  const [addProdForm, setAddProdForm] = useState({ product_id: '', quantity: 1 });
+  const [addingProd, setAddingProd] = useState(false);
 
   useEffect(() => {
     api.getManufacturers({ active: 'true' }).then(data => {
@@ -59,67 +52,85 @@ export default function Reports() {
     });
   }, []);
 
-  useEffect(() => {
-    if (selectedMfr) loadReport();
-  }, [selectedMfr, period]);
+  useEffect(() => { if (selectedMfr) loadReport(); }, [selectedMfr, period]);
 
   async function loadReport() {
     setLoading(true);
     setEditKey(null);
+    setExpandedOppId(null);
     try {
       const params = {};
       if (period) params.period = period;
       setReport(await api.getManufacturerReport(selectedMfr, params));
-    } catch {
-      setReport(null);
-    } finally {
-      setLoading(false);
-    }
+    } catch { setReport(null); }
+    finally { setLoading(false); }
   }
 
-  function startEdit(key, defaults) {
-    setEditKey(key);
-    setEditForm(defaults);
-  }
-
-  function cancelEdit() {
-    setEditKey(null);
-    setEditForm({});
-  }
-
-  async function saveActivity(id) {
-    setSaving(true);
-    try {
-      await api.updateActivity(id, editForm);
-      await loadReport();
-    } catch (e) { alert(e.message); } finally { setSaving(false); }
-  }
+  // ── Campaign / Trade Show simple edit ─────────────────────────────────────
+  function startEdit(key, defaults) { setEditKey(key); setEditForm(defaults); }
+  function cancelEdit() { setEditKey(null); setEditForm({}); }
 
   async function saveCampaign(id) {
     setSaving(true);
-    try {
-      await api.updateCampaign(id, editForm);
-      await loadReport();
-    } catch (e) { alert(e.message); } finally { setSaving(false); }
-  }
-
-  async function saveOpportunity(id) {
-    setSaving(true);
-    try {
-      await api.updateOpportunity(id, editForm);
-      await loadReport();
-    } catch (e) { alert(e.message); } finally { setSaving(false); }
+    try { await api.updateCampaign(id, editForm); await loadReport(); }
+    catch (e) { alert(e.message); } finally { setSaving(false); }
   }
 
   async function saveTradeShow(id) {
     setSaving(true);
-    try {
-      await api.updateTradeShow(id, editForm);
-      await loadReport();
-    } catch (e) { alert(e.message); } finally { setSaving(false); }
+    try { await api.updateTradeShow(id, editForm); await loadReport(); }
+    catch (e) { alert(e.message); } finally { setSaving(false); }
   }
 
-  function field(label, children) {
+  // ── Opportunity rich edit ──────────────────────────────────────────────────
+  async function openOpp(o) {
+    if (expandedOppId === o.id) { setExpandedOppId(null); setOppDetail(null); return; }
+    setExpandedOppId(o.id);
+    setOppEditForm({ title: o.title, stage: o.stage, annual_cases: o.annual_cases || '', expected_close_date: o.expected_close_date || '', notes: o.notes || '', account_id: o.account_id, contact_id: o.contact_id });
+    setAddProdForm({ product_id: '', quantity: 1 });
+    setOppDetailLoading(true);
+    try { setOppDetail(await api.getOpportunity(o.id)); }
+    catch { setOppDetail(null); } finally { setOppDetailLoading(false); }
+  }
+
+  async function refreshOppDetail() {
+    if (!expandedOppId) return;
+    try { setOppDetail(await api.getOpportunity(expandedOppId)); }
+    catch { /* ignore */ }
+  }
+
+  async function saveOpp() {
+    setSaving(true);
+    try { await api.updateOpportunity(expandedOppId, oppEditForm); await loadReport(); setExpandedOppId(null); }
+    catch (e) { alert(e.message); } finally { setSaving(false); }
+  }
+
+  async function removeProduct(productRowId) {
+    try { await api.deleteOpportunityProduct(expandedOppId, productRowId); await refreshOppDetail(); }
+    catch (e) { alert(e.message); }
+  }
+
+  async function addProduct() {
+    if (!addProdForm.product_id) return;
+    const product = report.products.find(p => String(p.id) === String(addProdForm.product_id));
+    setAddingProd(true);
+    try {
+      await api.addOpportunityProduct(expandedOppId, {
+        product_id: addProdForm.product_id,
+        quantity: addProdForm.quantity || 1,
+        unit_price: product?.list_price || 0,
+      });
+      setAddProdForm({ product_id: '', quantity: 1 });
+      await refreshOppDetail();
+    } catch (e) { alert(e.message); } finally { setAddingProd(false); }
+  }
+
+  const ef = (key, form, setForm) => ({
+    value: form[key] ?? '',
+    onChange: e => setForm(f => ({ ...f, [key]: e.target.value })),
+  });
+
+  function fld(label, children) {
     return (
       <div className="flex flex-col gap-0.5">
         <label className="text-xs font-medium text-gray-500">{label}</label>
@@ -128,17 +139,12 @@ export default function Reports() {
     );
   }
 
-  const ef = (key) => ({
-    value: editForm[key] ?? '',
-    onChange: e => setEditForm(f => ({ ...f, [key]: e.target.value })),
-  });
-
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Client Reports</h1>
-          <p className="text-sm text-gray-500 mt-1">Activity reports for each manufacturer client</p>
+          <p className="text-sm text-gray-500 mt-1">Pipeline, campaign & trade show summary by manufacturer</p>
         </div>
         {report && (
           <button onClick={() => window.print()} className="btn-secondary">🖨️ Print / Export</button>
@@ -170,16 +176,15 @@ export default function Reports() {
                 <p className="text-gray-500 text-sm mt-1">Activity Report — {PERIODS.find(p => p.value === report.period)?.label || 'All Time'}</p>
                 {report.manufacturer.contact_name && <p className="text-sm text-gray-500 mt-1">Contact: {report.manufacturer.contact_name} · {report.manufacturer.contact_email}</p>}
               </div>
-              <div className="text-right text-sm text-gray-400">
-                <p>Generated {new Date().toLocaleDateString()}</p>
-              </div>
+              <p className="text-sm text-gray-400">Generated {new Date().toLocaleDateString()}</p>
             </div>
           </div>
 
           {/* Summary stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: 'Sales Calls', value: report.summary.total_activities, icon: '🤝', color: 'bg-blue-50 text-blue-700' },
+              { label: 'Opportunities', value: report.opportunities?.length ?? 0, icon: '📈', color: 'bg-blue-50 text-blue-700',
+                sub: (() => { const won = report.opportunities?.filter(o => o.stage === 'won').length ?? 0; return won ? `${won} won` : null; })() },
               { label: 'Email Campaigns', value: report.summary.total_campaigns, icon: '📧', color: 'bg-purple-50 text-purple-700', sub: `${report.summary.total_campaign_recipients} recipients` },
               { label: 'Trade Shows', value: report.summary.total_trade_shows, icon: '🎪', color: 'bg-orange-50 text-orange-700', sub: `${report.summary.total_trade_show_attendees} attendees` },
               { label: 'Operators Reached', value: report.summary.unique_operators_reached, icon: '🏢', color: 'bg-green-50 text-green-700' },
@@ -193,7 +198,7 @@ export default function Reports() {
             ))}
           </div>
 
-          {/* Products in Line */}
+          {/* Product Line */}
           {report.products.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <h3 className="font-semibold text-gray-800 mb-3">Product Line ({report.products.length} items)</h3>
@@ -209,48 +214,132 @@ export default function Reports() {
             </div>
           )}
 
-          {/* Sales Call Activity */}
-          {report.activities.length > 0 && (
+          {/* ── Pipeline Opportunities ────────────────────────────────────── */}
+          {report.opportunities && report.opportunities.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-              <h3 className="font-semibold text-gray-800 mb-3">Sales Calls & Presentations ({report.activities.length})</h3>
+              <h3 className="font-semibold text-gray-800 mb-3">Pipeline Opportunities ({report.opportunities.length})</h3>
               <div className="space-y-2">
-                {report.activities.map(a => {
-                  const key = `activity-${a.id}`;
-                  return editKey === key ? (
-                    <EditRow key={a.id} onSave={() => saveActivity(a.id)} onCancel={cancelEdit} saving={saving}>
-                      <div className="grid grid-cols-2 gap-2">
-                        {field('Date', <input type="date" className="input text-sm py-1" {...ef('activity_date')} />)}
-                        {field('Type', (
-                          <select className="input text-sm py-1" {...ef('type')}>
-                            {ACTIVITY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                          </select>
-                        ))}
-                      </div>
-                      {field('Subject', <input type="text" className="input text-sm py-1" {...ef('subject')} />)}
-                      {field('Outcome', <textarea className="input text-sm py-1" rows={2} {...ef('outcome')} />)}
-                    </EditRow>
-                  ) : (
-                    <div key={a.id} className="border border-gray-100 rounded-lg p-3 group">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-shrink-0 text-xs text-gray-400 w-20 pt-0.5">{a.activity_date}</div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-base">{TYPE_ICONS[a.type] || '📝'}</span>
-                            <span className="font-medium text-gray-800 text-sm">{a.subject}</span>
+                {report.opportunities.map(o => {
+                  const stage = STAGE_MAP[o.stage] || STAGE_MAP.planning;
+                  const isOpen = expandedOppId === o.id;
+
+                  return (
+                    <div key={o.id} className={`rounded-lg border transition-colors ${isOpen ? 'border-brand-200 bg-brand-50/30' : 'border-gray-100 hover:border-gray-200'}`}>
+                      {/* Summary row — always visible */}
+                      <button
+                        onClick={() => openOpp(o)}
+                        className="w-full text-left p-3 flex items-start gap-3"
+                      >
+                        <span className={`flex-shrink-0 mt-0.5 text-xs px-2 py-0.5 rounded-full font-medium ${stage.bg} ${stage.text}`}>
+                          {stage.label}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-gray-800 text-sm">{o.title}</p>
+                          <div className="flex flex-wrap gap-3 text-xs text-gray-500 mt-0.5">
+                            {o.account_name && <span>🏢 {o.account_name}</span>}
+                            {o.products && <span className="text-brand-600">📦 {o.products}</span>}
+                            {o.annual_cases && <span>📊 {Number(o.annual_cases).toLocaleString()} cs/yr</span>}
+                            {o.expected_close_date && <span>📅 {o.expected_close_date}</span>}
                           </div>
-                          <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-                            {a.account_name && <span>🏢 {a.account_name}</span>}
-                            {a.contact_name && <span>👤 {a.contact_name}</span>}
-                            {a.products_shown && <span className="text-brand-600">📦 {a.products_shown}</span>}
-                          </div>
-                          {a.outcome && <p className="text-xs text-gray-500 mt-1 italic">{a.outcome}</p>}
                         </div>
-                        <button
-                          onClick={() => startEdit(key, { activity_date: a.activity_date, type: a.type, subject: a.subject, outcome: a.outcome || '' })}
-                          className="text-xs text-gray-300 hover:text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                          title="Edit"
-                        >✏️</button>
-                      </div>
+                        <span className="text-gray-400 text-xs flex-shrink-0 mt-1">{isOpen ? '▲' : '▼'}</span>
+                      </button>
+
+                      {/* Expanded edit panel */}
+                      {isOpen && (
+                        <div className="border-t border-brand-100 p-4 space-y-4">
+                          {oppDetailLoading ? (
+                            <p className="text-sm text-gray-400 text-center py-2">Loading…</p>
+                          ) : (
+                            <>
+                              {/* Stage pills */}
+                              <div>
+                                <p className="text-xs font-medium text-gray-500 mb-1.5">Stage</p>
+                                <div className="flex gap-1.5 flex-wrap">
+                                  {STAGES.map(s => (
+                                    <button
+                                      key={s.value}
+                                      onClick={() => setOppEditForm(f => ({ ...f, stage: s.value }))}
+                                      className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${oppEditForm.stage === s.value ? `${s.activeBg} ${s.activeText}` : `${s.bg} ${s.text} hover:opacity-80`}`}
+                                    >
+                                      {s.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* Core fields */}
+                              <div className="grid grid-cols-2 gap-3">
+                                {fld('Title', <input type="text" className="input text-sm py-1" {...ef('title', oppEditForm, setOppEditForm)} />)}
+                                {fld('Est. Cases / Year', <input type="number" className="input text-sm py-1" {...ef('annual_cases', oppEditForm, setOppEditForm)} />)}
+                                {fld('Expected Close Date', <input type="date" className="input text-sm py-1" {...ef('expected_close_date', oppEditForm, setOppEditForm)} />)}
+                                {fld('Notes', <input type="text" className="input text-sm py-1" {...ef('notes', oppEditForm, setOppEditForm)} />)}
+                              </div>
+
+                              {/* Products */}
+                              <div>
+                                <p className="text-xs font-medium text-gray-500 mb-1.5">Products in this Opportunity</p>
+                                {oppDetail?.products?.length > 0 ? (
+                                  <div className="border border-gray-200 rounded-lg divide-y divide-gray-100 mb-2">
+                                    {oppDetail.products.map(pr => (
+                                      <div key={pr.id} className="flex items-center justify-between px-3 py-2 text-sm">
+                                        <div className="flex-1">
+                                          <span className="font-medium text-gray-800">{pr.product_name}</span>
+                                          <span className="text-gray-400 text-xs ml-2">{pr.category}</span>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                          <span className="text-xs text-gray-500">qty {pr.quantity}</span>
+                                          <button
+                                            onClick={() => removeProduct(pr.id)}
+                                            className="text-xs text-red-400 hover:text-red-600"
+                                          >Remove</button>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="text-xs text-gray-400 mb-2">No products added yet</p>
+                                )}
+
+                                {/* Add product row */}
+                                {report.products.length > 0 && (
+                                  <div className="flex gap-2 items-center">
+                                    <select
+                                      className="input text-sm py-1 flex-1"
+                                      value={addProdForm.product_id}
+                                      onChange={e => setAddProdForm(f => ({ ...f, product_id: e.target.value }))}
+                                    >
+                                      <option value="">+ Add product…</option>
+                                      {report.products
+                                        .filter(p => !oppDetail?.products?.find(pr => pr.product_id === p.id))
+                                        .map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                    </select>
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      placeholder="Qty"
+                                      className="input text-sm py-1 w-16"
+                                      value={addProdForm.quantity}
+                                      onChange={e => setAddProdForm(f => ({ ...f, quantity: e.target.value }))}
+                                    />
+                                    <button
+                                      onClick={addProduct}
+                                      disabled={!addProdForm.product_id || addingProd}
+                                      className="btn-primary text-sm py-1 px-3 disabled:opacity-50"
+                                    >Add</button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Save / Cancel */}
+                              <div className="flex justify-end gap-2 pt-1 border-t border-brand-100">
+                                <button onClick={() => { setExpandedOppId(null); setOppDetail(null); }} className="btn-secondary text-sm py-1 px-3">Cancel</button>
+                                <button onClick={saveOpp} disabled={saving} className="btn-primary text-sm py-1 px-3 disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -258,7 +347,7 @@ export default function Reports() {
             </div>
           )}
 
-          {/* Campaigns */}
+          {/* ── Email Campaigns ───────────────────────────────────────────── */}
           {report.campaigns.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <h3 className="font-semibold text-gray-800 mb-3">Email Campaigns ({report.campaigns.length})</h3>
@@ -266,18 +355,22 @@ export default function Reports() {
                 {report.campaigns.map(c => {
                   const key = `campaign-${c.id}`;
                   return editKey === key ? (
-                    <EditRow key={c.id} onSave={() => saveCampaign(c.id)} onCancel={cancelEdit} saving={saving}>
+                    <div key={c.id} className="border border-brand-200 bg-brand-50/40 rounded-lg p-3 space-y-2">
                       <div className="grid grid-cols-2 gap-2">
-                        {field('Status', (
-                          <select className="input text-sm py-1" {...ef('status')}>
+                        {fld('Status', (
+                          <select className="input text-sm py-1" {...ef('status', editForm, setEditForm)}>
                             {CAMPAIGN_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                           </select>
                         ))}
-                        {field('Sent Date', <input type="date" className="input text-sm py-1" {...ef('sent_date')} />)}
+                        {fld('Sent Date', <input type="date" className="input text-sm py-1" {...ef('sent_date', editForm, setEditForm)} />)}
                       </div>
-                      {field('Name', <input type="text" className="input text-sm py-1" {...ef('name')} />)}
-                      {field('Subject Line', <input type="text" className="input text-sm py-1" {...ef('subject')} />)}
-                    </EditRow>
+                      {fld('Name', <input type="text" className="input text-sm py-1" {...ef('name', editForm, setEditForm)} />)}
+                      {fld('Subject Line', <input type="text" className="input text-sm py-1" {...ef('subject', editForm, setEditForm)} />)}
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button onClick={cancelEdit} className="text-xs px-3 py-1 rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50">Cancel</button>
+                        <button onClick={() => saveCampaign(c.id)} disabled={saving} className="text-xs px-3 py-1 rounded bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+                      </div>
+                    </div>
                   ) : (
                     <div key={c.id} className="flex items-center justify-between border border-gray-100 rounded-lg p-3 group">
                       <div>
@@ -290,11 +383,7 @@ export default function Reports() {
                           <p>{c.recipient_count} recipients</p>
                           {c.sent_date && <p>{c.sent_date}</p>}
                         </div>
-                        <button
-                          onClick={() => startEdit(key, { name: c.name, subject: c.subject || '', status: c.status, sent_date: c.sent_date || '' })}
-                          className="text-xs text-gray-300 hover:text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                          title="Edit"
-                        >✏️</button>
+                        <button onClick={() => startEdit(key, { name: c.name, subject: c.subject || '', status: c.status, sent_date: c.sent_date || '' })} className="text-xs text-gray-300 hover:text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity" title="Edit">✏️</button>
                       </div>
                     </div>
                   );
@@ -303,60 +392,7 @@ export default function Reports() {
             </div>
           )}
 
-          {/* Opportunities / Pipeline */}
-          {report.opportunities && report.opportunities.length > 0 && (
-            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-              <h3 className="font-semibold text-gray-800 mb-3">Pipeline Opportunities ({report.opportunities.length})</h3>
-              <div className="space-y-2">
-                {report.opportunities.map(o => {
-                  const key = `opp-${o.id}`;
-                  const stage = STAGE_LABELS[o.stage] || STAGE_LABELS.planning;
-                  return editKey === key ? (
-                    <EditRow key={o.id} onSave={() => saveOpportunity(o.id)} onCancel={cancelEdit} saving={saving}>
-                      <div className="grid grid-cols-3 gap-2">
-                        {field('Stage', (
-                          <select className="input text-sm py-1" {...ef('stage')}>
-                            {Object.entries(STAGE_LABELS).map(([v, { label }]) => (
-                              <option key={v} value={v}>{label}</option>
-                            ))}
-                          </select>
-                        ))}
-                        {field('Est. Cases / Year', <input type="number" className="input text-sm py-1" {...ef('annual_cases')} />)}
-                        {field('Expected Close', <input type="date" className="input text-sm py-1" {...ef('expected_close_date')} />)}
-                      </div>
-                      {field('Title', <input type="text" className="input text-sm py-1" {...ef('title')} />)}
-                      {field('Notes', <textarea className="input text-sm py-1" rows={2} {...ef('notes')} />)}
-                    </EditRow>
-                  ) : (
-                    <div key={o.id} className="border border-gray-100 rounded-lg p-3 group">
-                      <div className="flex items-start gap-3">
-                        <div className="flex-shrink-0 pt-0.5">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${stage.color}`}>{stage.label}</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-800 text-sm">{o.title}</p>
-                          <div className="flex flex-wrap gap-3 text-xs text-gray-500 mt-0.5">
-                            {o.account_name && <span>🏢 {o.account_name}</span>}
-                            {o.products && <span className="text-brand-600">📦 {o.products}</span>}
-                            {o.annual_cases && <span>📊 {Number(o.annual_cases).toLocaleString()} cases/yr</span>}
-                            {o.expected_close_date && <span>📅 Close: {o.expected_close_date}</span>}
-                          </div>
-                          {o.notes && <p className="text-xs text-gray-400 mt-1 italic line-clamp-1">{o.notes}</p>}
-                        </div>
-                        <button
-                          onClick={() => startEdit(key, { title: o.title, stage: o.stage, annual_cases: o.annual_cases || '', expected_close_date: o.expected_close_date || '', notes: o.notes || '', account_id: o.account_id, contact_id: o.contact_id })}
-                          className="text-xs text-gray-300 hover:text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                          title="Edit"
-                        >✏️</button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Unique Operators Reached */}
+          {/* ── Operators Reached ─────────────────────────────────────────── */}
           {report.uniqueOperators.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <h3 className="font-semibold text-gray-800 mb-3">Operators Reached ({report.uniqueOperators.length})</h3>
@@ -372,7 +408,7 @@ export default function Reports() {
             </div>
           )}
 
-          {/* Trade Shows — bottom */}
+          {/* ── Trade Shows ───────────────────────────────────────────────── */}
           {report.tradeShows.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
               <h3 className="font-semibold text-gray-800 mb-3">Trade Shows ({report.tradeShows.length})</h3>
@@ -380,15 +416,19 @@ export default function Reports() {
                 {report.tradeShows.map(ts => {
                   const key = `ts-${ts.id}`;
                   return editKey === key ? (
-                    <EditRow key={ts.id} onSave={() => saveTradeShow(ts.id)} onCancel={cancelEdit} saving={saving}>
+                    <div key={ts.id} className="border border-brand-200 bg-brand-50/40 rounded-lg p-3 space-y-2">
                       <div className="grid grid-cols-2 gap-2">
-                        {field('Date', <input type="date" className="input text-sm py-1" {...ef('show_date')} />)}
-                        {field('Location / Venue', <input type="text" className="input text-sm py-1" {...ef('location')} />)}
+                        {fld('Date', <input type="date" className="input text-sm py-1" {...ef('show_date', editForm, setEditForm)} />)}
+                        {fld('Location / Venue', <input type="text" className="input text-sm py-1" {...ef('location', editForm, setEditForm)} />)}
                       </div>
-                      {field('Show Name', <input type="text" className="input text-sm py-1" {...ef('name')} />)}
-                      {field('Description', <textarea className="input text-sm py-1" rows={2} {...ef('description')} />)}
-                      {field('Notes / Outcomes', <textarea className="input text-sm py-1" rows={2} {...ef('notes')} />)}
-                    </EditRow>
+                      {fld('Show Name', <input type="text" className="input text-sm py-1" {...ef('name', editForm, setEditForm)} />)}
+                      {fld('Description', <textarea className="input text-sm py-1" rows={2} {...ef('description', editForm, setEditForm)} />)}
+                      {fld('Notes / Outcomes', <textarea className="input text-sm py-1" rows={2} {...ef('notes', editForm, setEditForm)} />)}
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button onClick={cancelEdit} className="text-xs px-3 py-1 rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50">Cancel</button>
+                        <button onClick={() => saveTradeShow(ts.id)} disabled={saving} className="text-xs px-3 py-1 rounded bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+                      </div>
+                    </div>
                   ) : (
                     <div key={ts.id} className="border border-gray-100 rounded-lg p-3 group">
                       <div className="flex items-start gap-3">
@@ -402,11 +442,7 @@ export default function Reports() {
                             {ts.products_shown && <span className="text-brand-600">📦 {ts.products_shown}</span>}
                           </div>
                         </div>
-                        <button
-                          onClick={() => startEdit(key, { name: ts.name, show_date: ts.show_date || '', location: ts.location || '', description: ts.description || '', notes: ts.notes || '', distributor_id: ts.distributor_id || '' })}
-                          className="text-xs text-gray-300 hover:text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                          title="Edit"
-                        >✏️</button>
+                        <button onClick={() => startEdit(key, { name: ts.name, show_date: ts.show_date || '', location: ts.location || '', description: ts.description || '', notes: ts.notes || '', distributor_id: ts.distributor_id || '' })} className="text-xs text-gray-300 hover:text-brand-500 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" title="Edit">✏️</button>
                       </div>
                     </div>
                   );

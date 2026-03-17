@@ -39,6 +39,8 @@ export const api = {
   createOpportunity: (data) => request('/opportunities', { method: 'POST', body: data }),
   updateOpportunity: (id, data) => request(`/opportunities/${id}`, { method: 'PUT', body: data }),
   deleteOpportunity: (id) => request(`/opportunities/${id}`, { method: 'DELETE' }),
+  addOpportunityProduct: (id, data) => request(`/opportunities/${id}/products`, { method: 'POST', body: data }),
+  deleteOpportunityProduct: (id, productRowId) => request(`/opportunities/${id}/products/${productRowId}`, { method: 'DELETE' }),
 
   // Activities
   getActivities: (params = {}) => request(`/activities?${new URLSearchParams(params)}`),

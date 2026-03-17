@@ -202,11 +202,11 @@ router.delete('/:id', (req, res) => {
 // POST add product to opportunity
 router.post('/:id/products', (req, res) => {
   const { product_id, quantity, unit_price } = req.body;
-  if (!product_id || !unit_price) return res.status(400).json({ error: 'Product and unit price are required' });
+  if (!product_id) return res.status(400).json({ error: 'Product is required' });
   db.prepare(`
     INSERT INTO opportunity_products (opportunity_id, product_id, quantity, unit_price)
     VALUES (?, ?, ?, ?)
-  `).run(req.params.id, product_id, quantity || 1, unit_price);
+  `).run(req.params.id, product_id, quantity || 1, unit_price || 0);
   res.json({ success: true });
 });
 
