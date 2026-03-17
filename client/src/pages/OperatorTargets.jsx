@@ -276,12 +276,18 @@ export default function OperatorTargets() {
                 <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Operator *</label>
                 <input
                   type="text"
+                  list="operator-list"
                   value={form.operator_name}
                   onChange={e => setForm(prev => ({ ...prev, operator_name: e.target.value }))}
-                  placeholder="e.g. McDonald's East Side"
+                  placeholder="Type or pick from list…"
                   className={inputCls}
                   required
                 />
+                <datalist id="operator-list">
+                  {accounts.map(a => (
+                    <option key={a.id} value={a.name}>{a.city ? `${a.name} — ${a.city}` : a.name}</option>
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Distributor</label>
@@ -308,30 +314,25 @@ export default function OperatorTargets() {
             {/* Client sections */}
             {form.clients.map((client, ci) => (
               <div key={ci} className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
-                {/* Client header */}
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-gray-700">Client {ci + 1}</span>
-                  {form.clients.length > 1 && (
-                    <button type="button" onClick={() => removeClient(ci)}
-                      className="text-xs text-red-400 hover:text-red-600 font-medium">
-                      Remove client
-                    </button>
-                  )}
-                </div>
-
-                {/* Account dropdown */}
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Account</label>
+                {/* Client header row: label + dropdown + remove button */}
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-semibold text-gray-700 shrink-0">Client {ci + 1}</span>
                   <select value={client.account_id}
                     onChange={e => setClientField(ci, 'account_id', e.target.value)}
-                    className={inputCls}>
-                    <option value="">— select account —</option>
+                    className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="">— select client —</option>
                     {accounts.map(a => (
                       <option key={a.id} value={String(a.id)}>
                         {a.name}{a.city ? ` — ${a.city}` : ''}
                       </option>
                     ))}
                   </select>
+                  {form.clients.length > 1 && (
+                    <button type="button" onClick={() => removeClient(ci)}
+                      className="text-xs text-red-400 hover:text-red-600 font-medium shrink-0">
+                      Remove
+                    </button>
+                  )}
                 </div>
 
                 {/* Product rows */}
