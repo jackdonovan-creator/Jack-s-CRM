@@ -94,6 +94,36 @@ router.get('/manufacturer/:id', (req, res) => {
 
   const tradeShows = db.prepare(tsQuery).all(...tsParams);
 
+  // Opportunities linked to this manufacturer's products
+  let oppQuery = `
+    SELECT DISTINCT o.*,
+      a.name as account_name,
+      c.first_name || ' ' || c.last_name as contact_name,
+      GROUP_CONCAT(DISTINCT p.name) as products
+    FROM opportunities o
+    JOIN opportunity_products op ON op.opportunity_id = o.id
+    JOIN products p ON p.id = op.product_id AND p.manufacturer_id = ?
+    LEFT JOIN accounts a ON a.id = o.account_id
+    LEFT JOIN contacts c ON c.id = o.contact_id
+    WHERE 1=1
+  `;
+  const oppParams = [mfrId];
+
+  if (period) {
+    if (/^\d{4}$/.test(period)) {
+      oppQuery += ` AND (o.stage = 'planning' OR strftime('%Y', o.expected_close_date) = ?)`;
+      oppParams.push(period);
+    } else if (/^\d{4}-\d{2}$/.test(period)) {
+      oppQuery += ` AND (o.stage = 'planning' OR strftime('%Y-%m', o.expected_close_date) = ?)`;
+      oppParams.push(period);
+    }
+  }
+  oppQuery += ` GROUP BY o.id ORDER BY
+    CASE o.stage WHEN 'planning' THEN 1 WHEN 'in_process' THEN 2 WHEN 'won' THEN 3 WHEN 'lost' THEN 4 END,
+    o.expected_close_date ASC`;
+
+  const opportunities = db.prepare(oppQuery).all(...oppParams);
+
   // Unique operators reached (via activities + trade shows + campaigns)
   const operatorsReachedAct = activities
     .filter(a => a.account_id)
@@ -138,6 +168,7 @@ router.get('/manufacturer/:id', (req, res) => {
     products,
     activities,
     campaigns,
+    opportunities,
     tradeShows,
     uniqueOperators,
   });
