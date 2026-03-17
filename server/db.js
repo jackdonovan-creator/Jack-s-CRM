@@ -335,27 +335,79 @@ db.exec(`
     manufacturer_id INTEGER NOT NULL,
     year INTEGER NOT NULL,
     quarter INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
-    account_id INTEGER NOT NULL,
-    potential_volume INTEGER,
+    operator_name TEXT NOT NULL,
+    distributor_name TEXT,
     due_date TEXT,
     notes TEXT,
     created_by INTEGER,
-    opportunity_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS operator_call_target_clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    client_order INTEGER NOT NULL DEFAULT 1,
+    opportunity_id INTEGER,
+    FOREIGN KEY (target_id) REFERENCES operator_call_targets(id) ON DELETE CASCADE,
     FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
-    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
     FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
   );
 
-  CREATE TABLE IF NOT EXISTS operator_call_target_products (
+  CREATE TABLE IF NOT EXISTS operator_call_target_client_products (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    target_id INTEGER NOT NULL,
-    product_id INTEGER NOT NULL,
-    UNIQUE(target_id, product_id),
-    FOREIGN KEY (target_id) REFERENCES operator_call_targets(id) ON DELETE CASCADE,
-    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    client_id INTEGER NOT NULL,
+    product_name TEXT NOT NULL,
+    potential_volume INTEGER,
+    FOREIGN KEY (client_id) REFERENCES operator_call_target_clients(id) ON DELETE CASCADE
   );
 `);
+
+// Migrate: if old operator_call_targets schema (had account_id, not operator_name) drop and let fresh tables be used
+try {
+  const oct = db.prepare('PRAGMA table_info(operator_call_targets)').all().map(c => c.name);
+  if (oct.length > 0 && !oct.includes('operator_name')) {
+    db.exec(`
+      DROP TABLE IF EXISTS operator_call_target_products;
+      DROP TABLE IF EXISTS operator_call_targets;
+      CREATE TABLE IF NOT EXISTS operator_call_targets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        manufacturer_id INTEGER NOT NULL,
+        year INTEGER NOT NULL,
+        quarter INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+        operator_name TEXT NOT NULL,
+        distributor_name TEXT,
+        due_date TEXT,
+        notes TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE TABLE IF NOT EXISTS operator_call_target_clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_id INTEGER NOT NULL,
+        account_id INTEGER NOT NULL,
+        client_order INTEGER NOT NULL DEFAULT 1,
+        opportunity_id INTEGER,
+        FOREIGN KEY (target_id) REFERENCES operator_call_targets(id) ON DELETE CASCADE,
+        FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+        FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
+      );
+      CREATE TABLE IF NOT EXISTS operator_call_target_client_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL,
+        product_name TEXT NOT NULL,
+        potential_volume INTEGER,
+        FOREIGN KEY (client_id) REFERENCES operator_call_target_clients(id) ON DELETE CASCADE
+      );
+    `);
+  }
+} catch (e) { console.error('operator_call_targets migration:', e.message); }
