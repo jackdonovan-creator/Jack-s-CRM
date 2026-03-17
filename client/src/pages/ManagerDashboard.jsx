@@ -190,7 +190,10 @@ export default function ManagerDashboard() {
                                 {m.name}
                               </Link>
                               {m.has_targets > 0 && (
-                                <span className="text-xs bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded-full font-medium">{m.has_targets}</span>
+                                <span
+                                  title={`${m.has_targets} specific operator${m.has_targets !== 1 ? 's' : ''} loaded by manager this quarter`}
+                                  className="text-xs bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded-full font-medium cursor-default"
+                                >{m.has_targets}</span>
                               )}
                             </div>
                           </td>
