@@ -107,11 +107,27 @@ router.get('/:id', (req, res) => {
   if (!opp) return res.status(404).json({ error: 'Opportunity not found' });
 
   opp.products = db.prepare(`
-    SELECT op.*, p.name as product_name, p.category, p.unit
+    SELECT op.*, p.name as product_name, p.category, p.unit,
+      p.manufacturer_id, m.name as manufacturer_name
     FROM opportunity_products op
     JOIN products p ON p.id = op.product_id
+    LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
     WHERE op.opportunity_id = ?
+    ORDER BY m.name, p.name
   `).all(req.params.id);
+
+  // Attach clients from the associated operator call target (so edit modal can show products-by-client)
+  const targetLink = db.prepare(
+    `SELECT target_id FROM operator_call_target_clients WHERE opportunity_id = ? LIMIT 1`
+  ).get(req.params.id);
+  opp.clients = targetLink
+    ? db.prepare(`
+        SELECT id, client_name, client_order
+        FROM operator_call_target_clients
+        WHERE target_id = ?
+        ORDER BY client_order
+      `).all(targetLink.target_id)
+    : [];
 
   opp.activities = db.prepare(`
     SELECT a.*, c.first_name || ' ' || c.last_name as contact_name
