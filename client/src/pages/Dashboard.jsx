@@ -200,15 +200,17 @@ export default function Dashboard() {
                               {TIER_LABELS[m.tier] || m.tier}
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-700 font-medium">{fmt(m.goal_sales_calls)}</td>
-                          <td className="px-3 py-3 text-right">
-                            <span className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</span>
-                            <MiniBar actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
-                            <PctBadge actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                          <td className="px-3 py-3 text-right text-gray-700 font-medium tabular-nums">{fmt(m.goal_sales_calls)}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            <div className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</div>
+                            <div className="flex items-center justify-end gap-1 mt-0.5">
+                              <PctBadge actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                              <MiniBar actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                            </div>
                           </td>
-                          <td className="px-3 py-3 text-right font-medium text-gray-900">{fmt(m.cases_sold)}</td>
-                          <td className="px-3 py-3 text-right text-gray-600">{m.campaign_count}</td>
-                          <td className="px-3 py-3 text-right text-gray-600">{m.trade_show_count}</td>
+                          <td className="px-3 py-3 text-right font-medium text-gray-900 tabular-nums">{fmt(m.cases_sold)}</td>
+                          <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{m.campaign_count}</td>
+                          <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{m.trade_show_count}</td>
                           <td className="px-4 py-3 text-right">
                             <Link
                               to="/reports"

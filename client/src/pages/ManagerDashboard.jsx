@@ -202,15 +202,17 @@ export default function ManagerDashboard() {
                               {TIER_LABELS[m.tier] || m.tier}
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-700 font-medium">{fmt(m.goal_sales_calls)}</td>
-                          <td className="px-3 py-3 text-right">
-                            <span className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</span>
-                            <MiniBar actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
-                            <PctBadge actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                          <td className="px-3 py-3 text-right text-gray-700 font-medium tabular-nums">{fmt(m.goal_sales_calls)}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            <div className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</div>
+                            <div className="flex items-center justify-end gap-1 mt-0.5">
+                              <PctBadge actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                              <MiniBar actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                            </div>
                           </td>
-                          <td className="px-3 py-3 text-right font-medium text-gray-900">{fmt(m.cases_sold)}</td>
-                          <td className="px-3 py-3 text-right text-gray-600">{m.campaign_count}</td>
-                          <td className="px-4 py-3 text-right text-gray-600">{m.trade_show_count}</td>
+                          <td className="px-3 py-3 text-right font-medium text-gray-900 tabular-nums">{fmt(m.cases_sold)}</td>
+                          <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{m.campaign_count}</td>
+                          <td className="px-4 py-3 text-right text-gray-600 tabular-nums">{m.trade_show_count}</td>
                         </tr>
                       );
                     })}
@@ -248,16 +250,16 @@ export default function ManagerDashboard() {
                               <span className="font-medium text-gray-800">{rep.name}</span>
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-700 font-medium">{fmt(rep.goal_calls)}</td>
-                          <td className="px-3 py-3 text-right">
-                            <span className="font-medium text-gray-900">{fmt(rep.actual_calls)}</span>
+                          <td className="px-3 py-3 text-right text-gray-700 font-medium tabular-nums">{fmt(rep.goal_calls)}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            <div className="font-medium text-gray-900">{fmt(rep.actual_calls)}</div>
                             {p !== null && (
-                              <span className={`ml-2 text-xs font-semibold ${p >= 100 ? 'text-green-600' : p >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
+                              <div className={`text-xs font-semibold mt-0.5 ${p >= 100 ? 'text-green-600' : p >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
                                 {p}%
-                              </span>
+                              </div>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-600">{fmt(rep.trade_shows)}</td>
+                          <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{fmt(rep.trade_shows)}</td>
                           <td className="px-4 py-3 w-48">
                             <ProgressBar actual={rep.actual_calls} goal={rep.goal_calls} />
                           </td>
@@ -279,16 +281,16 @@ export default function ManagerDashboard() {
                       <tfoot>
                         <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold">
                           <td className="px-4 py-3 text-gray-700">Team Total</td>
-                          <td className="px-3 py-3 text-right text-gray-700">{fmt(totalGoal)}</td>
-                          <td className="px-3 py-3 text-right">
-                            <span className="text-gray-900">{fmt(teamActual)}</span>
+                          <td className="px-3 py-3 text-right text-gray-700 tabular-nums">{fmt(totalGoal)}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            <div className="text-gray-900">{fmt(teamActual)}</div>
                             {totalGoal > 0 && (
-                              <span className={`ml-2 text-xs font-semibold ${pct(teamActual, totalGoal) >= 100 ? 'text-green-600' : pct(teamActual, totalGoal) >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
+                              <div className={`text-xs font-semibold mt-0.5 ${pct(teamActual, totalGoal) >= 100 ? 'text-green-600' : pct(teamActual, totalGoal) >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
                                 {pct(teamActual, totalGoal)}%
-                              </span>
+                              </div>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right text-gray-700">{fmt(teamTS)}</td>
+                          <td className="px-3 py-3 text-right text-gray-700 tabular-nums">{fmt(teamTS)}</td>
                           <td className="px-4 py-3">
                             <ProgressBar actual={teamActual} goal={totalGoal} />
                           </td>
