@@ -371,7 +371,7 @@ export default function ManagerGoals() {
       <div className="flex items-center gap-4 mt-3 text-xs text-gray-500">
         <span className="font-semibold">Legend:</span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 rounded-sm bg-amber-200 border border-amber-400"></span> Key Account (KH)
+          <span className="inline-block w-3 h-3 rounded-sm bg-amber-200 border border-amber-400"></span> Key Client (KH)
         </span>
         <span className="flex items-center gap-1">
           <span className="inline-block w-3 h-3 rounded-sm bg-green-100 border border-green-300"></span> Tier 1

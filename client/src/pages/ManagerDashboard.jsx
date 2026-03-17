@@ -11,7 +11,7 @@ const QUARTERS = [
   { value: '4', label: 'Q4 (Oct–Dec)' },
 ];
 
-const TIER_LABELS = { KH: 'Key Account', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
+const TIER_LABELS = { KH: 'Key Client', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
 const TIER_COLORS = {
   KH: 'bg-amber-100 text-amber-800 border border-amber-300 font-bold',
   '1': 'bg-blue-100 text-blue-700',
@@ -142,7 +142,7 @@ export default function ManagerDashboard() {
 
             {/* ── Kraft Heinz KPIs ─────────────────────────────────────────── */}
             <div>
-              <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Account</h2>
+              <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Client</h2>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} sub="Kraft Heinz" accent="amber" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)}
@@ -181,14 +181,16 @@ export default function ManagerDashboard() {
                       return (
                         <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
                           <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              {isKH && <span className="text-amber-500">★</span>}
-                              <Link
-                                to={`/operator-targets/${m.id}?${targetParams}`}
-                                className={`font-bold hover:underline ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
-                              >
-                                {m.name}
-                              </Link>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                {isKH && <span className="text-amber-500">★</span>}
+                                <Link
+                                  to={`/operator-targets/${m.id}?${targetParams}`}
+                                  className={`font-bold hover:underline ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
+                                >
+                                  {m.name}
+                                </Link>
+                              </div>
                               {m.has_targets > 0 && (() => {
                                 const all = m.targets_resolved === m.has_targets;
                                 const some = m.targets_resolved > 0;
