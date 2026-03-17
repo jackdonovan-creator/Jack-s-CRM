@@ -1,3 +1,4 @@
+require('dotenv').config();
 console.log('Starting server... Node', process.version);
 const express = require('express');
 const cors = require('cors');
