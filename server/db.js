@@ -411,3 +411,31 @@ try {
     `);
   }
 } catch (e) { console.error('operator_call_targets migration:', e.message); }
+
+// Migrate: operator_call_target_clients — add client_name, make account_id nullable
+try {
+  const octcCols = db.prepare('PRAGMA table_info(operator_call_target_clients)').all().map(c => c.name);
+  if (octcCols.length > 0 && !octcCols.includes('client_name')) {
+    db.exec(`
+      CREATE TABLE operator_call_target_clients_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_id INTEGER NOT NULL,
+        account_id INTEGER,
+        client_name TEXT NOT NULL DEFAULT '',
+        client_order INTEGER NOT NULL DEFAULT 1,
+        opportunity_id INTEGER,
+        FOREIGN KEY (target_id) REFERENCES operator_call_targets(id) ON DELETE CASCADE,
+        FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL,
+        FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
+      );
+      INSERT INTO operator_call_target_clients_new
+        (id, target_id, account_id, client_name, client_order, opportunity_id)
+      SELECT c.id, c.target_id, c.account_id,
+             COALESCE(a.name, ''), c.client_order, c.opportunity_id
+      FROM operator_call_target_clients c
+      LEFT JOIN accounts a ON a.id = c.account_id;
+      DROP TABLE operator_call_target_clients;
+      ALTER TABLE operator_call_target_clients_new RENAME TO operator_call_target_clients;
+    `);
+  }
+} catch (e) { console.error('operator_call_target_clients client_name migration:', e.message); }

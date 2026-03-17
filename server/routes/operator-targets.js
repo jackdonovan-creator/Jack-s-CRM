@@ -4,9 +4,8 @@ const db = require('../db');
 
 function attachClients(targets) {
   const getClients = db.prepare(`
-    SELECT c.*, a.name as account_name
+    SELECT c.*
     FROM operator_call_target_clients c
-    LEFT JOIN accounts a ON a.id = c.account_id
     WHERE c.target_id = ?
     ORDER BY c.client_order
   `);
@@ -69,8 +68,8 @@ router.post('/', (req, res) => {
 
   // Create a client record + opportunity for each client
   const insertClient = db.prepare(`
-    INSERT INTO operator_call_target_clients (target_id, account_id, client_order, opportunity_id)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO operator_call_target_clients (target_id, account_id, client_name, client_order, opportunity_id)
+    VALUES (?, ?, ?, ?, ?)
   `);
   const insertProduct = db.prepare(`
     INSERT INTO operator_call_target_client_products (client_id, product_name, potential_volume)
@@ -82,31 +81,38 @@ router.post('/', (req, res) => {
   `);
 
   (clients || []).forEach((client, idx) => {
-    if (!client.account_id) return;
-    const acct = db.prepare(`SELECT name FROM accounts WHERE id = ?`).get(client.account_id);
-    if (!acct) return;
+    const clientName = (client.client_name || '').trim();
+    if (!clientName) return;
+
+    // Best-effort: find a matching account by name
+    const acct = db.prepare(`SELECT id FROM accounts WHERE name = ? LIMIT 1`).get(clientName)
+               || db.prepare(`SELECT id FROM accounts WHERE name LIKE ? LIMIT 1`).get(`%${clientName}%`);
+    const accountId = acct ? acct.id : null;
 
     // Total potential volume across all products for this client
     const totalVol = (client.products || []).reduce((s, p) => s + (parseInt(p.potential_volume) || 0), 0);
 
-    // Auto-create planning opportunity
-    const oppTitle = `${mfr.name} — ${acct.name} (${operator_name.trim()})`;
-    const oppResult = db.prepare(`
-      INSERT INTO opportunities (account_id, title, stage, annual_cases, expected_close_date, notes)
-      VALUES (?, ?, 'planning', ?, ?, ?)
-    `).run(client.account_id, oppTitle, totalVol || null, due_date || null, notes || null);
-    const oppId = oppResult.lastInsertRowid;
+    // Auto-create planning opportunity (only when an account match exists)
+    let oppId = null;
+    if (accountId) {
+      const oppTitle = `${mfr.name} — ${clientName} (${operator_name.trim()})`;
+      const oppResult = db.prepare(`
+        INSERT INTO opportunities (account_id, title, stage, annual_cases, expected_close_date, notes)
+        VALUES (?, ?, 'planning', ?, ?, ?)
+      `).run(accountId, oppTitle, totalVol || null, due_date || null, notes || null);
+      oppId = oppResult.lastInsertRowid;
 
-    // Link manufacturer products to opportunity (find products by name match, best-effort)
-    (client.products || []).forEach(p => {
-      if (!p.product_name) return;
-      const prod = db.prepare(`
-        SELECT id FROM products WHERE manufacturer_id = ? AND name LIKE ? LIMIT 1
-      `).get(manufacturer_id, `%${p.product_name}%`);
-      if (prod) insertOppProduct.run(oppId, prod.id);
-    });
+      // Link manufacturer products to opportunity (find products by name match, best-effort)
+      (client.products || []).forEach(p => {
+        if (!p.product_name) return;
+        const prod = db.prepare(`
+          SELECT id FROM products WHERE manufacturer_id = ? AND name LIKE ? LIMIT 1
+        `).get(manufacturer_id, `%${p.product_name}%`);
+        if (prod) insertOppProduct.run(oppId, prod.id);
+      });
+    }
 
-    const clientResult = insertClient.run(targetId, client.account_id, idx + 1, oppId);
+    const clientResult = insertClient.run(targetId, accountId, clientName, idx + 1, oppId);
     const clientId = clientResult.lastInsertRowid;
 
     (client.products || []).forEach(p => {
@@ -164,8 +170,8 @@ router.put('/:id', (req, res) => {
     const newNotes = notes !== undefined ? notes : existing.notes;
 
     const insertClient = db.prepare(`
-      INSERT INTO operator_call_target_clients (target_id, account_id, client_order, opportunity_id)
-      VALUES (?, ?, ?, ?)
+      INSERT INTO operator_call_target_clients (target_id, account_id, client_name, client_order, opportunity_id)
+      VALUES (?, ?, ?, ?, ?)
     `);
     const insertProduct = db.prepare(`
       INSERT INTO operator_call_target_client_products (client_id, product_name, potential_volume)
@@ -173,19 +179,26 @@ router.put('/:id', (req, res) => {
     `);
 
     clients.forEach((client, idx) => {
-      if (!client.account_id) return;
-      const acct = db.prepare(`SELECT name FROM accounts WHERE id = ?`).get(client.account_id);
-      if (!acct) return;
+      const clientName = (client.client_name || '').trim();
+      if (!clientName) return;
+
+      const acct = db.prepare(`SELECT id FROM accounts WHERE name = ? LIMIT 1`).get(clientName)
+                 || db.prepare(`SELECT id FROM accounts WHERE name LIKE ? LIMIT 1`).get(`%${clientName}%`);
+      const accountId = acct ? acct.id : null;
 
       const totalVol = (client.products || []).reduce((s, p) => s + (parseInt(p.potential_volume) || 0), 0);
-      const oppTitle = `${mfr.name} — ${acct.name} (${newOpName})`;
-      const oppResult = db.prepare(`
-        INSERT INTO opportunities (account_id, title, stage, annual_cases, expected_close_date, notes)
-        VALUES (?, ?, 'planning', ?, ?, ?)
-      `).run(client.account_id, oppTitle, totalVol || null, newDueDate || null, newNotes || null);
-      const oppId = oppResult.lastInsertRowid;
 
-      const clientResult = insertClient.run(req.params.id, client.account_id, idx + 1, oppId);
+      let oppId = null;
+      if (accountId) {
+        const oppTitle = `${mfr.name} — ${clientName} (${newOpName})`;
+        const oppResult = db.prepare(`
+          INSERT INTO opportunities (account_id, title, stage, annual_cases, expected_close_date, notes)
+          VALUES (?, ?, 'planning', ?, ?, ?)
+        `).run(accountId, oppTitle, totalVol || null, newDueDate || null, newNotes || null);
+        oppId = oppResult.lastInsertRowid;
+      }
+
+      const clientResult = insertClient.run(req.params.id, accountId, clientName, idx + 1, oppId);
       const clientId = clientResult.lastInsertRowid;
 
       (client.products || []).forEach(p => {

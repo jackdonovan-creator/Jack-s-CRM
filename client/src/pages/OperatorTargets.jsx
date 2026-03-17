@@ -14,7 +14,7 @@ const QUARTERS = [
 const currentQuarterDefault = () => String(Math.ceil((new Date().getMonth() + 1) / 3));
 
 const emptyProduct = () => ({ product_name: '', potential_volume: '' });
-const emptyClient = () => ({ account_id: '', products: [emptyProduct()] });
+const emptyClient = () => ({ client_name: '', products: [emptyProduct()] });
 const emptyForm = () => ({
   operator_name: '',
   distributor_name: '',
@@ -139,7 +139,7 @@ export default function OperatorTargets() {
       notes:            target.notes || '',
       clients: target.clients.length > 0
         ? target.clients.map(c => ({
-            account_id: String(c.account_id),
+            client_name: c.client_name || '',
             products: c.products.length > 0
               ? c.products.map(p => ({ product_name: p.product_name, potential_volume: String(p.potential_volume || '') }))
               : [emptyProduct()],
@@ -159,9 +159,9 @@ export default function OperatorTargets() {
     if (!formUserId) { setError('Please select a rep.'); return; }
 
     const validClients = form.clients
-      .filter(c => c.account_id)
+      .filter(c => c.client_name?.trim())
       .map((c, idx) => ({
-        account_id: parseInt(c.account_id),
+        client_name: c.client_name.trim(),
         products: c.products
           .filter(p => p.product_name.trim())
           .map(p => ({ product_name: p.product_name.trim(), potential_volume: parseInt(p.potential_volume) || null })),
@@ -249,7 +249,11 @@ export default function OperatorTargets() {
             )}
           </h2>
           {!showForm && (
-            <button onClick={() => { setEditingId(null); setForm(emptyForm()); setShowForm(true); setError(''); }}
+            <button onClick={() => {
+              const f = emptyForm();
+              if (manufacturer) f.clients[0].client_name = manufacturer.name;
+              setEditingId(null); setForm(f); setShowForm(true); setError('');
+            }}
               className="text-sm bg-brand-600 text-white px-3 py-1.5 rounded-lg hover:bg-brand-700 font-medium">
               + Add Target
             </button>
@@ -314,19 +318,17 @@ export default function OperatorTargets() {
             {/* Client sections */}
             {form.clients.map((client, ci) => (
               <div key={ci} className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
-                {/* Client header row: label + dropdown + remove button */}
+                {/* Client header row: label + text input + remove button */}
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-semibold text-gray-700 shrink-0">Client {ci + 1}</span>
-                  <select value={client.account_id}
-                    onChange={e => setClientField(ci, 'account_id', e.target.value)}
-                    className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    <option value="">— select client —</option>
-                    {accounts.map(a => (
-                      <option key={a.id} value={String(a.id)}>
-                        {a.name}{a.city ? ` — ${a.city}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                  <input
+                    type="text"
+                    list="client-list"
+                    value={client.client_name}
+                    onChange={e => setClientField(ci, 'client_name', e.target.value)}
+                    placeholder="Type or pick a client…"
+                    className="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
                   {form.clients.length > 1 && (
                     <button type="button" onClick={() => removeClient(ci)}
                       className="text-xs text-red-400 hover:text-red-600 font-medium shrink-0">
@@ -334,6 +336,11 @@ export default function OperatorTargets() {
                     </button>
                   )}
                 </div>
+                <datalist id="client-list">
+                  {accounts.map(a => (
+                    <option key={a.id} value={a.name}>{a.city ? `${a.name} — ${a.city}` : a.name}</option>
+                  ))}
+                </datalist>
 
                 {/* Product rows */}
                 <div className="space-y-2">
@@ -457,7 +464,7 @@ export default function OperatorTargets() {
                             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                               Client {client.client_order}
                             </span>
-                            <span className="text-sm font-medium text-gray-800">{client.account_name}</span>
+                            <span className="text-sm font-medium text-gray-800">{client.client_name}</span>
                             {client.opportunity_id && (
                               <Link to={`/opportunities/${client.opportunity_id}`}
                                 className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full hover:bg-green-200">
