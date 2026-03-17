@@ -119,4 +119,87 @@ Rules:
   }
 });
 
+/**
+ * POST /api/ai/parse-day-recap
+ * Body:
+ *   recap      string   — free-form day/week recap from the rep
+ *   accounts   [{id, name}]
+ *   contacts   [{id, name}]
+ *   today      string   — YYYY-MM-DD
+ *
+ * Returns { activities: [ { type, subject, description, outcome, activity_date, account_id, contact_id, duration_minutes } ] }
+ */
+router.post('/parse-day-recap', async (req, res) => {
+  const { recap, accounts = [], contacts = [], today } = req.body;
+
+  if (!recap) return res.status(400).json({ error: 'recap is required' });
+
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(503).json({ error: 'AI features require ANTHROPIC_API_KEY to be configured.' });
+  }
+
+  const todayStr = today || new Date().toISOString().slice(0, 10);
+
+  const prompt = `You are helping a food-service sales rep log their daily or weekly activities into a CRM.
+
+The rep has written the following recap:
+"""
+${recap}
+"""
+
+Known account names: ${accounts.slice(0, 60).map(a => `${a.name} (id:${a.id})`).join(', ') || 'none'}
+Known contact names: ${contacts.slice(0, 60).map(c => `${c.name} (id:${c.id})`).join(', ') || 'none'}
+Today's date: ${todayStr}
+
+Extract individual activities from the recap and return ONLY valid JSON (no markdown fences):
+{
+  "activities": [
+    {
+      "type": "call" | "visit" | "email" | "demo" | "other",
+      "subject": "short subject line",
+      "description": "details about the activity",
+      "outcome": "result or next step",
+      "activity_date": "YYYY-MM-DD",
+      "account_id": <numeric id or null>,
+      "contact_id": <numeric id or null>,
+      "duration_minutes": <number or null>
+    }
+  ]
+}
+
+Rules:
+- Create one activity entry per distinct interaction or event mentioned.
+- Match account and contact names to the known lists using fuzzy/partial matching; use the numeric id if matched, null otherwise.
+- If a date is not specified, use today (${todayStr}). If relative ("yesterday", "Monday") compute from today.
+- type: 'visit' for in-person meetings, 'call' for phone/video calls, 'email' for emails, 'demo' for product demos, 'other' for everything else.
+- subject should be concise, e.g. "Visit with Acme Diner" or "Follow-up call with John Smith".
+- description should capture key details: products discussed, people met, topics covered.
+- outcome should state the result or next step if mentioned (e.g. "Sent proposal", "Will follow up next week"). Use "" if none.
+- duration_minutes: extract if mentioned, otherwise null.
+- Return only the JSON object, nothing else.`;
+
+  try {
+    const message = await client.messages.create({
+      model: 'claude-opus-4-6',
+      max_tokens: 2048,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const raw = message.content[0]?.text?.trim() || '{}';
+    const clean = raw.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(clean);
+    } catch {
+      return res.status(500).json({ error: 'AI returned unparseable JSON', raw });
+    }
+
+    res.json(parsed);
+  } catch (err) {
+    console.error('AI parse-day-recap error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

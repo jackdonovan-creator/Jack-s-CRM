@@ -7,6 +7,186 @@ import EmptyState from '../components/EmptyState';
 import VoiceDictateButton from '../components/VoiceDictateButton';
 
 const ACTIVITY_TYPES = ['call', 'visit', 'email', 'demo', 'other'];
+const TYPE_EMOJI = { call: '📞', visit: '🚗', email: '✉️', demo: '🎯', other: '📌' };
+
+function AiRecapModal({ accounts, contacts, onSaved, onClose }) {
+  const [recap, setRecap] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [parsed, setParsed] = useState(null); // array of activity drafts
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const accountMap = Object.fromEntries(accounts.map(a => [a.id, a.name]));
+  const contactMap = Object.fromEntries(contacts.map(c => [c.id, `${c.first_name} ${c.last_name}`]));
+
+  const handleParse = async () => {
+    if (!recap.trim()) return;
+    setParsing(true);
+    setError('');
+    setParsed(null);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const result = await api.parseDayRecap({
+        recap,
+        accounts: accounts.map(a => ({ id: a.id, name: a.name })),
+        contacts: contacts.map(c => ({ id: c.id, name: `${c.first_name} ${c.last_name}` })),
+        today,
+      });
+      if (!result.activities?.length) {
+        setError('No activities found in your recap. Try adding more detail.');
+      } else {
+        setParsed(result.activities.map((a, i) => ({ ...a, _key: i })));
+      }
+    } catch (e) {
+      setError(e.message || 'AI parsing failed.');
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const updateDraft = (key, field, value) => {
+    setParsed(prev => prev.map(a => a._key === key ? { ...a, [field]: value } : a));
+  };
+
+  const removeDraft = (key) => {
+    setParsed(prev => prev.filter(a => a._key !== key));
+  };
+
+  const handleSaveAll = async () => {
+    if (!parsed?.length) return;
+    setSaving(true);
+    try {
+      await Promise.all(parsed.map(a => api.createActivity({
+        type: a.type,
+        subject: a.subject,
+        description: a.description || '',
+        outcome: a.outcome || '',
+        activity_date: a.activity_date,
+        account_id: a.account_id || null,
+        contact_id: a.contact_id || null,
+        duration_minutes: a.duration_minutes ? parseInt(a.duration_minutes) : null,
+      })));
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(e.message || 'Failed to save activities.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Step 1: input */}
+      {!parsed && (
+        <>
+          <p className="text-sm text-gray-500">
+            Describe your day or week — who you visited, called, or emailed. The AI will create individual activity records for each interaction.
+          </p>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="label !mb-0">Your recap</label>
+              <VoiceDictateButton
+                onTranscript={text => setRecap(r => r ? r + ' ' + text : text)}
+              />
+            </div>
+            <textarea
+              className="input"
+              rows={6}
+              placeholder="e.g. Monday I visited Acme Diner and talked to Sarah about the new pasta sauce. She seemed interested, I'll follow up Thursday. Then I called Metro Bistro but nobody picked up. Tuesday I had a demo at Sunset Cafe with Mike — he loved the product and ordered 5 cases a week."
+              value={recap}
+              onChange={e => setRecap(e.target.value)}
+            />
+          </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div className="flex justify-end gap-3">
+            <button className="btn-secondary" onClick={onClose}>Cancel</button>
+            <button
+              className="btn-primary"
+              onClick={handleParse}
+              disabled={parsing || !recap.trim()}
+            >
+              {parsing ? 'Parsing…' : '✨ Parse with AI'}
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Step 2: review */}
+      {parsed && (
+        <>
+          <p className="text-sm text-gray-500">
+            Review the {parsed.length} activit{parsed.length === 1 ? 'y' : 'ies'} the AI found. Edit or remove any before saving.
+          </p>
+          <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+            {parsed.map(a => (
+              <div key={a._key} className="border border-gray-200 rounded-lg p-3 space-y-2 bg-gray-50">
+                <div className="flex items-center justify-between">
+                  <span className="text-lg">{TYPE_EMOJI[a.type] || '📌'}</span>
+                  <button className="text-xs text-red-500 hover:text-red-700" onClick={() => removeDraft(a._key)}>Remove</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="label text-xs">Type</label>
+                    <select className="input text-sm py-1" value={a.type} onChange={e => updateDraft(a._key, 'type', e.target.value)}>
+                      {ACTIVITY_TYPES.map(t => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label text-xs">Date</label>
+                    <input className="input text-sm py-1" type="date" value={a.activity_date} onChange={e => updateDraft(a._key, 'activity_date', e.target.value)} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="label text-xs">Subject</label>
+                    <input className="input text-sm py-1" value={a.subject} onChange={e => updateDraft(a._key, 'subject', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Account</label>
+                    <select className="input text-sm py-1" value={a.account_id || ''} onChange={e => updateDraft(a._key, 'account_id', e.target.value || null)}>
+                      <option value="">— None —</option>
+                      {accounts.map(ac => <option key={ac.id} value={ac.id}>{ac.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label text-xs">Contact</label>
+                    <select className="input text-sm py-1" value={a.contact_id || ''} onChange={e => updateDraft(a._key, 'contact_id', e.target.value || null)}>
+                      <option value="">— None —</option>
+                      {contacts.filter(c => !a.account_id || String(c.account_id) === String(a.account_id)).map(c => (
+                        <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="label text-xs">Description</label>
+                    <textarea className="input text-sm py-1" rows={2} value={a.description || ''} onChange={e => updateDraft(a._key, 'description', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Outcome</label>
+                    <input className="input text-sm py-1" value={a.outcome || ''} onChange={e => updateDraft(a._key, 'outcome', e.target.value)} placeholder="e.g. Sent proposal" />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Duration (min)</label>
+                    <input className="input text-sm py-1" type="number" min="1" value={a.duration_minutes || ''} onChange={e => updateDraft(a._key, 'duration_minutes', e.target.value)} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div className="flex justify-between gap-3">
+            <button className="btn-secondary text-sm" onClick={() => { setParsed(null); setError(''); }}>← Back</button>
+            <div className="flex gap-3">
+              <button className="btn-secondary" onClick={onClose}>Cancel</button>
+              <button className="btn-primary" onClick={handleSaveAll} disabled={saving || parsed.length === 0}>
+                {saving ? 'Saving…' : `Save ${parsed.length} Activit${parsed.length === 1 ? 'y' : 'ies'}`}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 function ActivityForm({ initial = {}, accounts = [], contacts = [], opportunities = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
@@ -106,6 +286,7 @@ export default function Activities() {
   const [filterType, setFilterType] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [showAiRecap, setShowAiRecap] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -160,7 +341,10 @@ export default function Activities() {
           <h1 className="text-2xl font-bold text-gray-900">Activities</h1>
           <p className="text-gray-500 text-sm">{activities.length} activities</p>
         </div>
-        <button className="btn-primary" onClick={() => setShowForm(true)}>+ Log Activity</button>
+        <div className="flex gap-2">
+          <button className="btn-secondary" onClick={() => setShowAiRecap(true)}>✨ AI Recap</button>
+          <button className="btn-primary" onClick={() => setShowForm(true)}>+ Log Activity</button>
+        </div>
       </div>
 
       <div className="flex gap-3 mb-5">
@@ -227,6 +411,11 @@ export default function Activities() {
       {editing && (
         <Modal title="Edit Activity" onClose={() => setEditing(null)} size="lg">
           <ActivityForm initial={editing} accounts={accounts} contacts={contacts} opportunities={opps} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />
+        </Modal>
+      )}
+      {showAiRecap && (
+        <Modal title="✨ AI Activity Recap" onClose={() => setShowAiRecap(false)} size="lg">
+          <AiRecapModal accounts={accounts} contacts={contacts} onSaved={load} onClose={() => setShowAiRecap(false)} />
         </Modal>
       )}
     </div>
