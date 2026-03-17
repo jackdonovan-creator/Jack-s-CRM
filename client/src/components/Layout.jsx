@@ -21,7 +21,6 @@ const baseNavGroups = [
       { to: '/accounts', label: 'Operators', icon: '🏢' },
       { to: '/contacts', label: 'Contacts', icon: '👤' },
       { to: '/opportunities', label: 'Pipeline', icon: '📈' },
-      { to: '/activities', label: 'Activities', icon: '📝' },
     ],
   },
   {
