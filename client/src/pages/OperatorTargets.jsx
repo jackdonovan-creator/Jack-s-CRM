@@ -34,11 +34,12 @@ export default function OperatorTargets() {
     currentUser?.role === 'manager' ? (searchParams.get('user_id') || '') : null
   );
 
-  const [manufacturer, setManufacturer] = useState(null);
-  const [accounts, setAccounts]         = useState([]);
-  const [distributors, setDistributors] = useState([]);
-  const [mfrProducts, setMfrProducts]   = useState([]);
-  const [targets, setTargets]           = useState([]);
+  const [manufacturer, setManufacturer]   = useState(null);
+  const [manufacturers, setManufacturers] = useState([]);
+  const [accounts, setAccounts]           = useState([]);
+  const [distributors, setDistributors]   = useState([]);
+  const [mfrProducts, setMfrProducts]     = useState([]);
+  const [targets, setTargets]             = useState([]);
   const [loading, setLoading]           = useState(true);
 
   const [showForm, setShowForm] = useState(false);
@@ -54,11 +55,13 @@ export default function OperatorTargets() {
   useEffect(() => {
     Promise.all([
       api.getManufacturer(manufacturerId),
+      api.getManufacturers(),
       api.getAccounts(),
       api.getDistributors(),
       api.getProducts({ manufacturer_id: manufacturerId }),
-    ]).then(([mfr, accts, dists, prods]) => {
+    ]).then(([mfr, mfrs, accts, dists, prods]) => {
       setManufacturer(mfr);
+      setManufacturers(mfrs);
       setAccounts(accts);
       setDistributors(dists);
       setMfrProducts(prods);
@@ -322,10 +325,16 @@ export default function OperatorTargets() {
             {form.clients.map((client, ci) => (
               <div key={ci} className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
                 {/* Client header row: label + text input + remove button */}
+                {ci > 0 && (
+                  <datalist id={`client-list-${ci}`}>
+                    {manufacturers.map(m => <option key={m.id} value={m.name} />)}
+                  </datalist>
+                )}
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-semibold text-gray-700 shrink-0">Client {ci + 1}</span>
                   <input
                     type="text"
+                    list={ci > 0 ? `client-list-${ci}` : undefined}
                     value={client.client_name}
                     onChange={e => setClientField(ci, 'client_name', e.target.value)}
                     placeholder="Client name…"
