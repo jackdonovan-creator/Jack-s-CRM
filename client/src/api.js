@@ -79,6 +79,14 @@ export const api = {
   deleteCampaign: (id) => request(`/campaigns/${id}`, { method: 'DELETE' }),
   addCampaignRecipients: (id, data) => request(`/campaigns/${id}/recipients`, { method: 'POST', body: data }),
   removeCampaignRecipient: (campaignId, recipientId) => request(`/campaigns/${campaignId}/recipients/${recipientId}`, { method: 'DELETE' }),
+  generateCampaignEmails: (id, data) => request(`/campaigns/${id}/generate-emails`, { method: 'POST', body: data }),
+
+  // Campaign Emails (personalized outreach drafts for reps)
+  getCampaignEmails: (params = {}) => request(`/campaign-emails?${new URLSearchParams(params)}`),
+  updateCampaignEmail: (id, data) => request(`/campaign-emails/${id}`, { method: 'PUT', body: data }),
+  sendCampaignEmail: (id) => request(`/campaign-emails/${id}/send`, { method: 'POST', body: {} }),
+  discardCampaignEmail: (id) => request(`/campaign-emails/${id}`, { method: 'DELETE' }),
+  getCampaignEmailStats: () => request('/campaign-emails/stats'),
 
   // Trade Shows
   getTradeShows: (params = {}) => request(`/trade-shows?${new URLSearchParams(params)}`),

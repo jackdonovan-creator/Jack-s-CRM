@@ -2,6 +2,184 @@ import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 
+// ── Campaign Emails Tab ────────────────────────────────────────────────────
+function CampaignEmailsTab() {
+  const { currentUser } = useUser();
+  const isManager = currentUser?.role === 'manager';
+
+  const [emails, setEmails] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [filterCampaign, setFilterCampaign] = useState('');
+  const [filterStatus, setFilterStatus] = useState('draft');
+  const [expandedId, setExpandedId] = useState(null);
+  const [editBody, setEditBody] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(null);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const params = {};
+      if (filterCampaign) params.campaign_id = filterCampaign;
+      if (filterStatus) params.status = filterStatus;
+      if (!isManager && currentUser?.id) params.user_id = currentUser.id;
+      setEmails(await api.getCampaignEmails(params));
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => {
+    api.getCampaigns().then(setCampaigns).catch(() => {});
+    load();
+  }, []);
+
+  useEffect(() => { load(); }, [filterCampaign, filterStatus]);
+
+  function openEmail(e) {
+    if (expandedId === e.id) { setExpandedId(null); return; }
+    setExpandedId(e.id);
+    setEditBody({ subject: e.subject, body: e.body, to_email: e.to_email, to_name: e.to_name });
+  }
+
+  async function save(id) {
+    setSaving(true);
+    try {
+      const updated = await api.updateCampaignEmail(id, editBody);
+      setEmails(es => es.map(e => e.id === id ? updated : e));
+    } catch (err) { alert(err.message); }
+    finally { setSaving(false); }
+  }
+
+  async function send(id) {
+    setSending(id);
+    try {
+      const res = await api.sendCampaignEmail(id);
+      setEmails(es => es.map(e => e.id === id ? res.email : e));
+      setExpandedId(null);
+      if (res.simulated) alert('Logged as sent. (No SMTP configured — set SMTP_HOST, SMTP_USER, SMTP_PASS to send real emails.)');
+    } catch (err) { alert(err.message); }
+    finally { setSending(null); }
+  }
+
+  async function discard(id) {
+    if (!confirm('Discard this draft?')) return;
+    try {
+      await api.discardCampaignEmail(id);
+      setEmails(es => es.map(e => e.id === id ? { ...e, status: 'discarded' } : e));
+      if (expandedId === id) setExpandedId(null);
+    } catch (err) { alert(err.message); }
+  }
+
+  const ef = key => ({
+    value: editBody[key] ?? '',
+    onChange: e => setEditBody(b => ({ ...b, [key]: e.target.value })),
+  });
+
+  const STATUS_STYLES = {
+    draft:     'bg-yellow-50 text-yellow-700',
+    sent:      'bg-green-50  text-green-700',
+    discarded: 'bg-gray-100  text-gray-400',
+  };
+
+  return (
+    <div>
+      {/* Filters */}
+      <div className="flex gap-3 mb-4">
+        <select className="input text-sm py-1 w-40" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="sent">Sent</option>
+          <option value="discarded">Discarded</option>
+        </select>
+        <select className="input text-sm py-1 w-56" value={filterCampaign} onChange={e => setFilterCampaign(e.target.value)}>
+          <option value="">All campaigns</option>
+          {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+
+      {loading && <div className="text-center py-12 text-gray-400">Loading…</div>}
+
+      {!loading && emails.length === 0 && (
+        <div className="text-center py-16 text-gray-400">
+          <p className="text-4xl mb-3">📤</p>
+          <p className="font-medium">No campaign emails yet</p>
+          <p className="text-sm mt-1">Managers can generate emails from the Campaigns page.</p>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {emails.map(e => {
+          const isOpen = expandedId === e.id;
+          return (
+            <div key={e.id} className={`bg-white rounded-xl border transition-colors shadow-sm ${isOpen ? 'border-brand-200' : 'border-gray-200'}`}>
+              <button onClick={() => openEmail(e)} className="w-full text-left p-4 flex items-start gap-3">
+                <span className={`flex-shrink-0 text-xs px-2 py-0.5 rounded-full font-medium mt-0.5 ${STATUS_STYLES[e.status]}`}>
+                  {e.status}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-gray-800 text-sm truncate">{e.subject}</p>
+                  <div className="flex gap-2 text-xs text-gray-500 mt-0.5 flex-wrap">
+                    <span>To: {e.to_name || e.to_email || '—'}</span>
+                    {e.account_name && <><span>·</span><span>{e.account_name}</span></>}
+                    <span>·</span>
+                    <span className="text-brand-600">{e.campaign_name}</span>
+                    {e.user_name && <><span>·</span><span>From: {e.user_name}</span></>}
+                    {e.sent_at && <><span>·</span><span className="text-green-600">Sent {e.sent_at.slice(0, 10)}</span></>}
+                  </div>
+                </div>
+                <span className="text-gray-400 text-xs flex-shrink-0 mt-1">{isOpen ? '▲' : '▼'}</span>
+              </button>
+
+              {isOpen && (
+                <div className="border-t border-brand-100 p-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <label className="text-xs font-medium text-gray-500">To (Name)</label>
+                      <input type="text" className="input text-sm py-1" {...ef('to_name')} disabled={e.status === 'sent'} />
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <label className="text-xs font-medium text-gray-500">To (Email)</label>
+                      <input type="email" className="input text-sm py-1" {...ef('to_email')} disabled={e.status === 'sent'} />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <label className="text-xs font-medium text-gray-500">Subject</label>
+                    <input type="text" className="input text-sm py-1" {...ef('subject')} disabled={e.status === 'sent'} />
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <label className="text-xs font-medium text-gray-500">Email Body</label>
+                    <textarea className="input text-sm py-1.5 leading-relaxed font-mono" rows={14} {...ef('body')} disabled={e.status === 'sent'} />
+                  </div>
+
+                  {e.status !== 'sent' && e.status !== 'discarded' && (
+                    <div className="flex justify-between items-center pt-1 border-t border-brand-100">
+                      <button onClick={() => discard(e.id)} className="text-xs text-red-400 hover:text-red-600">Discard</button>
+                      <div className="flex gap-2">
+                        <button onClick={() => save(e.id)} disabled={saving} className="btn-secondary text-sm py-1 px-3 disabled:opacity-50">
+                          {saving ? 'Saving…' : 'Save Changes'}
+                        </button>
+                        <button onClick={() => send(e.id)} disabled={sending === e.id} className="btn-primary text-sm py-1 px-3 disabled:opacity-50">
+                          {sending === e.id ? 'Sending…' : '✉️ Send Email'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {e.status === 'sent' && (
+                    <p className="text-xs text-green-600 text-center pt-1 border-t border-brand-100">
+                      Sent on {e.sent_at?.slice(0, 10)}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Period helpers ─────────────────────────────────────────────────────────
 function fmt(d) { return d.toISOString().slice(0, 10); }
 
@@ -54,6 +232,7 @@ const STATUS_STYLES = {
 export default function EmailDrafts() {
   const { currentUser, users } = useUser();
   const isManager = currentUser?.role === 'manager';
+  const [tab, setTab] = useState('weekly'); // 'weekly' | 'campaigns'
 
   const [manufacturers, setManufacturers] = useState([]);
   const [drafts, setDrafts] = useState([]);
@@ -175,17 +354,33 @@ export default function EmailDrafts() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Weekly Email Summaries</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            AI-generated weekly activity emails from each rep to their manufacturer contacts
-          </p>
-        </div>
-        <button onClick={() => setShowForm(s => !s)} className="btn-primary">
-          {showForm ? 'Cancel' : '+ Generate Draft'}
+      <div className="flex items-center justify-between mb-4">
+        <h1 className="text-2xl font-bold text-gray-900">Email Drafts</h1>
+        {tab === 'weekly' && (
+          <button onClick={() => setShowForm(s => !s)} className="btn-primary">
+            {showForm ? 'Cancel' : '+ Generate Draft'}
+          </button>
+        )}
+      </div>
+
+      {/* Tab switcher */}
+      <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-lg w-fit">
+        <button
+          onClick={() => setTab('weekly')}
+          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === 'weekly' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+        >
+          Weekly Summaries
+        </button>
+        <button
+          onClick={() => setTab('campaigns')}
+          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === 'campaigns' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+        >
+          Campaign Emails
         </button>
       </div>
+
+      {tab === 'campaigns' && <CampaignEmailsTab />}
+      {tab === 'weekly' && (<>
 
       {/* ── Generate form ────────────────────────────────────────────────── */}
       {showForm && (
@@ -405,6 +600,7 @@ export default function EmailDrafts() {
           </p>
         </div>
       )}
+      </>)}
     </div>
   );
 }

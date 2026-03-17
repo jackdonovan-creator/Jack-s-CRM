@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
 import Modal from '../components/Modal';
 
 const STATUS_COLORS = {
@@ -8,36 +9,201 @@ const STATUS_COLORS = {
   scheduled: 'bg-blue-100 text-blue-700',
 };
 
-const TYPE_ICONS = {
-  email: '📧',
-  flyer: '📄',
-  newsletter: '📰',
-};
+// ── Generate Emails Modal ──────────────────────────────────────────────────
+function GenerateEmailsModal({ campaign, accounts, users, onGenerated, onClose }) {
+  const { currentUser } = useUser();
+  const [repId, setRepId] = useState(String(currentUser?.id || ''));
+  const [selected, setSelected] = useState([]);
+  const [generating, setGenerating] = useState(false);
+  const [progress, setProgress] = useState(null); // { created, total }
+  const [error, setError] = useState('');
 
+  const reps = users.filter(u => u.role === 'rep' || u.id === currentUser?.id);
+
+  function toggleAccount(id) {
+    setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  }
+
+  function selectAll() { setSelected(accounts.map(a => a.id)); }
+  function clearAll() { setSelected([]); }
+
+  async function generate() {
+    if (!selected.length) return;
+    setGenerating(true);
+    setError('');
+    setProgress({ created: 0, total: selected.length });
+    try {
+      const result = await api.generateCampaignEmails(campaign.id, {
+        user_id: repId || null,
+        account_ids: selected,
+      });
+      setProgress({ created: result.created, total: selected.length });
+      onGenerated(result.created);
+    } catch (e) {
+      setError(e.message || 'Generation failed.');
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Campaign goal reminder */}
+      {campaign.goal && (
+        <div className="bg-brand-50 border border-brand-200 rounded-lg p-3 text-sm text-brand-800">
+          <span className="font-medium">Campaign goal: </span>{campaign.goal}
+        </div>
+      )}
+
+      {/* Rep selector */}
+      <div>
+        <label className="label">Sending Rep</label>
+        <select className="input" value={repId} onChange={e => setRepId(e.target.value)}>
+          <option value="">— No specific rep —</option>
+          {reps.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+        </select>
+        <p className="text-xs text-gray-400 mt-1">All generated emails will be queued for this rep to send.</p>
+      </div>
+
+      {/* Account selector */}
+      <div>
+        <div className="flex items-center justify-between mb-1">
+          <label className="label !mb-0">Select Accounts ({selected.length} selected)</label>
+          <div className="flex gap-2 text-xs">
+            <button className="text-brand-600 hover:underline" onClick={selectAll}>All</button>
+            <button className="text-gray-400 hover:underline" onClick={clearAll}>None</button>
+          </div>
+        </div>
+        <div className="border border-gray-200 rounded-lg max-h-64 overflow-y-auto">
+          {accounts.map(a => (
+            <label key={a.id} className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 cursor-pointer text-sm">
+              <input
+                type="checkbox"
+                checked={selected.includes(a.id)}
+                onChange={() => toggleAccount(a.id)}
+              />
+              <span className="font-medium flex-1">{a.name}</span>
+              {a.city && <span className="text-gray-400 text-xs">{a.city}</span>}
+              {a.distributor_name && <span className="text-xs text-gray-400">· {a.distributor_name}</span>}
+            </label>
+          ))}
+          {accounts.length === 0 && <p className="text-gray-400 text-sm px-3 py-3">No accounts found.</p>}
+        </div>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {/* Progress / result */}
+      {progress && !generating && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+          ✓ {progress.created} emails generated and added to the rep's draft queue.
+        </div>
+      )}
+
+      <div className="flex justify-end gap-3">
+        <button className="btn-secondary" onClick={onClose}>{progress && !generating ? 'Close' : 'Cancel'}</button>
+        {!progress && (
+          <button
+            className="btn-primary"
+            onClick={generate}
+            disabled={generating || selected.length === 0}
+          >
+            {generating
+              ? `✨ Generating… (${selected.length} emails)`
+              : `✨ Generate ${selected.length || ''} Emails with AI`}
+          </button>
+        )}
+      </div>
+
+      {generating && (
+        <p className="text-xs text-center text-gray-400 italic">
+          Claude is writing personalized emails for each account — usually 10–20 seconds for a large batch.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ── Create Campaign Form ───────────────────────────────────────────────────
+function CampaignForm({ manufacturers, onSubmit, onCancel }) {
+  const [form, setForm] = useState({ name: '', goal: '', manufacturer_id: '', type: 'email' });
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  return (
+    <form onSubmit={e => { e.preventDefault(); onSubmit(form); }} className="space-y-4">
+      <div>
+        <label className="label">Campaign Name *</label>
+        <input className="input" value={form.name} onChange={set('name')} required placeholder="e.g. Spring Menu Push — New Pasta Line" />
+      </div>
+      <div>
+        <label className="label">Campaign Goal / AI Brief *</label>
+        <textarea
+          className="input"
+          rows={3}
+          value={form.goal}
+          onChange={set('goal')}
+          required
+          placeholder="Describe what Claude should write about. e.g. 'Introduce our new line of Italian sauces launching in April. Mention our limited-time distributor pricing and invite operators to a tasting demo. Tone: warm and personal.'"
+        />
+        <p className="text-xs text-gray-400 mt-1">This is what Claude uses to write each personalized email.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label">Product Line / Manufacturer</label>
+          <select className="input" value={form.manufacturer_id} onChange={set('manufacturer_id')}>
+            <option value="">— None —</option>
+            {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label">Type</label>
+          <select className="input" value={form.type} onChange={set('type')}>
+            <option value="email">Email</option>
+            <option value="newsletter">Newsletter</option>
+            <option value="flyer">Flyer</option>
+          </select>
+        </div>
+      </div>
+      <div className="flex justify-end gap-3">
+        <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn-primary">Create Campaign</button>
+      </div>
+    </form>
+  );
+}
+
+// ── Main Page ──────────────────────────────────────────────────────────────
 export default function Campaigns() {
+  const { currentUser, users } = useUser();
+  const isManager = currentUser?.role === 'manager';
+
   const [campaigns, setCampaigns] = useState([]);
   const [manufacturers, setManufacturers] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterMfr, setFilterMfr] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [recipientModalOpen, setRecipientModalOpen] = useState(false);
-  const [selectedCampaign, setSelectedCampaign] = useState(null);
-  const [selectedAccounts, setSelectedAccounts] = useState([]);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [generateTarget, setGenerateTarget] = useState(null); // campaign to generate for
+  const [emailStats, setEmailStats] = useState([]);
 
   useEffect(() => {
     load();
     api.getManufacturers().then(setManufacturers);
     api.getAccounts().then(setAccounts);
+    api.getCampaignEmailStats().then(setEmailStats).catch(() => {});
   }, []);
 
   async function load() {
     setLoading(true);
-    try {
-      setCampaigns(await api.getCampaigns());
-    } finally {
-      setLoading(false);
-    }
+    try { setCampaigns(await api.getCampaigns()); }
+    finally { setLoading(false); }
+  }
+
+  async function handleCreate(data) {
+    await api.createCampaign(data);
+    setShowCreateForm(false);
+    load();
   }
 
   const filtered = campaigns.filter(c => {
@@ -46,34 +212,19 @@ export default function Campaigns() {
     return true;
   });
 
-  async function openRecipients(campaign) {
-    const full = await api.getCampaign(campaign.id);
-    setSelectedCampaign(full);
-    setSelectedAccounts([]);
-    setRecipientModalOpen(true);
-  }
-
-  async function sendToAccounts() {
-    if (selectedAccounts.length === 0) return;
-    try {
-      await api.addCampaignRecipients(selectedCampaign.id, { account_ids: selectedAccounts });
-      const updated = await api.getCampaign(selectedCampaign.id);
-      setSelectedCampaign(updated);
-      setSelectedAccounts([]);
-      load();
-    } catch (e) {
-      alert(e.message);
-    }
-  }
-
-  const existingRecipientIds = selectedCampaign?.recipients?.map(r => r.account_id) || [];
-  const availableAccounts = accounts.filter(a => !existingRecipientIds.includes(a.id));
+  // Build email stats lookup: campaign_id → { total, pending, sent }
+  const statsById = Object.fromEntries(emailStats.map(s => [s.campaign_id, s]));
 
   return (
     <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Campaigns</h1>
-        <p className="text-sm text-gray-500 mt-1">Email campaigns and marketing outreach</p>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Campaigns</h1>
+          <p className="text-sm text-gray-500 mt-1">AI-generated personalized email campaigns</p>
+        </div>
+        {isManager && (
+          <button className="btn-primary" onClick={() => setShowCreateForm(true)}>+ New Campaign</button>
+        )}
       </div>
 
       {/* Filters */}
@@ -86,7 +237,6 @@ export default function Campaigns() {
           <option value="">All Statuses</option>
           <option value="draft">Draft</option>
           <option value="sent">Sent</option>
-          <option value="scheduled">Scheduled</option>
         </select>
       </div>
 
@@ -94,76 +244,70 @@ export default function Campaigns() {
         <div className="text-center py-12 text-gray-400">Loading...</div>
       ) : (
         <div className="space-y-3">
-          {filtered.map(c => (
-            <div key={c.id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex items-start gap-4">
-                <div className="text-3xl">{TYPE_ICONS[c.type] || '📧'}</div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-1">
-                    <h3 className="font-semibold text-gray-900">{c.name}</h3>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${STATUS_COLORS[c.status]}`}>{c.status}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 capitalize">{c.type}</span>
+          {filtered.map(c => {
+            const stats = statsById[c.id];
+            return (
+              <div key={c.id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-start gap-4">
+                  <div className="text-3xl">📧</div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-1 flex-wrap">
+                      <h3 className="font-semibold text-gray-900">{c.name}</h3>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${STATUS_COLORS[c.status] || STATUS_COLORS.draft}`}>{c.status}</span>
+                      {c.manufacturer_name && <span className="text-xs text-gray-500">🏭 {c.manufacturer_name}</span>}
+                    </div>
+                    {c.goal && (
+                      <p className="text-sm text-gray-600 mb-2 italic line-clamp-2">"{c.goal}"</p>
+                    )}
+                    {stats && (
+                      <div className="flex gap-3 text-xs text-gray-500">
+                        <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{stats.total} emails generated</span>
+                        {stats.pending > 0 && <span className="bg-yellow-50 text-yellow-700 px-2 py-0.5 rounded-full">{stats.pending} pending</span>}
+                        {stats.sent > 0 && <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full">{stats.sent} sent</span>}
+                      </div>
+                    )}
                   </div>
-                  {c.subject && <p className="text-sm text-gray-600 mb-1">Subject: <span className="text-gray-800">{c.subject}</span></p>}
-                  <div className="flex items-center gap-4 text-sm text-gray-500">
-                    {c.manufacturer_name && <span>🏭 {c.manufacturer_name}</span>}
-                    <span>👥 {c.recipient_count} recipients</span>
-                    {c.sent_date && <span>📅 Sent {c.sent_date}</span>}
-                  </div>
-                  {c.description && <p className="text-xs text-gray-400 mt-2 line-clamp-1">{c.description}</p>}
-                </div>
-                <div className="flex gap-2 flex-shrink-0">
-                  <button onClick={() => openRecipients(c)} className="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium">Recipients</button>
+                  {isManager && (
+                    <button
+                      onClick={() => setGenerateTarget(c)}
+                      className="flex-shrink-0 text-sm bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium"
+                    >
+                      ✨ Generate Emails
+                    </button>
+                  )}
                 </div>
               </div>
+            );
+          })}
+          {filtered.length === 0 && (
+            <div className="text-center py-12 text-gray-400">
+              <p className="text-4xl mb-3">📧</p>
+              <p className="font-medium">No campaigns yet</p>
+              {isManager && <p className="text-sm mt-1">Click "New Campaign" to create one and start generating personalized outreach emails.</p>}
             </div>
-          ))}
-          {filtered.length === 0 && <div className="text-center py-12 text-gray-400">No campaigns found</div>}
+          )}
         </div>
       )}
 
-      {/* Recipients modal */}
-      {selectedCampaign && (
-        <Modal open={recipientModalOpen} onClose={() => setRecipientModalOpen(false)} title={`Recipients — ${selectedCampaign.name}`}>
-          <div className="mb-4">
-            <p className="text-sm text-gray-500 mb-3">{selectedCampaign.recipients?.length || 0} recipients total</p>
+      {/* Create campaign modal */}
+      {showCreateForm && (
+        <Modal title="New Campaign" onClose={() => setShowCreateForm(false)} size="lg">
+          <CampaignForm manufacturers={manufacturers} onSubmit={handleCreate} onCancel={() => setShowCreateForm(false)} />
+        </Modal>
+      )}
 
-            {selectedCampaign.recipients?.length > 0 && (
-              <div className="mb-4 max-h-40 overflow-y-auto border border-gray-200 rounded-lg">
-                {selectedCampaign.recipients.map(r => (
-                  <div key={r.id} className="flex items-center justify-between px-3 py-2 border-b border-gray-100 last:border-0 text-sm">
-                    <span className="font-medium text-gray-800">{r.account_name}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${r.status === 'opened' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{r.status}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <p className="text-sm font-medium text-gray-700 mb-2">Add operators:</p>
-            <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg">
-              {availableAccounts.map(a => (
-                <label key={a.id} className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 cursor-pointer text-sm">
-                  <input
-                    type="checkbox"
-                    checked={selectedAccounts.includes(a.id)}
-                    onChange={e => {
-                      if (e.target.checked) setSelectedAccounts(prev => [...prev, a.id]);
-                      else setSelectedAccounts(prev => prev.filter(id => id !== a.id));
-                    }}
-                  />
-                  <span className="font-medium">{a.name}</span>
-                  <span className="text-gray-400 text-xs">{a.city}</span>
-                </label>
-              ))}
-              {availableAccounts.length === 0 && <p className="text-gray-400 text-sm px-3 py-2">All operators already added</p>}
-            </div>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setRecipientModalOpen(false)} className="btn-secondary">Close</button>
-            {selectedAccounts.length > 0 && (
-              <button onClick={sendToAccounts} className="btn-primary">Add {selectedAccounts.length} Operators</button>
-            )}
-          </div>
+      {/* Generate emails modal */}
+      {generateTarget && (
+        <Modal title={`Generate Emails — ${generateTarget.name}`} onClose={() => setGenerateTarget(null)} size="lg">
+          <GenerateEmailsModal
+            campaign={generateTarget}
+            accounts={accounts}
+            users={users}
+            onGenerated={(count) => {
+              api.getCampaignEmailStats().then(setEmailStats).catch(() => {});
+            }}
+            onClose={() => setGenerateTarget(null)}
+          />
         </Modal>
       )}
     </div>

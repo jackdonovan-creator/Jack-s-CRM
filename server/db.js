@@ -467,3 +467,35 @@ db.exec(`
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
   )
 `);
+
+// Add goal column to campaigns if missing
+try {
+  const campCols = db.prepare('PRAGMA table_info(campaigns)').all().map(c => c.name);
+  if (!campCols.includes('goal')) {
+    db.exec(`ALTER TABLE campaigns ADD COLUMN goal TEXT`);
+  }
+} catch (e) { console.error('campaigns.goal migration:', e.message); }
+
+// Campaign emails table (AI-generated personalized outreach, rep → operator/contact)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS campaign_emails (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL,
+    user_id INTEGER,
+    account_id INTEGER,
+    contact_id INTEGER,
+    distributor_id INTEGER,
+    to_email TEXT NOT NULL DEFAULT '',
+    to_name TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','sent','discarded')),
+    generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sent_at TEXT,
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL
+  )
+`);
