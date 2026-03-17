@@ -109,6 +109,7 @@ export default function Opportunities() {
   const [year, setYear]           = useState(String(new Date().getFullYear()));
   const [quarter, setQuarter]     = useState('');
   const [filterStage, setFilterStage] = useState('');
+  const [filterClient, setFilterClient] = useState('');
 
   // Sort
   const [sortField, setSortField] = useState('created_at');
@@ -191,7 +192,16 @@ export default function Opportunities() {
     }
   };
 
-  const sorted = [...opps].sort((a, b) => {
+  // Unique client names across all loaded opps (for the filter dropdown)
+  const clientOptions = [...new Set(
+    opps.flatMap(o => o.client_names ? o.client_names.split('||') : [])
+  )].sort();
+
+  const filtered = filterClient
+    ? opps.filter(o => o.client_names && o.client_names.split('||').includes(filterClient))
+    : opps;
+
+  const sorted = [...filtered].sort((a, b) => {
     let av = a[sortField], bv = b[sortField];
     if (av == null) av = '';
     if (bv == null) bv = '';
@@ -221,7 +231,7 @@ export default function Opportunities() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Pipeline</h1>
-          <p className="text-gray-500 text-sm">{opps.length} opportunities — {loading ? '…' : periodLabel}</p>
+          <p className="text-gray-500 text-sm">{sorted.length}{filterClient ? ` of ${opps.length}` : ''} opportunities — {loading ? '…' : periodLabel}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {/* Time frame */}
@@ -238,6 +248,12 @@ export default function Opportunities() {
             className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
             <option value="">All Stages</option>
             {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+          </select>
+          {/* Client filter */}
+          <select value={filterClient} onChange={e => setFilterClient(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">All Clients</option>
+            {clientOptions.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
       </div>
