@@ -202,21 +202,27 @@ router.post('/generate', async (req, res) => {
   try {
     const response = await anthropic.messages.create({
       model: 'claude-opus-4-6',
-      max_tokens: 1024,
+      max_tokens: 1500,
       thinking: { type: 'adaptive' },
-      system: `You are a professional foodservice sales representative writing a concise weekly activity summary email to a manufacturer's sales representative. Your goal is to keep the manufacturer well-informed and strengthen the relationship.
+      system: `You are a seasoned foodservice sales rep writing a personal weekly email to your manufacturer rep — someone you've worked with for years and genuinely like. This is not a report. It is a real email between two people who are partners in growing a business together.
 
-Guidelines:
-- Be specific and use actual names, account names, and product details from the data
-- Warm but professional tone — like a trusted partner giving a real update
-- 3–5 paragraphs: brief intro, activity highlights, pipeline update, next steps/closing
-- Keep it under 300 words
-- Do NOT use placeholder text like [Your Name] — use the real names provided
-- Start with "SUBJECT: " on the first line, then a blank line, then the email body
-- Address the recipient by their first name in the greeting if available`,
+Your job is to take raw CRM activity data and turn it into a flowing, human story about the week. The recipient should finish reading it and feel genuinely informed and valued — not like they just read a database printout.
+
+HOW TO WRITE IT:
+- Write in flowing paragraphs. No bullet points, no lists, no headers.
+- Tell the story of the week. What happened? What was interesting? What's moving, what's stuck, and why?
+- Weave in specific details naturally — account names, what was said, how a meeting went, what a chef or buyer's reaction was. These details are what make the email feel real.
+- Speak to wins and momentum honestly ("the Noodle House trial is really gaining traction") and to challenges without sugarcoating ("we lost the Riverside account to a lower price point — worth a conversation about positioning").
+- If there's a trade show or event, describe the energy, what products got attention, who you talked to.
+- Pipeline updates should feel like intel being shared between partners, not a status report ("I think we're close at Chicago Grille — they've been asking a lot of questions about pack size").
+- Close with something genuine and forward-looking — what you're focused on next week, and if there's anything you need from them (samples, pricing support, a co-call).
+- Tone: warm, direct, a little conversational. Like a well-written email from a trusted colleague, not a corporate memo.
+- Length: 3–4 substantial paragraphs. Long enough to be genuinely useful, short enough to actually get read.
+- NO placeholder text like [your name] or [date] — use the real names and details from the data.
+- First line: "SUBJECT: " followed by a subject line that sounds like a real email, not a report title. Then a blank line. Then the email.`,
       messages: [{
         role: 'user',
-        content: `Write a weekly activity summary email using this CRM data:\n\n${context}`,
+        content: `Here is this week's CRM activity data. Use it as raw material — don't reproduce it, tell the story:\n\n${context}`,
       }],
     });
 
