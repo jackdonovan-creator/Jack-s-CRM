@@ -210,6 +210,29 @@ router.post('/:id/products', (req, res) => {
   res.json({ success: true });
 });
 
+// PUT update product stage — recomputes the parent opportunity stage
+router.put('/:id/products/:productId', (req, res) => {
+  const { stage } = req.body;
+  const allowed = ['planning', 'in_process', 'won', 'lost'];
+  if (!allowed.includes(stage)) return res.status(400).json({ error: 'Invalid stage' });
+
+  db.prepare('UPDATE opportunity_products SET stage = ? WHERE opportunity_id = ? AND id = ?')
+    .run(stage, req.params.id, req.params.productId);
+
+  // Recompute opportunity stage from product stages:
+  // any won → won; else any in_process → in_process; else all lost → lost; else planning
+  const rows = db.prepare('SELECT stage FROM opportunity_products WHERE opportunity_id = ?').all(req.params.id);
+  let derivedStage = 'planning';
+  if (rows.some(r => r.stage === 'won'))            derivedStage = 'won';
+  else if (rows.some(r => r.stage === 'in_process')) derivedStage = 'in_process';
+  else if (rows.length > 0 && rows.every(r => r.stage === 'lost')) derivedStage = 'lost';
+
+  db.prepare(`UPDATE opportunities SET stage = ?, updated_at = datetime('now') WHERE id = ?`)
+    .run(derivedStage, req.params.id);
+
+  res.json({ success: true, derivedStage });
+});
+
 // DELETE product from opportunity
 router.delete('/:id/products/:productId', (req, res) => {
   db.prepare('DELETE FROM opportunity_products WHERE opportunity_id = ? AND id = ?').run(req.params.id, req.params.productId);

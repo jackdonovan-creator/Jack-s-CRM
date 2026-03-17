@@ -439,3 +439,11 @@ try {
     `);
   }
 } catch (e) { console.error('operator_call_target_clients client_name migration:', e.message); }
+
+// Migrate: opportunity_products — add stage column for per-product stage gates
+try {
+  const opCols = db.prepare('PRAGMA table_info(opportunity_products)').all().map(c => c.name);
+  if (!opCols.includes('stage')) {
+    db.exec(`ALTER TABLE opportunity_products ADD COLUMN stage TEXT NOT NULL DEFAULT 'planning'`);
+  }
+} catch (e) { console.error('opportunity_products stage migration:', e.message); }

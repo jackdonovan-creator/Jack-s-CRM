@@ -86,7 +86,8 @@ export default function Reports() {
   async function openOpp(o) {
     if (expandedOppId === o.id) { setExpandedOppId(null); setOppDetail(null); return; }
     setExpandedOppId(o.id);
-    setOppEditForm({ title: o.title, stage: o.stage, annual_cases: o.annual_cases || '', expected_close_date: o.expected_close_date || '', notes: o.notes || '', account_id: o.account_id, contact_id: o.contact_id });
+    // Stage is derived from products — not included in the editable form
+    setOppEditForm({ title: o.title, annual_cases: o.annual_cases || '', expected_close_date: o.expected_close_date || '', notes: o.notes || '', account_id: o.account_id, contact_id: o.contact_id });
     setAddProdForm({ product_id: '', quantity: 1 });
     setOppDetailLoading(true);
     try { setOppDetail(await api.getOpportunity(o.id)); }
@@ -103,6 +104,24 @@ export default function Reports() {
     setSaving(true);
     try { await api.updateOpportunity(expandedOppId, oppEditForm); await loadReport(); setExpandedOppId(null); }
     catch (e) { alert(e.message); } finally { setSaving(false); }
+  }
+
+  async function setProductStage(productRowId, newStage) {
+    try {
+      const result = await api.updateOpportunityProduct(expandedOppId, productRowId, { stage: newStage });
+      // Refresh product list in panel without closing it
+      const detail = await api.getOpportunity(expandedOppId);
+      setOppDetail(detail);
+      // Update derived stage badge on the summary row without reloading everything
+      if (result.derivedStage) {
+        setReport(r => ({
+          ...r,
+          opportunities: r.opportunities.map(o =>
+            o.id === expandedOppId ? { ...o, stage: result.derivedStage } : o
+          ),
+        }));
+      }
+    } catch (e) { alert(e.message); }
   }
 
   async function removeProduct(productRowId) {
@@ -252,22 +271,6 @@ export default function Reports() {
                             <p className="text-sm text-gray-400 text-center py-2">Loading…</p>
                           ) : (
                             <>
-                              {/* Stage pills */}
-                              <div>
-                                <p className="text-xs font-medium text-gray-500 mb-1.5">Stage</p>
-                                <div className="flex gap-1.5 flex-wrap">
-                                  {STAGES.map(s => (
-                                    <button
-                                      key={s.value}
-                                      onClick={() => setOppEditForm(f => ({ ...f, stage: s.value }))}
-                                      className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${oppEditForm.stage === s.value ? `${s.activeBg} ${s.activeText}` : `${s.bg} ${s.text} hover:opacity-80`}`}
-                                    >
-                                      {s.label}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-
                               {/* Core fields */}
                               <div className="grid grid-cols-2 gap-3">
                                 {fld('Title', <input type="text" className="input text-sm py-1" {...ef('title', oppEditForm, setOppEditForm)} />)}
@@ -276,26 +279,40 @@ export default function Reports() {
                                 {fld('Notes', <input type="text" className="input text-sm py-1" {...ef('notes', oppEditForm, setOppEditForm)} />)}
                               </div>
 
-                              {/* Products */}
+                              {/* Products with per-product stage gates */}
                               <div>
-                                <p className="text-xs font-medium text-gray-500 mb-1.5">Products in this Opportunity</p>
+                                <div className="flex items-center justify-between mb-1.5">
+                                  <p className="text-xs font-medium text-gray-500">Products — Stage Gates</p>
+                                  <p className="text-xs text-gray-400 italic">Overall stage is derived automatically</p>
+                                </div>
                                 {oppDetail?.products?.length > 0 ? (
                                   <div className="border border-gray-200 rounded-lg divide-y divide-gray-100 mb-2">
-                                    {oppDetail.products.map(pr => (
-                                      <div key={pr.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                                        <div className="flex-1">
-                                          <span className="font-medium text-gray-800">{pr.product_name}</span>
-                                          <span className="text-gray-400 text-xs ml-2">{pr.category}</span>
+                                    {oppDetail.products.map(pr => {
+                                      return (
+                                        <div key={pr.id} className="px-3 py-2 text-sm">
+                                          <div className="flex items-center justify-between mb-1.5">
+                                            <div>
+                                              <span className="font-medium text-gray-800">{pr.product_name}</span>
+                                              <span className="text-gray-400 text-xs ml-2">{pr.category}</span>
+                                              <span className="text-gray-400 text-xs ml-2">· qty {pr.quantity}</span>
+                                            </div>
+                                            <button onClick={() => removeProduct(pr.id)} className="text-xs text-red-400 hover:text-red-600">Remove</button>
+                                          </div>
+                                          {/* Per-product stage pills */}
+                                          <div className="flex gap-1 flex-wrap">
+                                            {STAGES.map(s => (
+                                              <button
+                                                key={s.value}
+                                                onClick={() => setProductStage(pr.id, s.value)}
+                                                className={`text-xs px-2 py-0.5 rounded-full font-medium transition-colors ${pr.stage === s.value ? `${s.activeBg} ${s.activeText}` : `${s.bg} ${s.text} hover:opacity-80`}`}
+                                              >
+                                                {s.label}
+                                              </button>
+                                            ))}
+                                          </div>
                                         </div>
-                                        <div className="flex items-center gap-3">
-                                          <span className="text-xs text-gray-500">qty {pr.quantity}</span>
-                                          <button
-                                            onClick={() => removeProduct(pr.id)}
-                                            className="text-xs text-red-400 hover:text-red-600"
-                                          >Remove</button>
-                                        </div>
-                                      </div>
-                                    ))}
+                                      );
+                                    })}
                                   </div>
                                 ) : (
                                   <p className="text-xs text-gray-400 mb-2">No products added yet</p>
