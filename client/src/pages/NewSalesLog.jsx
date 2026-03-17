@@ -246,7 +246,7 @@ const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.
 const MIC_ERRORS = {
   'not-allowed':         'Microphone permission denied. Click the lock icon in your browser address bar, allow microphone access, then try again.',
   'audio-capture':       'Cannot access your microphone. If using Bluetooth: open System Settings → Sound → Input and make sure your Bluetooth headset is selected as the input device, then reload the page.',
-  'no-speech':           'No speech detected. Make sure your Bluetooth headset is set as the default input in system sound settings.',
+  'no-speech':           'Chrome isn\'t picking up audio from your Bluetooth mic. Since your mic works in other apps, try: chrome://settings/content/microphone → make sure your Bluetooth headset is selected (not "Default"). Then reload this page and try again.',
   'network':             'Speech recognition needs an internet connection. Check your network and try again.',
   'service-not-allowed': 'Speech recognition is blocked. Make sure the app is running on https:// or localhost.',
 };
@@ -260,6 +260,7 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
   const recRef = useRef(null);
   const shouldRestartRef = useRef(false);
   const finalTextRef = useRef('');
+  const noSpeechCountRef = useRef(0);
 
   // Single-shot sessions with auto-restart — more reliable with Bluetooth
   // than continuous=true, which holds the audio stream open the whole time.
@@ -296,6 +297,18 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
     };
 
     rec.onerror = (e) => {
+      if (e.error === 'no-speech') {
+        // Bluetooth mics often take a couple sessions to activate — retry up to 4x silently
+        noSpeechCountRef.current += 1;
+        if (noSpeechCountRef.current >= 4) {
+          shouldRestartRef.current = false;
+          setError(MIC_ERRORS['no-speech']);
+          setListening(false);
+          setInterimText('');
+        }
+        // else: onend will fire and restart the session
+        return;
+      }
       const msg = MIC_ERRORS[e.error];
       if (msg) {
         shouldRestartRef.current = false;
@@ -303,7 +316,6 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
         setListening(false);
         setInterimText('');
       }
-      // no-speech just means silence — restart quietly
     };
 
     recRef.current = rec;
@@ -319,6 +331,7 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
     setError('');
     finalTextRef.current = transcript;
     shouldRestartRef.current = true;
+    noSpeechCountRef.current = 0;
     setListening(true);
     startSession();
   };
