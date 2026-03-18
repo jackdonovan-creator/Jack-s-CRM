@@ -85,6 +85,8 @@ export default function ManagerGoals() {
   const [mfrOrder, setMfrOrder] = useState([]);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
+  // initiative counts: { [mfr_id]: count }
+  const [initiativeCounts, setInitiativeCounts] = useState({});
 
   const isTeamView = selectedRepId === TOTALS_TAB;
 
@@ -97,7 +99,7 @@ export default function ManagerGoals() {
     });
   }, []);
 
-  // Load targets when rep or year changes
+  // Load targets + initiative counts when rep or year changes
   useEffect(() => {
     if (!selectedRepId) return;
     const params = isTeamView ? { year } : { user_id: selectedRepId, year };
@@ -105,6 +107,16 @@ export default function ManagerGoals() {
       const g = buildGrid(rows);
       setGrid(g);
       setMfrOrder(sortedMfrs(g));
+    });
+
+    // Load initiative counts per manufacturer
+    const octParams = isTeamView ? { year } : { user_id: selectedRepId, year };
+    api.getOperatorTargets(octParams).then(targets => {
+      const counts = {};
+      targets.forEach(t => {
+        counts[t.manufacturer_id] = (counts[t.manufacturer_id] || 0) + 1;
+      });
+      setInitiativeCounts(counts);
     });
   }, [selectedRepId, year]);
 
@@ -235,6 +247,7 @@ export default function ManagerGoals() {
               {/* Quarter group headers */}
               <tr className="bg-gray-100 border-b border-gray-200">
                 <th className="text-left px-4 py-2 font-semibold text-gray-600 sticky left-0 bg-gray-100 min-w-[180px]">Manufacturer</th>
+                <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-24 text-center">Initiative</th>
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-16">Tier</th>
                 {QUARTERS.map(q => (
                   <th key={q} colSpan={2} className={`px-2 py-2 text-center font-semibold text-gray-700 border-l border-gray-200 ${
@@ -250,6 +263,7 @@ export default function ManagerGoals() {
               {/* Sub-headers: Calls / Campaigns */}
               <tr className="bg-gray-50 border-b-2 border-gray-300">
                 <th className="sticky left-0 bg-gray-50"></th>
+                <th></th>
                 <th></th>
                 {QUARTERS.map(q => (
                   <>
@@ -283,6 +297,26 @@ export default function ManagerGoals() {
                       >
                         {mfr.name}
                       </Link>
+                    </td>
+                    {/* Initiative column — clickable badge linking to operator targets */}
+                    <td className="px-2 py-2 text-center">
+                      {initiativeCounts[mfrId] > 0 ? (
+                        <Link
+                          to={`/operator-targets/${mfrId}?year=${year}${!isTeamView ? `&user_id=${selectedRepId}` : ''}`}
+                          title={`${initiativeCounts[mfrId]} initiative${initiativeCounts[mfrId] !== 1 ? 's' : ''} — click to view`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 ring-1 ring-indigo-300 hover:bg-indigo-200 hover:text-indigo-900 transition-colors cursor-pointer"
+                        >
+                          🎯 {initiativeCounts[mfrId]}
+                        </Link>
+                      ) : (
+                        <Link
+                          to={`/operator-targets/${mfrId}?year=${year}${!isTeamView ? `&user_id=${selectedRepId}` : ''}`}
+                          title="No initiatives yet — click to add"
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs text-gray-300 ring-1 ring-dashed ring-gray-200 hover:ring-indigo-300 hover:text-indigo-400 transition-colors cursor-pointer"
+                        >
+                          + Add
+                        </Link>
+                      )}
                     </td>
                     <td className="px-2 py-2 text-center">
                       <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${TIER_BADGE[mfr.tier]}`}>
@@ -344,6 +378,7 @@ export default function ManagerGoals() {
                 <td className={`px-4 py-2 sticky left-0 ${isTeamView ? 'bg-indigo-50' : 'bg-gray-100'}`}>
                   {isTeamView ? 'All Manufacturers — Team Total' : 'All Manufacturers'}
                 </td>
+                <td></td>
                 <td></td>
                 {QUARTERS.map(q => (
                   <>
