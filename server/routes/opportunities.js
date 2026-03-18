@@ -139,6 +139,14 @@ router.get('/:id', (req, res) => {
     ORDER BY a.activity_date DESC
   `).all(req.params.id);
 
+  // Fetch direct opportunity clients
+  opp.opportunity_clients = db.prepare(`
+    SELECT id, client_name, sort_order
+    FROM opportunity_clients
+    WHERE opportunity_id = ?
+    ORDER BY sort_order, id
+  `).all(req.params.id);
+
   res.json(opp);
 });
 
@@ -241,6 +249,32 @@ router.put('/:id/products/:productId', (req, res) => {
 // DELETE product from opportunity
 router.delete('/:id/products/:productId', (req, res) => {
   db.prepare('DELETE FROM opportunity_products WHERE opportunity_id = ? AND id = ?').run(req.params.id, req.params.productId);
+  res.json({ success: true });
+});
+
+// GET clients for an opportunity
+router.get('/:id/clients', (req, res) => {
+  const clients = db.prepare(`
+    SELECT id, client_name, sort_order FROM opportunity_clients
+    WHERE opportunity_id = ? ORDER BY sort_order, id
+  `).all(req.params.id);
+  res.json(clients);
+});
+
+// POST add client to opportunity
+router.post('/:id/clients', (req, res) => {
+  const { client_name } = req.body;
+  if (!client_name || !client_name.trim()) return res.status(400).json({ error: 'client_name required' });
+  const maxOrder = db.prepare('SELECT MAX(sort_order) as m FROM opportunity_clients WHERE opportunity_id = ?').get(req.params.id);
+  const sort_order = (maxOrder?.m ?? 0) + 1;
+  const result = db.prepare('INSERT INTO opportunity_clients (opportunity_id, client_name, sort_order) VALUES (?, ?, ?)')
+    .run(req.params.id, client_name.trim(), sort_order);
+  res.status(201).json({ id: result.lastInsertRowid, client_name: client_name.trim(), sort_order });
+});
+
+// DELETE client from opportunity
+router.delete('/:id/clients/:clientId', (req, res) => {
+  db.prepare('DELETE FROM opportunity_clients WHERE opportunity_id = ? AND id = ?').run(req.params.id, req.params.clientId);
   res.json({ success: true });
 });
 

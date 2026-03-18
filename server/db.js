@@ -503,6 +503,17 @@ try {
   }
 } catch (e) { console.error('campaigns.goal migration:', e.message); }
 
+// Opportunity clients — simple named clients attached to an opportunity
+db.exec(`
+  CREATE TABLE IF NOT EXISTS opportunity_clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    opportunity_id INTEGER NOT NULL,
+    client_name TEXT NOT NULL,
+    sort_order INTEGER DEFAULT 0,
+    FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE CASCADE
+  )
+`);
+
 // Campaign emails table (AI-generated personalized outreach, rep → operator/contact)
 db.exec(`
   CREATE TABLE IF NOT EXISTS campaign_emails (

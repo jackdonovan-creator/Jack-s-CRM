@@ -184,8 +184,73 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
 
+  // Product picker state
+  const [allProducts, setAllProducts] = useState([]);
+  const [allMfrs, setAllMfrs] = useState([]);
+  const [pickMfr, setPickMfr] = useState('');
+  const [pickProduct, setPickProduct] = useState('');
+  const [pickQty, setPickQty] = useState('');
+  const [addingProduct, setAddingProduct] = useState(false);
+
+  // Client management state
+  const [clients, setClients] = useState(full?.opportunity_clients || []);
+  const [newClient, setNewClient] = useState('');
+  const [addingClient, setAddingClient] = useState(false);
+
+  // Sync clients when full loads
+  useEffect(() => {
+    if (full?.opportunity_clients) setClients(full.opportunity_clients);
+  }, [full]);
+
+  useEffect(() => {
+    api.getManufacturers().then(setAllMfrs);
+    api.getProducts({ active: 'true' }).then(setAllProducts);
+  }, []);
+
   const products = full?.products || [];
   const totalCases = products.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+
+  const filteredProducts = pickMfr
+    ? allProducts.filter(p => String(p.manufacturer_id) === pickMfr)
+    : allProducts;
+
+  // Already-added product IDs
+  const addedIds = new Set(products.map(p => String(p.product_id)));
+  const availableProducts = filteredProducts.filter(p => !addedIds.has(String(p.id)));
+
+  async function handleAddProduct() {
+    if (!pickProduct) return;
+    setAddingProduct(true);
+    try {
+      await api.addOpportunityProduct(opp.id, {
+        product_id: parseInt(pickProduct),
+        quantity: pickQty ? parseInt(pickQty) : 0,
+      });
+      setPickProduct('');
+      setPickQty('');
+      onProductUpdated();
+    } finally { setAddingProduct(false); }
+  }
+
+  async function handleDeleteProduct(productRowId) {
+    await api.deleteOpportunityProduct(opp.id, productRowId);
+    onProductUpdated();
+  }
+
+  async function handleAddClient() {
+    if (!newClient.trim()) return;
+    setAddingClient(true);
+    try {
+      const added = await api.addOpportunityClient(opp.id, { client_name: newClient.trim() });
+      setClients(cs => [...cs, added]);
+      setNewClient('');
+    } finally { setAddingClient(false); }
+  }
+
+  async function handleDeleteClient(clientId) {
+    await api.deleteOpportunityClient(opp.id, clientId);
+    setClients(cs => cs.filter(c => c.id !== clientId));
+  }
 
   return (
     <form onSubmit={e => {
@@ -237,37 +302,127 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
           </div>
           <div>
             <label className="label">Notes</label>
-            <textarea className="input" rows={5} value={form.notes} onChange={set('notes')} />
+            <textarea className="input" rows={4} value={form.notes} onChange={set('notes')} />
+          </div>
+
+          {/* ── Clients panel (left, below notes) ── */}
+          <div>
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Clients / Operators</div>
+            <div className="space-y-1 mb-2">
+              {clients.length === 0 && (
+                <div className="text-xs text-gray-400 italic">No clients added yet.</div>
+              )}
+              {clients.map(c => (
+                <div key={c.id} className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded px-2 py-1">
+                  <span className="text-sm text-gray-700">{c.client_name}</span>
+                  <button
+                    type="button"
+                    className="text-gray-300 hover:text-red-500 text-xs ml-2 leading-none"
+                    onClick={() => handleDeleteClient(c.id)}
+                    title="Remove client"
+                  >✕</button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                className="input flex-1 text-sm py-1"
+                placeholder="Client / operator name…"
+                value={newClient}
+                onChange={e => setNewClient(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddClient(); } }}
+              />
+              <button
+                type="button"
+                className="btn-secondary text-xs px-3 py-1 whitespace-nowrap"
+                onClick={handleAddClient}
+                disabled={addingClient || !newClient.trim()}
+              >+ Add</button>
+            </div>
           </div>
         </div>
 
         {/* ── Right: SKU win/loss panel ──────────────────────────────────── */}
-        <div>
-          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-            SKU Results
+        <div className="flex flex-col gap-4">
+          <div>
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">SKU Results</div>
+            {!full ? (
+              <div className="text-sm text-gray-400 py-4 text-center">Loading…</div>
+            ) : (
+              <div className="space-y-2">
+                {products.length === 0 && (
+                  <div className="text-sm text-gray-400 py-2 text-center">No SKUs added yet.</div>
+                )}
+                {products.map(p => (
+                  <div key={p.id} className="relative group">
+                    <ProductStageRow
+                      oppId={opp.id}
+                      product={p}
+                      onUpdated={onProductUpdated}
+                    />
+                    <button
+                      type="button"
+                      className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 text-xs leading-none transition-opacity"
+                      onClick={() => handleDeleteProduct(p.id)}
+                      title="Remove SKU"
+                    >✕</button>
+                  </div>
+                ))}
+                {totalCases > 0 && (
+                  <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex justify-between items-center mt-1">
+                    <span className="text-xs font-semibold text-brand-700 uppercase tracking-wide">Total Cases</span>
+                    <span className="text-sm font-bold text-brand-900">{Number(totalCases).toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-          {!full ? (
-            <div className="text-sm text-gray-400 py-4 text-center">Loading…</div>
-          ) : products.length === 0 ? (
-            <div className="text-sm text-gray-400 py-4 text-center">No products linked to this opportunity.</div>
-          ) : (
+
+          {/* ── Add SKU section ── */}
+          <div className="border border-dashed border-gray-300 rounded-lg p-3 bg-gray-50/50">
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">+ Add SKU</div>
             <div className="space-y-2">
-              {products.map(p => (
-                <ProductStageRow
-                  key={p.id}
-                  oppId={opp.id}
-                  product={p}
-                  onUpdated={onProductUpdated}
+              <select
+                className="input text-sm py-1.5 w-full"
+                value={pickMfr}
+                onChange={e => { setPickMfr(e.target.value); setPickProduct(''); }}
+              >
+                <option value="">All Manufacturers</option>
+                {allMfrs.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              <select
+                className="input text-sm py-1.5 w-full"
+                value={pickProduct}
+                onChange={e => setPickProduct(e.target.value)}
+              >
+                <option value="">— Select Product —</option>
+                {availableProducts.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{p.pack_size ? ` (${p.pack_size})` : ''}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2">
+                <input
+                  className="input text-sm py-1.5 w-24"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="Cases"
+                  value={pickQty}
+                  onChange={e => setPickQty(e.target.value)}
                 />
-              ))}
-              {totalCases > 0 && (
-                <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex justify-between items-center mt-3">
-                  <span className="text-xs font-semibold text-brand-700 uppercase tracking-wide">Total Cases</span>
-                  <span className="text-sm font-bold text-brand-900">{Number(totalCases).toLocaleString()}</span>
-                </div>
-              )}
+                <button
+                  type="button"
+                  className="btn-primary text-xs px-3 flex-1"
+                  onClick={handleAddProduct}
+                  disabled={addingProduct || !pickProduct}
+                >
+                  {addingProduct ? 'Adding…' : 'Add SKU'}
+                </button>
+              </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
 
