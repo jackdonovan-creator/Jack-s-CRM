@@ -222,9 +222,7 @@ export default function Campaigns() {
           <h1 className="text-2xl font-bold text-gray-900">Campaigns</h1>
           <p className="text-sm text-gray-500 mt-1">AI-generated personalized email campaigns</p>
         </div>
-        {isManager && (
-          <button className="btn-primary" onClick={() => setShowCreateForm(true)}>+ New Campaign</button>
-        )}
+        <button className="btn-primary" onClick={() => setShowCreateForm(true)}>+ New Campaign</button>
       </div>
 
       {/* Filters */}
@@ -267,14 +265,12 @@ export default function Campaigns() {
                       </div>
                     )}
                   </div>
-                  {isManager && (
-                    <button
-                      onClick={() => setGenerateTarget(c)}
-                      className="flex-shrink-0 text-sm bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium"
-                    >
-                      ✨ Generate Emails
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setGenerateTarget(c)}
+                    className="flex-shrink-0 text-sm bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium"
+                  >
+                    ✨ Generate Emails
+                  </button>
                 </div>
               </div>
             );
@@ -283,7 +279,7 @@ export default function Campaigns() {
             <div className="text-center py-12 text-gray-400">
               <p className="text-4xl mb-3">📧</p>
               <p className="font-medium">No campaigns yet</p>
-              {isManager && <p className="text-sm mt-1">Click "New Campaign" to create one and start generating personalized outreach emails.</p>}
+              <p className="text-sm mt-1">Click "New Campaign" to create one and start generating personalized outreach emails.</p>
             </div>
           )}
         </div>
