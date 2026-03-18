@@ -24,10 +24,11 @@ function attachClients(targets) {
 router.get('/', (req, res) => {
   const { manufacturer_id, user_id, year, quarter } = req.query;
   let q = `
-    SELECT oct.*, u.name as rep_name, cu.name as created_by_name
+    SELECT oct.*, u.name as rep_name, cu.name as created_by_name, m.name as manufacturer_name
     FROM operator_call_targets oct
     LEFT JOIN users u ON u.id = oct.user_id
     LEFT JOIN users cu ON cu.id = oct.created_by
+    LEFT JOIN manufacturers m ON m.id = oct.manufacturer_id
     WHERE 1=1
   `;
   const params = [];
