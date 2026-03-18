@@ -121,8 +121,13 @@ export const api = {
   // Operator Call Targets
   getOperatorTargets: (params = {}) => request(`/operator-targets?${new URLSearchParams(params)}`),
   createOperatorTarget: (data) => request('/operator-targets', { method: 'POST', body: data }),
+  patchOperatorTarget: (id, data) => request(`/operator-targets/${id}`, { method: 'PATCH', body: data }),
   updateOperatorTarget: (id, data) => request(`/operator-targets/${id}`, { method: 'PUT', body: data }),
   deleteOperatorTarget: (id) => request(`/operator-targets/${id}`, { method: 'DELETE' }),
+  patchInitiativeClient: (id, data) => request(`/operator-targets/client/${id}`, { method: 'PATCH', body: data }),
+  ensureClientOpportunity: (id) => request(`/operator-targets/client/${id}/opportunity`, { method: 'POST', body: {} }),
+  addOpportunityProduct: (oppId, data) => request(`/opportunities/${oppId}/products`, { method: 'POST', body: data }),
+  deleteOpportunityProduct: (oppId, productRowId) => request(`/opportunities/${oppId}/products/${productRowId}`, { method: 'DELETE' }),
 
   // Sales Logs (structured activity logging)
   getSalesLogs: (params = {}) => request(`/sales-logs?${new URLSearchParams(params)}`),
