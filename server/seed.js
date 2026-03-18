@@ -509,6 +509,169 @@ const oppProducts = [
   [O[3], P[10][0],120, 29.00], // Mesa Verde Marinara
   [O[3], P[6][5], 200, 36.00], // Pacific Coast Dinner Rolls
   [O[3], P[7][8], 300, 18.00], // Alpine Shoestring Fries
+  // ─── Opp 5: Noodle House — Full Line Switch [lost] ─────────────────────────
+  [O[4], P[1][0],  80, 0], // Summit Ridge Chicken Breast IQF 6oz
+  [O[4], P[2][1],  40, 0], // Blue Harbor Shrimp 16/20
+  [O[4], P[9][3],  40, 0], // Golden Fields Jasmine Rice
+  [O[4], P[10][3], 20, 0], // Mesa Verde Teriyaki Glaze
+  [O[4], P[10][9], 20, 0], // Mesa Verde Thai Sweet Chili Sauce
+  [O[4], P[0][0],  10, 0], // Kraft Heinz Ketchup
+  [O[4], P[0][7],  10, 0], // Kraft Heinz Yellow Mustard
+  // ─── Opp 6: Schaumburg Conf Ctr — Breakfast [lost] ──────────────────────────
+  [O[5], P[4][0],  80, 0], // American Dairy Heavy Cream
+  [O[5], P[4][2],  70, 0], // American Dairy Unsalted Butter
+  [O[5], P[4][1],  20, 0], // American Dairy Shredded Mozzarella
+  [O[5], P[0][8],  80, 0], // Kraft Heinz Oscar Mayer Bacon
+  [O[5], P[0][5],  60, 0], // Kraft Heinz Philadelphia Cream Cheese
+  [O[5], P[6][6],  50, 0], // Pacific Coast Croissant Butter 3oz
+  [O[5], P[6][5],  30, 0], // Pacific Coast Dinner Roll
+  [O[5], P[6][8],  40, 0], // Pacific Coast English Muffin
+  [O[5], P[7][9],  50, 0], // Alpine Hash Brown Patty
+  // ─── Opp 7: Riverside Hotel — 2026 Renewal [in_process] ────────────────────
+  [O[6], P[1][0], 320, 0], // Summit Ridge Chicken Breast
+  [O[6], P[1][3], 200, 0], // Summit Ridge Beef Strip Loin
+  [O[6], P[2][0], 280, 0], // Blue Harbor Salmon
+  [O[6], P[2][1], 160, 0], // Blue Harbor Shrimp
+  [O[6], P[4][0], 100, 0], // American Dairy Heavy Cream
+  [O[6], P[4][1], 120, 0], // American Dairy Shredded Mozzarella
+  [O[6], P[4][2],  50, 0], // American Dairy Unsalted Butter
+  [O[6], P[5][2],  60, 0], // Heartland Pork Belly
+  [O[6], P[5][0], 120, 0], // Heartland Ribeye
+  [O[6], P[3][0], 180, 0], // Verde Valley Romaine
+  [O[6], P[6][5], 120, 0], // Pacific Coast Dinner Roll
+  [O[6], P[6][0],  80, 0], // Pacific Coast Sourdough
+  [O[6], P[0][2],  80, 0], // Kraft Heinz Ranch
+  [O[6], P[10][0], 80, 0], // Mesa Verde Marinara
+  // ─── Opp 8: Sunrise Senior — Q2 Expansion [in_process] ─────────────────────
+  [O[7], P[1][0], 140, 0], // Summit Ridge Chicken Breast
+  [O[7], P[1][6], 100, 0], // Summit Ridge Ground Turkey
+  [O[7], P[1][5],  80, 0], // Summit Ridge Turkey Breast
+  [O[7], P[2][4],  60, 0], // Blue Harbor Tilapia Fillet
+  [O[7], P[9][0],  80, 0], // Golden Fields Penne
+  [O[7], P[9][3],  80, 0], // Golden Fields Jasmine Rice
+  [O[7], P[3][0],  60, 0], // Verde Valley Romaine
+  [O[7], P[3][5],  60, 0], // Verde Valley Broccoli Crown
+  [O[7], P[4][0],  40, 0], // American Dairy Heavy Cream
+  [O[7], P[4][1],  40, 0], // American Dairy Shredded Mozzarella
+  [O[7], P[4][2],  40, 0], // American Dairy Unsalted Butter
+  [O[7], P[4][3],  20, 0], // American Dairy Sour Cream
+  [O[7], P[6][5],  40, 0], // Pacific Coast Dinner Roll
+  [O[7], P[0][2],  40, 0], // Kraft Heinz Ranch
+  // ─── Opp 9: Café Lumière — Protein Conversion [in_process] ─────────────────
+  [O[8], P[5][0],  80, 0], // Heartland Ribeye Steak 14oz
+  [O[8], P[5][1],  60, 0], // Heartland NY Strip 12oz
+  [O[8], P[5][6],  50, 0], // Heartland Filet Mignon 6oz
+  [O[8], P[5][2],  40, 0], // Heartland Pork Belly
+  [O[8], P[1][0],  80, 0], // Summit Ridge Chicken Breast (secondary)
+  [O[8], P[2][0],  50, 0], // Blue Harbor Salmon (secondary)
+  // ─── Opp 10: Lincoln Elementary Food Contract [in_process] ──────────────────
+  [O[9], P[1][0], 160, 0], // Summit Ridge Chicken Breast
+  [O[9], P[1][2], 120, 0], // Summit Ridge Ground Beef
+  [O[9], P[1][6],  80, 0], // Summit Ridge Ground Turkey
+  [O[9], P[9][0], 100, 0], // Golden Fields Penne
+  [O[9], P[9][3],  80, 0], // Golden Fields Jasmine Rice
+  [O[9], P[9][1],  80, 0], // Golden Fields Elbow Macaroni
+  [O[9], P[9][7],  60, 0], // Golden Fields All-Purpose Flour
+  [O[9], P[3][0],  60, 0], // Verde Valley Romaine
+  [O[9], P[3][5],  50, 0], // Verde Valley Broccoli Crown
+  [O[9], P[3][2],  40, 0], // Verde Valley Yellow Onions
+  [O[9], P[6][5],  60, 0], // Pacific Coast Dinner Roll
+  [O[9], P[13][8], 60, 0], // Sunrise Bakery Hamburger Bun
+  // ─── Opp 11: Grant Park Inn — F&B Agreement [in_process] ────────────────────
+  [O[10], P[1][0], 300, 0], // Summit Ridge Chicken Breast
+  [O[10], P[1][3], 200, 0], // Summit Ridge Beef Strip Loin
+  [O[10], P[2][0], 240, 0], // Blue Harbor Salmon
+  [O[10], P[2][1], 120, 0], // Blue Harbor Shrimp
+  [O[10], P[4][0], 100, 0], // American Dairy Heavy Cream
+  [O[10], P[4][1], 100, 0], // American Dairy Shredded Mozzarella
+  [O[10], P[4][2],  80, 0], // American Dairy Unsalted Butter
+  [O[10], P[5][0], 150, 0], // Heartland Ribeye
+  [O[10], P[3][0], 100, 0], // Verde Valley Romaine
+  [O[10], P[6][0],  80, 0], // Pacific Coast Sourdough
+  [O[10], P[6][2],  80, 0], // Pacific Coast Ciabatta Roll
+  [O[10], P[0][2],  60, 0], // Kraft Heinz Ranch
+  [O[10], P[0][5],  60, 0], // Kraft Heinz Philadelphia Cream Cheese
+  [O[10], P[10][0], 50, 0], // Mesa Verde Marinara
+  // ─── Opp 12: Holy Smokes BBQ — Pilsen Launch [planning] ────────────────────
+  [O[11], P[5][5],  60, 0], // Heartland Beef Brisket Packer Trim
+  [O[11], P[5][3],  60, 0], // Heartland Baby Back Ribs
+  [O[11], P[5][4],  50, 0], // Heartland Pork Shoulder
+  [O[11], P[1][7],  40, 0], // Summit Ridge Beef Short Rib
+  [O[11], P[1][4],  15, 0], // Summit Ridge Chicken Wings
+  [O[11], P[12][6], 30, 0], // Rocky Mountain Meats Smoked Sausage
+  [O[11], P[0][6],  25, 0], // Kraft Heinz BBQ Sauce
+  // ─── Opp 13: Elmhurst Rehab — Low-Sodium Trial [planning] ──────────────────
+  [O[12], P[4][0],  60, 0], // American Dairy Heavy Cream
+  [O[12], P[4][1],  50, 0], // American Dairy Shredded Mozzarella
+  [O[12], P[4][2],  50, 0], // American Dairy Unsalted Butter
+  [O[12], P[4][6],  40, 0], // American Dairy Greek Yogurt
+  [O[12], P[4][3],  30, 0], // American Dairy Sour Cream
+  [O[12], P[1][6],  50, 0], // Summit Ridge Ground Turkey
+  [O[12], P[1][5],  40, 0], // Summit Ridge Turkey Breast
+  // ─── Opp 14: Taste of Elegance — Premium Supply [planning] ─────────────────
+  [O[13], P[2][0], 100, 0], // Blue Harbor Salmon
+  [O[13], P[2][1],  80, 0], // Blue Harbor Shrimp
+  [O[13], P[2][3],  40, 0], // Blue Harbor Sea Scallop
+  [O[13], P[2][7],  40, 0], // Blue Harbor Lobster Tail
+  [O[13], P[5][6], 100, 0], // Heartland Filet Mignon
+  [O[13], P[5][0],  80, 0], // Heartland Ribeye
+  [O[13], P[5][7],  60, 0], // Heartland Rack of Lamb
+  [O[13], P[4][0],  60, 0], // American Dairy Heavy Cream
+  [O[13], P[11][7], 40, 0], // Olympia Burrata Fresh
+  [O[13], P[11][4], 40, 0], // Olympia Brie Wheel
+  [O[13], P[17][0], 40, 0], // Colonial Pastry NY Cheesecake
+  // ─── Opp 15: Antler & Oak — USDA Prime Upsell [planning] ────────────────────
+  [O[14], P[5][0], 120, 0], // Heartland Ribeye
+  [O[14], P[5][1], 100, 0], // Heartland NY Strip
+  [O[14], P[5][6],  80, 0], // Heartland Filet Mignon
+  [O[14], P[1][3],  80, 0], // Summit Ridge Beef Strip Loin
+  [O[14], P[1][7],  40, 0], // Summit Ridge Beef Short Rib
+  [O[14], P[2][0],  30, 0], // Blue Harbor Salmon
+  // ─── Opp 16: Northshore District — RFP [planning] ───────────────────────────
+  [O[15], P[1][0], 800, 0], // Summit Ridge Chicken Breast
+  [O[15], P[1][2], 600, 0], // Summit Ridge Ground Beef
+  [O[15], P[1][6], 400, 0], // Summit Ridge Ground Turkey
+  [O[15], P[9][0], 500, 0], // Golden Fields Penne
+  [O[15], P[9][3], 400, 0], // Golden Fields Jasmine Rice
+  [O[15], P[9][1], 400, 0], // Golden Fields Elbow Macaroni
+  [O[15], P[9][7], 300, 0], // Golden Fields All-Purpose Flour
+  [O[15], P[3][0], 300, 0], // Verde Valley Romaine
+  [O[15], P[3][5], 200, 0], // Verde Valley Broccoli Crown
+  [O[15], P[3][1], 200, 0], // Verde Valley Russet Potatoes
+  [O[15], P[3][2], 200, 0], // Verde Valley Yellow Onions
+  [O[15], P[7][7], 200, 0], // Alpine Chicken Nuggets IQF
+  [O[15], P[7][0], 200, 0], // Alpine Mac & Cheese Cup
+  [O[15], P[7][8], 200, 0], // Alpine Shoestring Fries
+  [O[15], P[6][5], 300, 0], // Pacific Coast Dinner Roll
+  [O[15], P[13][8],300, 0], // Sunrise Bakery Hamburger Bun
+  [O[15], P[0][0], 100, 0], // Kraft Heinz Ketchup
+  [O[15], P[0][2], 100, 0], // Kraft Heinz Ranch
+  [O[15], P[4][1], 100, 0], // American Dairy Shredded Mozzarella
+  // ─── Opp 17: Rush Medical Center — Qualification [planning] ─────────────────
+  [O[16], P[1][0],1200, 0], // Summit Ridge Chicken Breast
+  [O[16], P[1][6], 800, 0], // Summit Ridge Ground Turkey
+  [O[16], P[1][5], 600, 0], // Summit Ridge Turkey Breast
+  [O[16], P[1][2], 600, 0], // Summit Ridge Ground Beef
+  [O[16], P[2][4], 400, 0], // Blue Harbor Tilapia Fillet
+  [O[16], P[9][0], 600, 0], // Golden Fields Penne
+  [O[16], P[9][3], 600, 0], // Golden Fields Jasmine Rice
+  [O[16], P[9][4], 400, 0], // Golden Fields Basmati Rice
+  [O[16], P[9][7], 300, 0], // Golden Fields All-Purpose Flour
+  [O[16], P[18][1],200, 0], // Great Lakes Green Beans Fresh
+  [O[16], P[18][3],200, 0], // Great Lakes Butternut Squash Cubed
+  [O[16], P[3][0], 300, 0], // Verde Valley Romaine
+  [O[16], P[3][5], 300, 0], // Verde Valley Broccoli Crown
+  [O[16], P[4][0], 200, 0], // American Dairy Heavy Cream
+  [O[16], P[4][1], 200, 0], // American Dairy Shredded Mozzarella
+  [O[16], P[4][3], 200, 0], // American Dairy Sour Cream
+  [O[16], P[4][6], 200, 0], // American Dairy Greek Yogurt
+  [O[16], P[7][7], 200, 0], // Alpine Chicken Nuggets IQF
+  [O[16], P[7][0], 200, 0], // Alpine Mac & Cheese Cup
+  [O[16], P[6][5], 300, 0], // Pacific Coast Dinner Roll
+  [O[16], P[13][8],200, 0], // Sunrise Bakery Hamburger Bun
+  [O[16], P[0][0], 200, 0], // Kraft Heinz Ketchup
+  [O[16], P[0][2], 200, 0], // Kraft Heinz Ranch
+  [O[16], P[10][0],200, 0], // Mesa Verde Marinara
 ];
 oppProducts.forEach(r => insertOP.run(...r));
 console.log(`✓ ${oppProducts.length} opportunity-product links (cases sold data)`);
@@ -1003,6 +1166,24 @@ console.log(`✓ ${octCount} operator call targets with manufacturer client link
 const O17 = insertOpp.run(A[6], null,  'Lakeshore Grill — Heartland Protein Switch', 'won',       195, '2026-02-28', 'Switched from Sysco proteins to full Heartland Meat line.').lastInsertRowid;
 const O18 = insertOpp.run(A[4], null,  'Holy Smokes BBQ — KH Sauce Program',         'won',        88, '2026-01-31', 'KH condiment and sauce program across all locations.').lastInsertRowid;
 const O19 = insertOpp.run(A[1], null,  'Antler & Oak — Heartland Beef Upgrade',      'in_process', 390, '2026-03-25', 'Upgrading to Heartland USDA Prime beef program.').lastInsertRowid;
+// Products for O17/O18/O19
+[
+  [O17, P[5][0],  50, 0], // Heartland Ribeye Steak
+  [O17, P[5][1],  45, 0], // Heartland NY Strip
+  [O17, P[5][5],  40, 0], // Heartland Beef Brisket
+  [O17, P[5][2],  30, 0], // Heartland Pork Belly
+  [O17, P[5][4],  30, 0], // Heartland Pork Shoulder
+  [O18, P[0][6],  30, 0], // Kraft Heinz BBQ Sauce Hickory
+  [O18, P[0][0],  20, 0], // Kraft Heinz Ketchup
+  [O18, P[0][1],  10, 0], // Kraft Heinz Heinz 57 Steak Sauce
+  [O18, P[0][7],  20, 0], // Kraft Heinz Yellow Mustard
+  [O18, P[0][2],   8, 0], // Kraft Heinz Ranch
+  [O19, P[5][0], 120, 0], // Heartland Ribeye
+  [O19, P[5][1], 100, 0], // Heartland NY Strip
+  [O19, P[5][6],  80, 0], // Heartland Filet Mignon
+  [O19, P[5][2],  30, 0], // Heartland Pork Belly
+  [O19, P[1][7],  60, 0], // Summit Ridge Beef Short Rib
+].forEach(r => insertOP.run(...r));
 
 // [repIdx, mfrIdx, year, qtr, operator_name, due_date, notes, [[clientName, clientOrder, oppId|null], ...]]
 // oppId here is an ACTUAL rowid (not an O[] index) — use null or O17/O18/O19

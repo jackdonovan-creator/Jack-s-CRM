@@ -222,7 +222,20 @@ router.post('/:id/products', (req, res) => {
 
 // PUT update product stage + loss_reason — recomputes the parent opportunity stage
 router.put('/:id/products/:productId', (req, res) => {
-  const { stage, loss_reason } = req.body;
+  const { stage, loss_reason, quantity } = req.body;
+
+  // Quantity-only update
+  if (quantity !== undefined && stage === undefined) {
+    const qty = parseInt(quantity, 10);
+    if (isNaN(qty) || qty < 0) return res.status(400).json({ error: 'Invalid quantity' });
+    db.prepare('UPDATE opportunity_products SET quantity = ? WHERE opportunity_id = ? AND id = ?')
+      .run(qty, req.params.id, req.params.productId);
+    // Recompute annual_cases from sum of product quantities
+    const { total } = db.prepare('SELECT COALESCE(SUM(quantity),0) as total FROM opportunity_products WHERE opportunity_id = ?').get(req.params.id);
+    db.prepare(`UPDATE opportunities SET annual_cases = ?, updated_at = datetime('now') WHERE id = ?`).run(total, req.params.id);
+    return res.json({ success: true, annual_cases: total });
+  }
+
   const allowed = ['planning', 'in_process', 'won', 'lost'];
   if (!allowed.includes(stage)) return res.status(400).json({ error: 'Invalid stage' });
 
@@ -232,8 +245,7 @@ router.put('/:id/products/:productId', (req, res) => {
   db.prepare('UPDATE opportunity_products SET stage = ?, loss_reason = ? WHERE opportunity_id = ? AND id = ?')
     .run(stage, resolvedLossReason, req.params.id, req.params.productId);
 
-  // Recompute opportunity stage from product stages:
-  // any won → won; else any in_process → in_process; else all lost → lost; else planning
+  // Recompute opportunity stage from product stages
   const rows = db.prepare('SELECT stage FROM opportunity_products WHERE opportunity_id = ?').all(req.params.id);
   let derivedStage = 'planning';
   if (rows.some(r => r.stage === 'won'))            derivedStage = 'won';

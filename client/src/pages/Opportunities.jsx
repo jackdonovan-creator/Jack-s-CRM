@@ -94,20 +94,15 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
   );
 }
 
-// ── Per-SKU stage + loss reason row ────────────────────────────────────────
+// ── Per-SKU stage + quantity + loss reason row ──────────────────────────────
 function ProductStageRow({ oppId, product, onUpdated }) {
   const [stage, setStage] = useState(product.stage || 'planning');
   const [lossReason, setLossReason] = useState(product.loss_reason || '');
+  const [qty, setQty] = useState(String(product.quantity || 0));
+  const [editingQty, setEditingQty] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const STAGE_PILL = {
-    planning:   'bg-blue-100 text-blue-700',
-    in_process: 'bg-yellow-100 text-yellow-700',
-    won:        'bg-green-100 text-green-700',
-    lost:       'bg-red-100 text-red-700',
-  };
-
-  async function save(newStage, newReason) {
+  async function saveStage(newStage, newReason) {
     setSaving(true);
     try {
       await api.updateOpportunityProduct(oppId, product.id, { stage: newStage, loss_reason: newReason || null });
@@ -115,34 +110,72 @@ function ProductStageRow({ oppId, product, onUpdated }) {
     } finally { setSaving(false); }
   }
 
+  async function saveQty() {
+    const parsed = parseInt(qty, 10);
+    if (isNaN(parsed) || parsed < 0) { setQty(String(product.quantity || 0)); setEditingQty(false); return; }
+    setSaving(true);
+    try {
+      await api.updateOpportunityProduct(oppId, product.id, { quantity: parsed });
+      onUpdated();
+    } finally { setSaving(false); setEditingQty(false); }
+  }
+
   function handleStageChange(e) {
     const s = e.target.value;
     setStage(s);
-    if (s !== 'lost') {
-      setLossReason('');
-      save(s, null);
-    }
-    // If switching to lost, wait for loss reason selection
+    if (s !== 'lost') { setLossReason(''); saveStage(s, null); }
   }
 
   function handleLossReasonChange(e) {
     const r = e.target.value;
     setLossReason(r);
-    save('lost', r);
+    saveStage('lost', r);
   }
 
+  const rowColor = stage === 'won' ? 'border-green-200 bg-green-50'
+                 : stage === 'lost' ? 'border-red-200 bg-red-50'
+                 : 'border-gray-200 bg-gray-50';
+
   return (
-    <div className={`rounded-lg border px-3 py-2 ${saving ? 'opacity-60' : ''} ${stage === 'won' ? 'border-green-200 bg-green-50' : stage === 'lost' ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-gray-50'}`}>
-      <div className="flex items-start justify-between gap-2 flex-wrap">
+    <div className={`rounded-lg border px-3 py-2 ${saving ? 'opacity-60' : ''} ${rowColor}`}>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        {/* Product name + manufacturer */}
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium text-gray-800 truncate">{product.product_name}</div>
-          <div className="text-xs text-gray-400 mt-0.5 flex gap-2">
+          <div className="text-xs text-gray-400 mt-0.5">
             {product.manufacturer_name && <span>{product.manufacturer_name}</span>}
-            {product.pack_size && <span>· {product.pack_size}</span>}
-            {product.quantity > 0 && <span>· {Number(product.quantity).toLocaleString()} cs</span>}
+            {product.pack_size && <span> · {product.pack_size}</span>}
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+
+        {/* Inline quantity edit */}
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {editingQty ? (
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={qty}
+              autoFocus
+              className="w-20 text-right text-xs border border-brand-400 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-brand-400"
+              onChange={e => setQty(e.target.value)}
+              onBlur={saveQty}
+              onKeyDown={e => { if (e.key === 'Enter') saveQty(); if (e.key === 'Escape') { setQty(String(product.quantity || 0)); setEditingQty(false); } }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="text-xs tabular-nums text-gray-700 font-medium bg-white border border-gray-200 rounded px-2 py-1 hover:border-brand-400 hover:text-brand-700 transition-colors min-w-[4rem] text-right"
+              onClick={() => setEditingQty(true)}
+              title="Click to edit cases"
+            >
+              {Number(qty).toLocaleString()} cs
+            </button>
+          )}
+        </div>
+
+        {/* Stage select */}
+        <div className="flex items-center gap-2 flex-shrink-0">
           <select
             className="text-xs border border-gray-300 rounded px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-brand-400"
             value={stage}
@@ -209,6 +242,13 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
 
   const products = full?.products || [];
   const totalCases = products.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+
+  // Keep annual_cases in sync with SKU total whenever products change
+  useEffect(() => {
+    if (totalCases > 0 && String(totalCases) !== form.annual_cases) {
+      setForm(f => ({ ...f, annual_cases: String(totalCases) }));
+    }
+  }, [totalCases]);
 
   const filteredProducts = pickMfr
     ? allProducts.filter(p => String(p.manufacturer_id) === pickMfr)
