@@ -161,6 +161,7 @@ export default function Dashboard() {
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
                       <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-56">Manufacturer</th>
+                      <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Initiative</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
@@ -179,30 +180,30 @@ export default function Dashboard() {
                       return (
                         <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
                           <td className="px-4 py-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
-                                {isKH && <span className="text-amber-500">★</span>}
-                                <Link
-                                  to={`/operator-targets/${m.id}?${targetParams}`}
-                                  className={`font-bold hover:underline ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
-                                >
-                                  {m.name}
-                                </Link>
-                              </div>
-                              {m.has_targets > 0 && (() => {
-                                const all = m.targets_resolved === m.has_targets;
-                                const some = m.targets_resolved > 0;
-                                const color = all  ? 'bg-green-100 text-green-700 ring-1 ring-green-300'
-                                            : some ? 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-300'
-                                                   : 'bg-red-100 text-red-600 ring-1 ring-red-300';
-                                const tip = `${m.has_targets} initiative${m.has_targets !== 1 ? 's' : ''} this quarter · ${m.targets_resolved} resolved (won/lost)`;
-                                return (
-                                  <span title={tip} className={`text-xs px-1.5 py-0.5 rounded-full font-medium cursor-default ${color}`}>
-                                    {m.has_targets}
-                                  </span>
-                                );
-                              })()}
+                            <div className="flex items-center gap-1.5">
+                              {isKH && <span className="text-amber-500">★</span>}
+                              <Link
+                                to={`/operator-targets/${m.id}?${targetParams}`}
+                                className={`font-bold hover:underline ${isKH ? 'text-amber-900 hover:text-amber-700' : 'text-gray-900 hover:text-brand-600'}`}
+                              >
+                                {m.name}
+                              </Link>
                             </div>
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            {m.has_targets > 0 && (() => {
+                              const all = m.targets_resolved === m.has_targets;
+                              const some = m.targets_resolved > 0;
+                              const color = all  ? 'bg-green-100 text-green-700 ring-1 ring-green-300'
+                                          : some ? 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-300'
+                                                 : 'bg-red-100 text-red-600 ring-1 ring-red-300';
+                              const tip = `${m.has_targets} initiative${m.has_targets !== 1 ? 's' : ''} this quarter · ${m.targets_resolved} resolved (won/lost)`;
+                              return (
+                                <span title={tip} className={`text-xs px-1.5 py-0.5 rounded-full font-medium cursor-default ${color}`}>
+                                  {m.has_targets}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="px-3 py-3 text-center">
                             <span className={`text-xs px-2 py-0.5 rounded-full ${TIER_COLORS[m.tier] || 'bg-gray-100 text-gray-500'}`}>
