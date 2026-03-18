@@ -12,6 +12,7 @@ router.get('/', (req, res) => {
   let query = `
     SELECT o.*,
       a.name as account_name,
+      d.name as distributor_name,
       c.first_name || ' ' || c.last_name as contact_name,
       (
         SELECT GROUP_CONCAT(c2.client_name, '||')
@@ -25,6 +26,7 @@ router.get('/', (req, res) => {
       ) as client_names
     FROM opportunities o
     LEFT JOIN accounts a ON a.id = o.account_id
+    LEFT JOIN distributors d ON d.id = a.distributor_id
     LEFT JOIN contacts c ON c.id = o.contact_id
     WHERE 1=1
   `;
@@ -107,7 +109,7 @@ router.get('/:id', (req, res) => {
   if (!opp) return res.status(404).json({ error: 'Opportunity not found' });
 
   opp.products = db.prepare(`
-    SELECT op.*, p.name as product_name, p.category, p.unit,
+    SELECT op.*, p.name as product_name, p.category, p.unit, p.pack_size,
       p.manufacturer_id, m.name as manufacturer_name
     FROM opportunity_products op
     JOIN products p ON p.id = op.product_id
@@ -210,14 +212,17 @@ router.post('/:id/products', (req, res) => {
   res.json({ success: true });
 });
 
-// PUT update product stage — recomputes the parent opportunity stage
+// PUT update product stage + loss_reason — recomputes the parent opportunity stage
 router.put('/:id/products/:productId', (req, res) => {
-  const { stage } = req.body;
+  const { stage, loss_reason } = req.body;
   const allowed = ['planning', 'in_process', 'won', 'lost'];
   if (!allowed.includes(stage)) return res.status(400).json({ error: 'Invalid stage' });
 
-  db.prepare('UPDATE opportunity_products SET stage = ? WHERE opportunity_id = ? AND id = ?')
-    .run(stage, req.params.id, req.params.productId);
+  const LOSS_REASONS = ['price', 'quality', 'distribution'];
+  const resolvedLossReason = stage === 'lost' && LOSS_REASONS.includes(loss_reason) ? loss_reason : null;
+
+  db.prepare('UPDATE opportunity_products SET stage = ?, loss_reason = ? WHERE opportunity_id = ? AND id = ?')
+    .run(stage, resolvedLossReason, req.params.id, req.params.productId);
 
   // Recompute opportunity stage from product stages:
   // any won → won; else any in_process → in_process; else all lost → lost; else planning

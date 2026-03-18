@@ -88,14 +88,15 @@ router.post('/', (req, res) => {
       for (const p of (client.products || [])) {
         if (!p.product_name?.trim()) continue;
         db.prepare(`
-          INSERT INTO sales_log_products (client_id, product_id, product_name, result, weekly_volume)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO sales_log_products (client_id, product_id, product_name, result, weekly_volume, loss_reason)
+          VALUES (?, ?, ?, ?, ?, ?)
         `).run(
           clientId,
           p.product_id || null,
           p.product_name.trim(),
           p.result || 'pending',
           p.weekly_volume !== '' && p.weekly_volume != null ? Number(p.weekly_volume) : null,
+          p.result === 'no_sale' && p.loss_reason ? p.loss_reason : null,
         );
       }
     }

@@ -476,6 +476,25 @@ try {
   }
 } catch (e) { console.error('products.pack_size migration:', e.message); }
 
+// Add stage and loss_reason to opportunity_products if missing
+try {
+  const opCols = db.prepare('PRAGMA table_info(opportunity_products)').all().map(c => c.name);
+  if (!opCols.includes('stage')) {
+    db.exec(`ALTER TABLE opportunity_products ADD COLUMN stage TEXT NOT NULL DEFAULT 'planning'`);
+  }
+  if (!opCols.includes('loss_reason')) {
+    db.exec(`ALTER TABLE opportunity_products ADD COLUMN loss_reason TEXT`);
+  }
+} catch (e) { console.error('opportunity_products migration:', e.message); }
+
+// Add loss_reason to sales_log_products if missing
+try {
+  const slpCols = db.prepare('PRAGMA table_info(sales_log_products)').all().map(c => c.name);
+  if (!slpCols.includes('loss_reason')) {
+    db.exec(`ALTER TABLE sales_log_products ADD COLUMN loss_reason TEXT`);
+  }
+} catch (e) { console.error('sales_log_products.loss_reason migration:', e.message); }
+
 // Add goal column to campaigns if missing
 try {
   const campCols = db.prepare('PRAGMA table_info(campaigns)').all().map(c => c.name);

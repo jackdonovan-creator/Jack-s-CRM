@@ -9,6 +9,8 @@ const STAGES = ['planning', 'in_process', 'won', 'lost'];
 const STAGE_LABELS = {
   planning: 'Planning', in_process: 'In Process', won: 'Won', lost: 'Lost',
 };
+const LOSS_REASONS = ['price', 'quality', 'distribution'];
+const LOSS_REASON_LABELS = { price: 'Price', quality: 'Quality', distribution: 'Distribution' };
 const STAGE_COLORS = {
   planning:   'border-l-blue-400 bg-blue-50',
   in_process: 'border-l-yellow-400 bg-yellow-50',
@@ -92,8 +94,85 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
   );
 }
 
+// ── Per-SKU stage + loss reason row ────────────────────────────────────────
+function ProductStageRow({ oppId, product, onUpdated }) {
+  const [stage, setStage] = useState(product.stage || 'planning');
+  const [lossReason, setLossReason] = useState(product.loss_reason || '');
+  const [saving, setSaving] = useState(false);
+
+  const STAGE_PILL = {
+    planning:   'bg-blue-100 text-blue-700',
+    in_process: 'bg-yellow-100 text-yellow-700',
+    won:        'bg-green-100 text-green-700',
+    lost:       'bg-red-100 text-red-700',
+  };
+
+  async function save(newStage, newReason) {
+    setSaving(true);
+    try {
+      await api.updateOpportunityProduct(oppId, product.id, { stage: newStage, loss_reason: newReason || null });
+      onUpdated();
+    } finally { setSaving(false); }
+  }
+
+  function handleStageChange(e) {
+    const s = e.target.value;
+    setStage(s);
+    if (s !== 'lost') {
+      setLossReason('');
+      save(s, null);
+    }
+    // If switching to lost, wait for loss reason selection
+  }
+
+  function handleLossReasonChange(e) {
+    const r = e.target.value;
+    setLossReason(r);
+    save('lost', r);
+  }
+
+  return (
+    <div className={`rounded-lg border px-3 py-2 ${saving ? 'opacity-60' : ''} ${stage === 'won' ? 'border-green-200 bg-green-50' : stage === 'lost' ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-gray-50'}`}>
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium text-gray-800 truncate">{product.product_name}</div>
+          <div className="text-xs text-gray-400 mt-0.5 flex gap-2">
+            {product.manufacturer_name && <span>{product.manufacturer_name}</span>}
+            {product.pack_size && <span>· {product.pack_size}</span>}
+            {product.quantity > 0 && <span>· {Number(product.quantity).toLocaleString()} cs</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+          <select
+            className="text-xs border border-gray-300 rounded px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-brand-400"
+            value={stage}
+            onChange={handleStageChange}
+            disabled={saving}
+          >
+            {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+          </select>
+          {stage === 'lost' && (
+            <select
+              className="text-xs border border-red-300 rounded px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-red-400"
+              value={lossReason}
+              onChange={handleLossReasonChange}
+              disabled={saving}
+            >
+              <option value="">— Reason —</option>
+              {LOSS_REASONS.map(r => <option key={r} value={r}>{LOSS_REASON_LABELS[r]}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+      {stage === 'lost' && lossReason && (
+        <div className="mt-1 text-xs text-red-600 font-medium">Lost: {LOSS_REASON_LABELS[lossReason]}</div>
+      )}
+    </div>
+  );
+}
+
 // ── Rich edit modal: fields on the left, products-by-client on the right ───────
-function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel }) {
+function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onProductUpdated }) {
   const [form, setForm] = useState({
     title:        opp.title        || '',
     account_id:   opp.account_id   || '',
@@ -105,19 +184,8 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel }) {
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
 
-  // Group products by manufacturer name for the right-hand panel
-  const productsByMfr = {};
-  const unmatched = [];
-  (full?.products || []).forEach(p => {
-    if (p.manufacturer_name) {
-      (productsByMfr[p.manufacturer_name] = productsByMfr[p.manufacturer_name] || []).push(p);
-    } else {
-      unmatched.push(p);
-    }
-  });
-
-  const clients     = full?.clients || [];
-  const totalCases  = (full?.products || []).reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+  const products = full?.products || [];
+  const totalCases = products.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
 
   return (
     <form onSubmit={e => {
@@ -173,62 +241,27 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel }) {
           </div>
         </div>
 
-        {/* ── Right: clients & products ─────────────────────────────────── */}
+        {/* ── Right: SKU win/loss panel ──────────────────────────────────── */}
         <div>
           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-            Clients &amp; Products
+            SKU Results
           </div>
-
           {!full ? (
             <div className="text-sm text-gray-400 py-4 text-center">Loading…</div>
-          ) : clients.length === 0 && (full.products || []).length === 0 ? (
-            <div className="text-sm text-gray-400 py-4 text-center">No clients or products linked.</div>
+          ) : products.length === 0 ? (
+            <div className="text-sm text-gray-400 py-4 text-center">No products linked to this opportunity.</div>
           ) : (
             <div className="space-y-2">
-              {/* One card per client */}
-              {clients.map(client => {
-                const prods = productsByMfr[client.client_name] || [];
-                return (
-                  <div key={client.id} className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                    <div className="text-sm font-semibold text-gray-800 mb-1">{client.client_name}</div>
-                    {prods.length > 0 ? (
-                      <ul className="space-y-0.5">
-                        {prods.map(p => (
-                          <li key={p.id} className="flex justify-between text-xs text-gray-600">
-                            <span>{p.product_name}</span>
-                            <span className="text-gray-400 ml-4 shrink-0">
-                              {p.quantity ? `${Number(p.quantity).toLocaleString()} cs` : '—'}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-xs text-gray-400">No products linked</p>
-                    )}
-                  </div>
-                );
-              })}
-
-              {/* Products not matched to any listed client */}
-              {unmatched.length > 0 && (
-                <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                  <div className="text-sm font-semibold text-gray-800 mb-1">Other Products</div>
-                  <ul className="space-y-0.5">
-                    {unmatched.map(p => (
-                      <li key={p.id} className="flex justify-between text-xs text-gray-600">
-                        <span>{p.product_name}</span>
-                        <span className="text-gray-400 ml-4 shrink-0">
-                          {p.quantity ? `${Number(p.quantity).toLocaleString()} cs` : '—'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Total cases row */}
+              {products.map(p => (
+                <ProductStageRow
+                  key={p.id}
+                  oppId={opp.id}
+                  product={p}
+                  onUpdated={onProductUpdated}
+                />
+              ))}
               {totalCases > 0 && (
-                <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex justify-between items-center">
+                <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex justify-between items-center mt-3">
                   <span className="text-xs font-semibold text-brand-700 uppercase tracking-wide">Total Cases</span>
                   <span className="text-sm font-bold text-brand-900">{Number(totalCases).toLocaleString()}</span>
                 </div>
@@ -453,6 +486,7 @@ export default function Opportunities() {
                     <Th field="created_at"   label="Date Created" />
                     <Th field="title"        label="Opportunity" />
                     <Th field="account_name" label="Account" />
+                    <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide text-left">Distributor</th>
                     <Th field="stage"        label="Stage" />
                     <Th field="annual_cases" label="Annual Cases" align="right" />
                     <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Clients</th>
@@ -478,6 +512,11 @@ export default function Opportunities() {
                         {/* Account */}
                         <td className="px-4 py-3">
                           <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
+                        </td>
+
+                        {/* Distributor */}
+                        <td className="px-4 py-3 text-gray-500 text-sm">
+                          {o.distributor_name || <span className="text-gray-300">—</span>}
                         </td>
 
                         {/* Stage — inline editable */}
@@ -579,6 +618,11 @@ export default function Opportunities() {
             contacts={contacts}
             onSubmit={handleUpdate}
             onCancel={closeEdit}
+            onProductUpdated={async () => {
+              const full = await api.getOpportunity(editing.id);
+              setEditingFull(full);
+              load();
+            }}
           />
         </Modal>
       )}
