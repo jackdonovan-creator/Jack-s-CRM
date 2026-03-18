@@ -9,20 +9,16 @@ const UNITS = ['case', 'bag', 'box', 'jug', 'lb', 'each', 'pallet', 'drum'];
 function ProductForm({ initial = {}, manufacturers = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
     name: '', category: 'Poultry', sku: '', description: '', unit: 'case',
-    list_price: '', cost: '', active: true, manufacturer_id: '',
+    pack_size: '', active: true, manufacturer_id: '',
     ...initial,
     manufacturer_id: initial.manufacturer_id || '',
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+
   return (
     <form onSubmit={e => {
       e.preventDefault();
-      onSubmit({
-        ...form,
-        list_price: form.list_price ? parseFloat(form.list_price) : null,
-        cost: form.cost ? parseFloat(form.cost) : null,
-        manufacturer_id: form.manufacturer_id || null,
-      });
+      onSubmit({ ...form, manufacturer_id: form.manufacturer_id || null });
     }} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2">
@@ -30,9 +26,9 @@ function ProductForm({ initial = {}, manufacturers = [], onSubmit, onCancel }) {
           <input className="input" value={form.name} onChange={set('name')} required />
         </div>
         <div>
-          <label className="label">Manufacturer</label>
-          <select className="input" value={form.manufacturer_id} onChange={set('manufacturer_id')}>
-            <option value="">— No manufacturer —</option>
+          <label className="label">Manufacturer *</label>
+          <select className="input" value={form.manufacturer_id} onChange={set('manufacturer_id')} required>
+            <option value="">— Select manufacturer —</option>
             {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </div>
@@ -44,7 +40,11 @@ function ProductForm({ initial = {}, manufacturers = [], onSubmit, onCancel }) {
         </div>
         <div>
           <label className="label">SKU</label>
-          <input className="input" value={form.sku || ''} onChange={set('sku')} />
+          <input className="input" value={form.sku || ''} onChange={set('sku')} placeholder="e.g. ABC-1234" />
+        </div>
+        <div>
+          <label className="label">Pack Size</label>
+          <input className="input" value={form.pack_size || ''} onChange={set('pack_size')} placeholder="e.g. 6/1 gal, 4/5 lb, 24 ct" />
         </div>
         <div>
           <label className="label">Unit</label>
@@ -55,14 +55,6 @@ function ProductForm({ initial = {}, manufacturers = [], onSubmit, onCancel }) {
         <div className="col-span-2">
           <label className="label">Description</label>
           <textarea className="input" rows={2} value={form.description || ''} onChange={set('description')} />
-        </div>
-        <div>
-          <label className="label">List Price ($)</label>
-          <input className="input" type="number" min="0" step="0.01" value={form.list_price || ''} onChange={set('list_price')} />
-        </div>
-        <div>
-          <label className="label">Cost ($)</label>
-          <input className="input" type="number" min="0" step="0.01" value={form.cost || ''} onChange={set('cost')} />
         </div>
         <div className="flex items-center gap-2">
           <input type="checkbox" id="active" checked={!!form.active}
@@ -96,8 +88,7 @@ export default function Products() {
     if (search) params.search = search;
     if (filterCategory) params.category = filterCategory;
     if (filterMfr) params.manufacturer_id = filterMfr;
-    const data = await api.getProducts(params);
-    setProducts(data);
+    setProducts(await api.getProducts(params));
     setLoading(false);
   };
 
@@ -121,25 +112,22 @@ export default function Products() {
     load();
   };
 
-  const fmt = (n) => n != null ? `$${Number(n).toFixed(2)}` : '—';
-  const margin = (p) => {
-    if (!p.list_price || !p.cost) return '—';
-    return `${Math.round(((p.list_price - p.cost) / p.list_price) * 100)}%`;
-  };
-
   // Group by manufacturer
-  const byCategory = {};
+  const byMfr = {};
   products.forEach(p => {
     const key = p.manufacturer_name || 'Unassigned';
-    if (!byCategory[key]) byCategory[key] = [];
-    byCategory[key].push(p);
+    if (!byMfr[key]) byMfr[key] = [];
+    byMfr[key].push(p);
   });
 
   return (
     <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Products</h1>
-        <p className="text-gray-500 text-sm">{products.length} active products</p>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Products</h1>
+          <p className="text-gray-500 text-sm">{products.length} active products</p>
+        </div>
+        <button className="btn-primary" onClick={() => setShowForm(true)}>+ Add Product</button>
       </div>
 
       <div className="flex flex-wrap gap-3 mb-5">
@@ -157,12 +145,13 @@ export default function Products() {
       {loading ? (
         <div className="p-8 text-center text-gray-500">Loading...</div>
       ) : products.length === 0 ? (
-        <EmptyState icon="📦" title="No products found" description="No products match the current filters." />
+        <EmptyState icon="📦" title="No products found" description="No products match the current filters."
+          action={<button className="btn-primary" onClick={() => setShowForm(true)}>+ Add Product</button>} />
       ) : (
         <div className="space-y-4">
-          {Object.entries(byCategory).sort(([a], [b]) => a.localeCompare(b)).map(([mfrName, prods]) => (
+          {Object.entries(byMfr).sort(([a], [b]) => a.localeCompare(b)).map(([mfrName, prods]) => (
             <div key={mfrName} className="card overflow-hidden">
-              <div className="bg-gray-50 px-4 py-2 border-b border-gray-200">
+              <div className="bg-gray-50 px-4 py-2 border-b border-gray-200 flex items-center justify-between">
                 <h3 className="font-semibold text-gray-700 text-sm">🏭 {mfrName} <span className="font-normal text-gray-400">({prods.length} products)</span></h3>
               </div>
               <table className="w-full text-sm">
@@ -171,26 +160,22 @@ export default function Products() {
                     <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">Product</th>
                     <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">Category</th>
                     <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">SKU</th>
+                    <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">Pack Size</th>
                     <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">Unit</th>
-                    <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">List Price</th>
-                    <th className="text-left px-4 py-2.5 font-medium text-gray-500 text-xs">Margin</th>
                     <th className="px-4 py-2.5"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {prods.map(p => (
-                    <tr key={p.id} className="table-row">
+                    <tr key={p.id} className="border-b border-gray-50 last:border-0 hover:bg-blue-50/30 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium text-gray-900">{p.name}</div>
                         {p.description && <div className="text-xs text-gray-400 truncate max-w-xs">{p.description}</div>}
                       </td>
                       <td className="px-4 py-3 text-gray-500 text-xs">{p.category}</td>
                       <td className="px-4 py-3 text-gray-500 font-mono text-xs">{p.sku || '—'}</td>
-                      <td className="px-4 py-3 text-gray-600">{p.unit}</td>
-                      <td className="px-4 py-3 font-medium">{fmt(p.list_price)}</td>
-                      <td className="px-4 py-3">
-                        <span className={`font-medium ${!p.list_price ? 'text-gray-400' : 'text-green-600'}`}>{margin(p)}</span>
-                      </td>
+                      <td className="px-4 py-3 text-gray-700 text-sm">{p.pack_size || '—'}</td>
+                      <td className="px-4 py-3 text-gray-600 text-sm">{p.unit}</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-2 justify-end">
                           <button className="text-gray-400 hover:text-brand-600 text-xs" onClick={() => setEditing(p)}>Edit</button>
@@ -206,6 +191,11 @@ export default function Products() {
         </div>
       )}
 
+      {showForm && (
+        <Modal title="Add Product" onClose={() => setShowForm(false)}>
+          <ProductForm manufacturers={manufacturers} onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
+        </Modal>
+      )}
       {editing && (
         <Modal title="Edit Product" onClose={() => setEditing(null)}>
           <ProductForm initial={editing} manufacturers={manufacturers} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />

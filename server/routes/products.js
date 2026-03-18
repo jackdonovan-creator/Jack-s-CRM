@@ -55,14 +55,14 @@ router.get('/:id', (req, res) => {
 
 // POST create product
 router.post('/', (req, res) => {
-  const { name, category, sku, description, unit, list_price, cost, active, manufacturer_id } = req.body;
+  const { name, category, sku, description, unit, pack_size, list_price, cost, active, manufacturer_id } = req.body;
   if (!name || !category) return res.status(400).json({ error: 'Name and category are required' });
 
   const result = db.prepare(`
-    INSERT INTO products (name, category, sku, description, unit, list_price, cost, active, manufacturer_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(name, category, sku, description, unit || 'case', list_price || null, cost || null,
-         active !== false ? 1 : 0, manufacturer_id || null);
+    INSERT INTO products (name, category, sku, description, unit, pack_size, list_price, cost, active, manufacturer_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(name, category, sku || null, description || null, unit || 'case', pack_size || null,
+         list_price || null, cost || null, active !== false ? 1 : 0, manufacturer_id || null);
 
   const product = db.prepare(`
     SELECT p.*, m.name as manufacturer_name FROM products p
@@ -76,11 +76,11 @@ router.put('/:id', (req, res) => {
   const product = db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
 
-  const { name, category, sku, description, unit, list_price, cost, active, manufacturer_id } = req.body;
+  const { name, category, sku, description, unit, pack_size, list_price, cost, active, manufacturer_id } = req.body;
 
   db.prepare(`
     UPDATE products SET
-      name = ?, category = ?, sku = ?, description = ?, unit = ?,
+      name = ?, category = ?, sku = ?, description = ?, unit = ?, pack_size = ?,
       list_price = ?, cost = ?, active = ?, manufacturer_id = ?, updated_at = datetime('now')
     WHERE id = ?
   `).run(
@@ -88,6 +88,7 @@ router.put('/:id', (req, res) => {
     sku !== undefined ? sku : product.sku,
     description !== undefined ? description : product.description,
     unit || product.unit,
+    pack_size !== undefined ? pack_size : product.pack_size,
     list_price !== undefined ? list_price : product.list_price,
     cost !== undefined ? cost : product.cost,
     active !== undefined ? (active ? 1 : 0) : product.active,

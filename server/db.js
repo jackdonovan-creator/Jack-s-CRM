@@ -468,6 +468,14 @@ db.exec(`
   )
 `);
 
+// Add pack_size column to products if missing
+try {
+  const prodCols = db.prepare('PRAGMA table_info(products)').all().map(c => c.name);
+  if (!prodCols.includes('pack_size')) {
+    db.exec(`ALTER TABLE products ADD COLUMN pack_size TEXT`);
+  }
+} catch (e) { console.error('products.pack_size migration:', e.message); }
+
 // Add goal column to campaigns if missing
 try {
   const campCols = db.prepare('PRAGMA table_info(campaigns)').all().map(c => c.name);
