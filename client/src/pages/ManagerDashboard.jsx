@@ -193,17 +193,34 @@ export default function ManagerDashboard() {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-center">
-                            {m.has_targets > 0 && (() => {
-                              const all = m.targets_resolved === m.has_targets;
-                              const some = m.targets_resolved > 0;
-                              const color = all  ? 'bg-green-100 text-green-700 ring-1 ring-green-300'
-                                          : some ? 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-300'
-                                                 : 'bg-red-100 text-red-600 ring-1 ring-red-300';
-                              const tip = `${m.has_targets} initiative${m.has_targets !== 1 ? 's' : ''} this quarter · ${m.targets_resolved} resolved (won/lost)`;
+                            {(() => {
+                              const targetParams2 = new URLSearchParams({ year });
+                              if (quarter) targetParams2.set('quarter', quarter);
+                              if (m.has_targets > 0) {
+                                const all = m.targets_resolved === m.has_targets;
+                                const some = m.targets_resolved > 0;
+                                const color = all  ? 'bg-green-100 text-green-700 ring-1 ring-green-300 hover:bg-green-200'
+                                            : some ? 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-300 hover:bg-yellow-200'
+                                                   : 'bg-red-100 text-red-600 ring-1 ring-red-300 hover:bg-red-200';
+                                const tip = `${m.has_targets} initiative${m.has_targets !== 1 ? 's' : ''} this quarter · ${m.targets_resolved} resolved (won/lost)`;
+                                return (
+                                  <Link
+                                    to={`/operator-targets/${m.id}?${targetParams2}`}
+                                    title={tip}
+                                    className={`text-xs px-1.5 py-0.5 rounded-full font-medium transition-colors ${color}`}
+                                  >
+                                    🎯 {m.has_targets}
+                                  </Link>
+                                );
+                              }
                               return (
-                                <span title={tip} className={`text-xs px-1.5 py-0.5 rounded-full font-medium cursor-default ${color}`}>
-                                  {m.has_targets}
-                                </span>
+                                <Link
+                                  to={`/operator-targets/${m.id}?${targetParams2}`}
+                                  title="No initiatives yet — click to add"
+                                  className="text-xs px-1.5 py-0.5 rounded-full text-gray-300 ring-1 ring-dashed ring-gray-200 hover:ring-indigo-300 hover:text-indigo-400 transition-colors"
+                                >
+                                  + Add
+                                </Link>
                               );
                             })()}
                           </td>
