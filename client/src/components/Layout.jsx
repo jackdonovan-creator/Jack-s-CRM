@@ -42,7 +42,7 @@ const baseNavGroups = [
     label: 'Reporting',
     items: [
       { to: '/reports', label: 'Client Reports', icon: '📋' },
-      { to: '/email-drafts', label: 'Weekly Emails', icon: '✉️' },
+      { to: '/email-drafts', label: 'Email Drafts', icon: '✉️' },
     ],
   },
 ];
