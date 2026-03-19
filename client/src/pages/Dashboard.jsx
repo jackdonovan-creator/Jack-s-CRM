@@ -136,7 +136,6 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
-                  sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls)}% of goal` : undefined}
                   rank={callRank} accent="green" />
                 <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)}
                   rank={caseRank} accent="orange" />
@@ -149,8 +148,7 @@ export default function Dashboard() {
             <div>
               <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Client</h2>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)}
-                  sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls)}% of goal` : undefined} accent="amber" />
+                <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} accent="amber" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)} accent="amber" />
                 <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} accent="amber" />
                 <SummaryCard icon="📧" label="Campaigns" value={fmt(khStats.campaigns)} accent="amber" />

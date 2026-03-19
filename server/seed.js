@@ -1294,3 +1294,43 @@ for (const [ri, mi, yr, qtr, opName, due, notes, clients] of octQ1New) {
   octQ1NewCount++;
 }
 console.log(`✓ ${octQ1NewCount} additional Q1 2026 initiatives (38 targets across all 10 reps, 3 new pipeline opps: O17-O19)`);
+
+// ── Sales Logs (per-rep call activity — used for rep rankings) ────────────────
+// repIdx → [callsFullYear, salesFullYear] spread across 2026 dates
+// reps order: Mattie(0) Carlos(1) Priya(2) Jake(3) Sarah(4) Marcus(5) Ashley(6) Derek(7) Tanya(8) Ryan(9)
+const repCallData = [
+  [reps[3], 30, 8],   // Jake Thompson  → #1 calls / #1 sales
+  [reps[4], 28, 7],   // Sarah O'Brien  → #2
+  [reps[2], 25, 6],   // Priya Patel    → #3
+  [reps[0], 22, 5],   // Mattie Johnson → #4
+  [reps[5], 20, 4],   // Marcus Williams→ #5
+  [reps[7], 19, 3],   // Derek Foster   → #6
+  [reps[1], 18, 3],   // Carlos Rivera  → #7
+  [reps[6], 15, 2],   // Ashley Chen    → #8
+  [reps[9], 14, 2],   // Ryan Kowalski  → #9
+  [reps[8], 12, 1],   // Tanya Nguyen   → #10
+];
+const operators2 = [
+  'The Golden Fork','Holy Smokes BBQ','Stadium Grill & Bar','Rush Medical Center',
+  'Café Lumière','Noodle House Chicago','Riverside Hotel & Suites','Antler & Oak Steakhouse',
+  'Lake Shore Community College','Lincoln Elementary School',
+];
+const insertSL = db.prepare(`
+  INSERT INTO sales_logs (user_id, type, stage, outcome, operator_name, manufacturer_id, activity_date, notes)
+  VALUES (?, 'operator_call', 'complete', ?, ?, ?, ?, '')
+`);
+const jan1 = new Date('2026-01-05');
+for (const [userId, callCount, saleCount] of repCallData) {
+  for (let i = 0; i < callCount; i++) {
+    const d = new Date(jan1);
+    d.setDate(d.getDate() + Math.floor(i * (340 / callCount)));
+    insertSL.run(userId, 'no_sale', operators2[i % operators2.length], M[i % M.length], d.toISOString().slice(0, 10));
+  }
+  for (let i = 0; i < saleCount; i++) {
+    const d = new Date(jan1);
+    d.setDate(d.getDate() + Math.floor(i * (300 / Math.max(saleCount, 1)) + 10));
+    insertSL.run(userId, 'sale', operators2[i % operators2.length], M[i % M.length], d.toISOString().slice(0, 10));
+  }
+}
+const slTotal = db.prepare('SELECT COUNT(*) as n FROM sales_logs').get().n;
+console.log(`✓ ${slTotal} sales_log entries seeded (per-rep activity for rep rankings)`);
