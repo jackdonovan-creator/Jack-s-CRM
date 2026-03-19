@@ -31,29 +31,32 @@ const SORT_FIELDS = ['created_at', 'title', 'account_name', 'stage', 'annual_cas
 
 function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
-    title: '', account_id: '', contact_id: '', stage: 'planning',
-    annual_cases: '', expected_close_date: '', notes: '',
+    account_id: '', contact_id: '', stage: 'planning',
+    deal_tag: '', expected_close_date: '', notes: '',
     ...initial,
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const acct = accounts.find(a => String(a.id) === String(form.account_id));
+    const title = acct
+      ? (form.deal_tag.trim() ? `${acct.name} — ${form.deal_tag.trim()}` : acct.name)
+      : (form.deal_tag.trim() || 'New Opportunity');
+    onSubmit({
+      ...form,
+      title,
+      account_id:   form.account_id || null,
+      contact_id:   form.contact_id || null,
+      annual_cases: null,
+    });
+  };
+
   return (
-    <form onSubmit={e => {
-      e.preventDefault();
-      onSubmit({
-        ...form,
-        account_id: form.account_id || null,
-        contact_id: form.contact_id || null,
-        annual_cases: form.annual_cases ? parseFloat(form.annual_cases) : null,
-      });
-    }} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <label className="label">Title / Deal Name *</label>
-          <input className="input" value={form.title} onChange={set('title')} required />
-        </div>
-        <div>
           <label className="label">Account *</label>
           <select className="input" value={form.account_id || ''} onChange={set('account_id')} required>
             <option value="">— Select Account —</option>
@@ -74,8 +77,9 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
           </select>
         </div>
         <div>
-          <label className="label">Annual Cases</label>
-          <input className="input" type="number" min="0" step="1" placeholder="0" value={form.annual_cases || ''} onChange={set('annual_cases')} />
+          <label className="label">Deal Tag <span className="text-gray-400 font-normal">(optional)</span></label>
+          <input className="input" value={form.deal_tag} onChange={set('deal_tag')}
+            placeholder="e.g. Annual renewal, Q1 target…" />
         </div>
         <div>
           <label className="label">Expected Close Date</label>
@@ -83,7 +87,7 @@ function OppForm({ initial = {}, accounts = [], contacts = [], onSubmit, onCance
         </div>
         <div className="col-span-2">
           <label className="label">Notes</label>
-          <textarea className="input" rows={3} value={form.notes || ''} onChange={set('notes')} />
+          <textarea className="input" rows={2} value={form.notes || ''} onChange={set('notes')} />
         </div>
       </div>
       <div className="flex justify-end gap-3">
@@ -204,15 +208,70 @@ function ProductStageRow({ oppId, product, onUpdated }) {
   );
 }
 
-// ── Rich edit modal: fields on the left, products-by-client on the right ───────
+// ── Manufacturer client group inside the edit modal ─────────────────────────
+function MfrClientGroup({ mfrName, products, oppId, onProductUpdated, onDeleteProduct, defaultOpen = true }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const subtotal = products.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+
+  return (
+    <div className="border border-gray-200 rounded-xl overflow-hidden">
+      {/* Group header */}
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-4 py-2.5 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-gray-500 transition-transform duration-150"
+            style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
+          <span className="text-sm font-semibold text-gray-800">{mfrName}</span>
+          <span className="text-xs text-gray-400 bg-white border border-gray-200 px-1.5 py-0.5 rounded-full">
+            {products.length} SKU{products.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+        <span className="text-sm font-semibold text-gray-600 tabular-nums">
+          {subtotal.toLocaleString()} cs
+        </span>
+      </button>
+      {/* Product rows */}
+      {open && (
+        <div className="divide-y divide-gray-100">
+          {products.map(p => (
+            <div key={p.id} className="relative group px-3 py-1.5">
+              <ProductStageRow oppId={oppId} product={p} onUpdated={onProductUpdated} />
+              <button
+                type="button"
+                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 w-5 h-5 flex items-center justify-center text-gray-300 hover:text-red-500 text-sm transition-opacity rounded hover:bg-red-50"
+                onClick={() => onDeleteProduct(p.id)}
+                title="Remove SKU"
+              >×</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Rich edit modal: compact header + SKUs grouped by manufacturer ───────────
 function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onProductUpdated }) {
+  // Parse a "deal tag" from existing title: strip leading "AccountName — " if present
+  const existingAccount = accounts.find(a => a.id === opp.account_id);
+  const existingTag = (() => {
+    if (!existingAccount || !opp.title) return opp.title || '';
+    const prefix = existingAccount.name + ' — ';
+    return opp.title.startsWith(prefix) ? opp.title.slice(prefix.length)
+         : opp.title === existingAccount.name ? ''
+         : opp.title;
+  })();
+
   const [form, setForm] = useState({
-    title:        opp.title        || '',
-    account_id:   opp.account_id   || '',
-    contact_id:   opp.contact_id   || '',
-    stage:        opp.stage        || 'planning',
-    annual_cases: opp.annual_cases != null ? String(opp.annual_cases) : '',
-    notes:        opp.notes        || '',
+    account_id: opp.account_id  || '',
+    contact_id: opp.contact_id  || '',
+    stage:      opp.stage       || 'planning',
+    deal_tag:   existingTag,
+    notes:      opp.notes       || '',
+    expected_close_date: opp.expected_close_date || '',
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
@@ -223,17 +282,8 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
   const [pickMfr, setPickMfr] = useState('');
   const [pickProduct, setPickProduct] = useState('');
   const [pickQty, setPickQty] = useState('');
+  const [showAddSku, setShowAddSku] = useState(false);
   const [addingProduct, setAddingProduct] = useState(false);
-
-  // Client management state
-  const [clients, setClients] = useState(full?.opportunity_clients || []);
-  const [newClient, setNewClient] = useState('');
-  const [addingClient, setAddingClient] = useState(false);
-
-  // Sync clients when full loads
-  useEffect(() => {
-    if (full?.opportunity_clients) setClients(full.opportunity_clients);
-  }, [full]);
 
   useEffect(() => {
     api.getManufacturers().then(setAllMfrs);
@@ -243,18 +293,20 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
   const products = full?.products || [];
   const totalCases = products.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
 
-  // Keep annual_cases in sync with SKU total whenever products change
-  useEffect(() => {
-    if (totalCases > 0 && String(totalCases) !== form.annual_cases) {
-      setForm(f => ({ ...f, annual_cases: String(totalCases) }));
-    }
-  }, [totalCases]);
+  // Group products by manufacturer
+  const productsByMfr = (() => {
+    const map = new Map();
+    products.forEach(p => {
+      const key = p.manufacturer_name || 'Other';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(p);
+    });
+    return Array.from(map.entries());
+  })();
 
   const filteredProducts = pickMfr
     ? allProducts.filter(p => String(p.manufacturer_id) === pickMfr)
     : allProducts;
-
-  // Already-added product IDs
   const addedIds = new Set(products.map(p => String(p.product_id)));
   const availableProducts = filteredProducts.filter(p => !addedIds.has(String(p.id)));
 
@@ -268,6 +320,7 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
       });
       setPickProduct('');
       setPickQty('');
+      setShowAddSku(false);
       onProductUpdated();
     } finally { setAddingProduct(false); }
   }
@@ -277,196 +330,153 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
     onProductUpdated();
   }
 
-  async function handleAddClient() {
-    if (!newClient.trim()) return;
-    setAddingClient(true);
-    try {
-      const added = await api.addOpportunityClient(opp.id, { client_name: newClient.trim() });
-      setClients(cs => [...cs, added]);
-      setNewClient('');
-    } finally { setAddingClient(false); }
-  }
-
-  async function handleDeleteClient(clientId) {
-    await api.deleteOpportunityClient(opp.id, clientId);
-    setClients(cs => cs.filter(c => c.id !== clientId));
-  }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const acct = accounts.find(a => String(a.id) === String(form.account_id));
+    const title = acct
+      ? (form.deal_tag.trim() ? `${acct.name} — ${form.deal_tag.trim()}` : acct.name)
+      : (form.deal_tag.trim() || opp.title || 'Opportunity');
+    onSubmit({
+      ...form,
+      title,
+      account_id:   form.account_id   || null,
+      contact_id:   form.contact_id   || null,
+      annual_cases: totalCases || null,
+    });
+  };
 
   return (
-    <form onSubmit={e => {
-      e.preventDefault();
-      onSubmit({
-        ...form,
-        account_id:   form.account_id   || null,
-        contact_id:   form.contact_id   || null,
-        annual_cases: form.annual_cases ? parseFloat(form.annual_cases) : null,
-      });
-    }} className="space-y-5">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-0 -mx-6 -my-4">
 
-      <div className="grid grid-cols-2 gap-6">
-
-        {/* ── Left: editable fields ─────────────────────────────────────── */}
-        <div className="space-y-4">
+      {/* ── Top: deal fields (compact, all in one block) ─────────────────── */}
+      <div className="px-6 py-4 border-b border-gray-100 space-y-3">
+        {/* Row 1: Account + Contact + Stage */}
+        <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="label">Title / Deal Name *</label>
-            <input className="input" value={form.title} onChange={set('title')} required />
+            <label className="label">Account *</label>
+            <select className="input" value={form.account_id} onChange={set('account_id')} required>
+              <option value="">— Select —</option>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Account *</label>
-              <select className="input" value={form.account_id} onChange={set('account_id')} required>
-                <option value="">— Select —</option>
-                {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Contact</label>
-              <select className="input" value={form.contact_id} onChange={set('contact_id')}>
-                <option value="">— None —</option>
-                {accountContacts.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>)}
-              </select>
-            </div>
+          <div>
+            <label className="label">Contact</label>
+            <select className="input" value={form.contact_id} onChange={set('contact_id')}>
+              <option value="">— None —</option>
+              {accountContacts.map(c => (
+                <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>
+              ))}
+            </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Stage</label>
-              <select className="input" value={form.stage} onChange={set('stage')}>
-                {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Annual Cases (total)</label>
-              <input className="input" type="number" min="0" step="1" placeholder="0"
-                value={form.annual_cases} onChange={set('annual_cases')} />
-            </div>
+          <div>
+            <label className="label">Stage</label>
+            <select className="input" value={form.stage} onChange={set('stage')}>
+              {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+            </select>
+          </div>
+        </div>
+        {/* Row 2: Deal tag + Close date + Notes */}
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="label">Deal Tag <span className="text-gray-400 font-normal text-xs">(optional)</span></label>
+            <input className="input" value={form.deal_tag} onChange={set('deal_tag')}
+              placeholder="Annual renewal, Q1 target…" />
+          </div>
+          <div>
+            <label className="label">Close Date</label>
+            <input className="input" type="date" value={form.expected_close_date} onChange={set('expected_close_date')} />
           </div>
           <div>
             <label className="label">Notes</label>
-            <textarea className="input" rows={4} value={form.notes} onChange={set('notes')} />
-          </div>
-
-          {/* ── Clients panel (left, below notes) ── */}
-          <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Clients / Operators</div>
-            <div className="space-y-1 mb-2">
-              {clients.length === 0 && (
-                <div className="text-xs text-gray-400 italic">No clients added yet.</div>
-              )}
-              {clients.map(c => (
-                <div key={c.id} className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded px-2 py-1">
-                  <span className="text-sm text-gray-700">{c.client_name}</span>
-                  <button
-                    type="button"
-                    className="text-gray-300 hover:text-red-500 text-xs ml-2 leading-none"
-                    onClick={() => handleDeleteClient(c.id)}
-                    title="Remove client"
-                  >✕</button>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input
-                className="input flex-1 text-sm py-1"
-                placeholder="Client / operator name…"
-                value={newClient}
-                onChange={e => setNewClient(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddClient(); } }}
-              />
-              <button
-                type="button"
-                className="btn-secondary text-xs px-3 py-1 whitespace-nowrap"
-                onClick={handleAddClient}
-                disabled={addingClient || !newClient.trim()}
-              >+ Add</button>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Right: SKU win/loss panel ──────────────────────────────────── */}
-        <div className="flex flex-col gap-4">
-          <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">SKU Results</div>
-            {!full ? (
-              <div className="text-sm text-gray-400 py-4 text-center">Loading…</div>
-            ) : (
-              <div className="space-y-2">
-                {products.length === 0 && (
-                  <div className="text-sm text-gray-400 py-2 text-center">No SKUs added yet.</div>
-                )}
-                {products.map(p => (
-                  <div key={p.id} className="relative group">
-                    <ProductStageRow
-                      oppId={opp.id}
-                      product={p}
-                      onUpdated={onProductUpdated}
-                    />
-                    <button
-                      type="button"
-                      className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 text-xs leading-none transition-opacity"
-                      onClick={() => handleDeleteProduct(p.id)}
-                      title="Remove SKU"
-                    >✕</button>
-                  </div>
-                ))}
-                {totalCases > 0 && (
-                  <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex justify-between items-center mt-1">
-                    <span className="text-xs font-semibold text-brand-700 uppercase tracking-wide">Total Cases</span>
-                    <span className="text-sm font-bold text-brand-900">{Number(totalCases).toLocaleString()}</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* ── Add SKU section ── */}
-          <div className="border border-dashed border-gray-300 rounded-lg p-3 bg-gray-50/50">
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">+ Add SKU</div>
-            <div className="space-y-2">
-              <select
-                className="input text-sm py-1.5 w-full"
-                value={pickMfr}
-                onChange={e => { setPickMfr(e.target.value); setPickProduct(''); }}
-              >
-                <option value="">All Manufacturers</option>
-                {allMfrs.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-              <select
-                className="input text-sm py-1.5 w-full"
-                value={pickProduct}
-                onChange={e => setPickProduct(e.target.value)}
-              >
-                <option value="">— Select Product —</option>
-                {availableProducts.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}{p.pack_size ? ` (${p.pack_size})` : ''}
-                  </option>
-                ))}
-              </select>
-              <div className="flex gap-2">
-                <input
-                  className="input text-sm py-1.5 w-24"
-                  type="number"
-                  min="0"
-                  step="1"
-                  placeholder="Cases"
-                  value={pickQty}
-                  onChange={e => setPickQty(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn-primary text-xs px-3 flex-1"
-                  onClick={handleAddProduct}
-                  disabled={addingProduct || !pickProduct}
-                >
-                  {addingProduct ? 'Adding…' : 'Add SKU'}
-                </button>
-              </div>
-            </div>
+            <input className="input" value={form.notes} onChange={set('notes')}
+              placeholder="Brief note…" />
           </div>
         </div>
       </div>
 
-      <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+      {/* ── Bottom: SKUs grouped by manufacturer client ───────────────────── */}
+      <div className="px-6 py-4 flex flex-col gap-3 min-h-0">
+        {/* Section header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+              SKUs by Client
+            </span>
+            {totalCases > 0 && (
+              <span className="text-xs bg-brand-50 text-brand-700 border border-brand-200 px-2 py-0.5 rounded-full font-semibold">
+                {totalCases.toLocaleString()} cs total
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddSku(s => !s)}
+            className="text-xs bg-gray-800 text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 font-medium transition-colors"
+          >
+            {showAddSku ? '✕ Cancel' : '+ Add SKU'}
+          </button>
+        </div>
+
+        {/* Add SKU panel */}
+        {showAddSku && (
+          <div className="border border-dashed border-brand-300 rounded-xl p-3 bg-brand-50/40 flex items-end gap-2 flex-wrap">
+            <div className="flex-1 min-w-36">
+              <label className="label">Manufacturer</label>
+              <select className="input text-sm py-1.5"
+                value={pickMfr} onChange={e => { setPickMfr(e.target.value); setPickProduct(''); }}>
+                <option value="">All Manufacturers</option>
+                {allMfrs.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+            <div className="flex-[2] min-w-48">
+              <label className="label">Product / SKU</label>
+              <select className="input text-sm py-1.5"
+                value={pickProduct} onChange={e => setPickProduct(e.target.value)}>
+                <option value="">— Select Product —</option>
+                {availableProducts.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.sku ? `${p.sku} · ` : ''}{p.name}{p.pack_size ? ` (${p.pack_size})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-24">
+              <label className="label">Cases</label>
+              <input className="input text-sm py-1.5" type="number" min="0" step="1"
+                placeholder="0" value={pickQty} onChange={e => setPickQty(e.target.value)} />
+            </div>
+            <button type="button" className="btn-primary text-sm px-4 py-1.5 mb-0.5"
+              onClick={handleAddProduct} disabled={addingProduct || !pickProduct}>
+              {addingProduct ? 'Adding…' : 'Add'}
+            </button>
+          </div>
+        )}
+
+        {/* Manufacturer groups */}
+        {!full ? (
+          <div className="text-sm text-gray-400 py-6 text-center">Loading SKUs…</div>
+        ) : productsByMfr.length === 0 ? (
+          <div className="text-sm text-gray-400 py-6 text-center border-2 border-dashed border-gray-100 rounded-xl">
+            No SKUs yet — click "+ Add SKU" above to attach products.
+          </div>
+        ) : (
+          <div className="space-y-2 overflow-y-auto" style={{ maxHeight: '340px' }}>
+            {productsByMfr.map(([mfrName, prods]) => (
+              <MfrClientGroup
+                key={mfrName}
+                mfrName={mfrName}
+                products={prods}
+                oppId={opp.id}
+                onProductUpdated={onProductUpdated}
+                onDeleteProduct={handleDeleteProduct}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Footer ───────────────────────────────────────────────────────── */}
+      <div className="px-6 py-3 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/60">
         <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
         <button type="submit" className="btn-primary">Save Changes</button>
       </div>
