@@ -495,6 +495,40 @@ try {
   }
 } catch (e) { console.error('sales_log_products.loss_reason migration:', e.message); }
 
+// Migrate: sales_logs — add presented_to column and expand type CHECK to include distributor_presentation
+try {
+  const slSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sales_logs'").get();
+  if (slSql && !slSql.sql.includes('distributor_presentation')) {
+    db.exec(`
+      CREATE TABLE sales_logs_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        type TEXT NOT NULL CHECK(type IN ('operator_call','distributor_call','trade_show','distributor_presentation')),
+        stage TEXT NOT NULL DEFAULT 'planning' CHECK(stage IN ('planning','in_process','complete')),
+        outcome TEXT CHECK(outcome IN ('sale','no_sale')),
+        operator_name TEXT,
+        distributor_id INTEGER,
+        distributor_name TEXT,
+        manufacturer_id INTEGER,
+        presented_to TEXT,
+        activity_date TEXT NOT NULL DEFAULT (date('now')),
+        notes TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL,
+        FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE SET NULL
+      );
+      INSERT INTO sales_logs_new
+        (id, user_id, type, stage, outcome, operator_name, distributor_id, distributor_name, manufacturer_id, activity_date, notes, created_at, updated_at)
+      SELECT id, user_id, type, stage, outcome, operator_name, distributor_id, distributor_name, manufacturer_id, activity_date, notes, created_at, updated_at
+      FROM sales_logs;
+      DROP TABLE sales_logs;
+      ALTER TABLE sales_logs_new RENAME TO sales_logs;
+    `);
+  }
+} catch (e) { console.error('sales_logs distributor_presentation migration:', e.message); }
+
 // Add goal column to campaigns if missing
 try {
   const campCols = db.prepare('PRAGMA table_info(campaigns)').all().map(c => c.name);

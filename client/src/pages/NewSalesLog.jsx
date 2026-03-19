@@ -27,6 +27,13 @@ const TYPE_OPTIONS = [
     icon: '🎪',
     desc: 'Distributor or industry trade show event',
   },
+  {
+    value: 'distributor_presentation',
+    label: 'Distributor Presentation',
+    sub: '',
+    icon: '📊',
+    desc: 'Formal product presentation to a distributor — clients, SKUs, and outcomes',
+  },
 ];
 
 const STAGES = [
@@ -370,7 +377,7 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
   // Stop mic when modal closes
   const handleClose = () => { stopListening(); onClose(); };
 
-  const typeLabel = { operator_call: 'Sales Call (Operator)', distributor_call: 'Sales Call (Distributor)', trade_show: 'Trade Show' }[type] || type;
+  const typeLabel = { operator_call: 'Sales Call (Operator)', distributor_call: 'Sales Call (Distributor)', trade_show: 'Trade Show', distributor_presentation: 'Distributor Presentation' }[type] || type;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -388,6 +395,8 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
         <p className="text-sm text-gray-500 -mt-2">
           {type === 'trade_show'
             ? 'Describe the trade show — who hosted it, which manufacturer, products showcased, operators you met, outcomes.'
+            : type === 'distributor_presentation'
+            ? 'Describe the presentation — which distributor, who you presented to, clients and SKUs covered, outcomes.'
             : 'Describe your visit — who you saw, what you pitched, the result, how many cases per week.'}
         </p>
 
@@ -480,7 +489,7 @@ export default function NewSalesLog() {
   const [searchParams] = useSearchParams();
   const { currentUser, users } = useUser();
 
-  const VALID_TYPES = ['operator_call', 'distributor_call', 'trade_show'];
+  const VALID_TYPES = ['operator_call', 'distributor_call', 'trade_show', 'distributor_presentation'];
   const urlType = searchParams.get('type');
   const [type] = useState(VALID_TYPES.includes(urlType) ? urlType : null);
   const [saving, setSaving] = useState(false);
@@ -502,6 +511,7 @@ export default function NewSalesLog() {
     distributor_id: '',
     distributor_name: '',
     manufacturer_id: '',
+    presented_to: '',
     notes: '',
   });
 
@@ -523,6 +533,7 @@ export default function NewSalesLog() {
   }, [currentUser]);
 
   const isCallType = type === 'operator_call' || type === 'distributor_call';
+  const isPresentationType = type === 'distributor_presentation';
 
   const set = (field, val) => setForm(f => ({ ...f, [field]: val }));
 
@@ -551,8 +562,8 @@ export default function NewSalesLog() {
       ...(parsed.outcome !== undefined && { outcome: parsed.outcome }),
       ...(parsed.notes !== undefined && { notes: parsed.notes }),
     }));
-    // Merge clients for call types
-    if (isCallType && Array.isArray(parsed.clients) && parsed.clients.length > 0) {
+    // Merge clients for call types + presentation
+    if ((isCallType || isPresentationType) && Array.isArray(parsed.clients) && parsed.clients.length > 0) {
       setClients(parsed.clients.slice(0, 3).map((c, i) => ({
         client_number: i + 1,
         client_name: c.client_name || '',
@@ -573,7 +584,7 @@ export default function NewSalesLog() {
       await api.createSalesLog({
         ...form,
         type,
-        clients: isCallType ? clients : [],
+        clients: isCallType || isPresentationType ? clients : [],
       });
       navigate(-1);
     } catch (err) {
@@ -737,11 +748,12 @@ export default function NewSalesLog() {
           )}
 
           {/* ── Distributor (for all types) ─────────────────────────────────── */}
-          <Field label={type === 'trade_show' ? 'Hosting distributor' : 'Distributor'}>
+          <Field label={type === 'trade_show' ? 'Hosting distributor' : 'Distributor'} required={isPresentationType}>
             <select
               value={form.distributor_id}
               onChange={e => set('distributor_id', e.target.value)}
               className={selectCls}
+              required={isPresentationType}
             >
               <option value="">Select distributor…</option>
               {distributors.map(d => (
@@ -750,8 +762,22 @@ export default function NewSalesLog() {
             </select>
           </Field>
 
-          {/* ── Manufacturer (trade show only) ─────────────────────────────── */}
-          {type === 'trade_show' && (
+          {/* ── Presented To (distributor presentation only) ─────────────────── */}
+          {isPresentationType && (
+            <Field label="Presented to (contact at distributor)" required>
+              <input
+                type="text"
+                value={form.presented_to}
+                onChange={e => set('presented_to', e.target.value)}
+                placeholder="e.g. Jane Smith — Category Manager"
+                className={inputCls}
+                required
+              />
+            </Field>
+          )}
+
+          {/* ── Manufacturer (trade show + distributor presentation) ────────── */}
+          {(type === 'trade_show' || isPresentationType) && (
             <Field label="Manufacturer featured" required>
               <select
                 value={form.manufacturer_id}
@@ -786,11 +812,11 @@ export default function NewSalesLog() {
             </div>
           )}
 
-          {/* ── Clients (call types only) ───────────────────────────────────── */}
-          {isCallType && (
+          {/* ── Clients (call types + presentation) ────────────────────────── */}
+          {(isCallType || isPresentationType) && (
             <div>
               <SectionHeader>
-                {type === 'operator_call' ? 'Clients at this operator' : 'Operator accounts discussed'}
+                {type === 'operator_call' ? 'Clients at this operator' : type === 'distributor_presentation' ? 'Clients & SKUs presented' : 'Operator accounts discussed'}
               </SectionHeader>
 
               <div className="space-y-4">
@@ -821,8 +847,8 @@ export default function NewSalesLog() {
             </div>
           )}
 
-          {/* ── Notes (call types) ─────────────────────────────────────────── */}
-          {isCallType && (
+          {/* ── Notes (call types + presentation) ──────────────────────────── */}
+          {(isCallType || isPresentationType) && (
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-sm font-medium text-gray-700">Additional notes</label>

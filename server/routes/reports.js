@@ -124,6 +124,43 @@ router.get('/manufacturer/:id', (req, res) => {
 
   const opportunities = db.prepare(oppQuery).all(...oppParams);
 
+  // Distributor presentations for this manufacturer
+  let dpQuery = `
+    SELECT sl.*,
+      u.name  AS rep_name,
+      d.name  AS distributor_ref_name
+    FROM sales_logs sl
+    LEFT JOIN users u ON u.id = sl.user_id
+    LEFT JOIN distributors d ON d.id = sl.distributor_id
+    WHERE sl.type = 'distributor_presentation' AND sl.manufacturer_id = ?
+  `;
+  const dpParams = [mfrId];
+
+  if (period) {
+    if (/^\d{4}$/.test(period)) {
+      dpQuery += ` AND strftime('%Y', sl.activity_date) = ?`;
+      dpParams.push(period);
+    } else if (/^\d{4}-\d{2}$/.test(period)) {
+      dpQuery += ` AND strftime('%Y-%m', sl.activity_date) = ?`;
+      dpParams.push(period);
+    }
+  }
+  dpQuery += ` ORDER BY sl.activity_date DESC`;
+
+  const distributorPresentations = db.prepare(dpQuery).all(...dpParams);
+
+  for (const dp of distributorPresentations) {
+    const clients = db.prepare(
+      'SELECT * FROM sales_log_clients WHERE sales_log_id = ? ORDER BY client_number'
+    ).all(dp.id);
+    for (const c of clients) {
+      c.products = db.prepare(
+        'SELECT * FROM sales_log_products WHERE client_id = ? ORDER BY id'
+      ).all(c.id);
+    }
+    dp.clients = clients;
+  }
+
   // Unique operators reached (via activities + trade shows + campaigns)
   const operatorsReachedAct = activities
     .filter(a => a.account_id)
@@ -157,6 +194,7 @@ router.get('/manufacturer/:id', (req, res) => {
     total_campaign_recipients: campaigns.reduce((s, c) => s + (c.recipient_count || 0), 0),
     total_trade_shows: tradeShows.length,
     total_trade_show_attendees: tradeShows.reduce((s, ts) => s + (ts.attendee_count || 0), 0),
+    total_distributor_presentations: distributorPresentations.length,
     unique_operators_reached: uniqueOperators.length,
     products_in_line: products.length,
   };
@@ -170,6 +208,7 @@ router.get('/manufacturer/:id', (req, res) => {
     campaigns,
     opportunities,
     tradeShows,
+    distributorPresentations,
     uniqueOperators,
   });
 });

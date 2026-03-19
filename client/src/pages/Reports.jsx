@@ -200,12 +200,13 @@ export default function Reports() {
           </div>
 
           {/* Summary stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {[
               { label: 'Opportunities', value: report.opportunities?.length ?? 0, icon: '📈', color: 'bg-blue-50 text-blue-700',
                 sub: (() => { const won = report.opportunities?.filter(o => o.stage === 'won').length ?? 0; return won ? `${won} won` : null; })() },
               { label: 'Email Campaigns', value: report.summary.total_campaigns, icon: '📧', color: 'bg-purple-50 text-purple-700', sub: `${report.summary.total_campaign_recipients} recipients` },
               { label: 'Trade Shows', value: report.summary.total_trade_shows, icon: '🎪', color: 'bg-orange-50 text-orange-700', sub: `${report.summary.total_trade_show_attendees} attendees` },
+              { label: 'Distributor Presentations', value: report.summary.total_distributor_presentations ?? 0, icon: '📊', color: 'bg-indigo-50 text-indigo-700' },
               { label: 'Operators Reached', value: report.summary.unique_operators_reached, icon: '🏢', color: 'bg-green-50 text-green-700' },
             ].map(({ label, value, icon, color, sub }) => (
               <div key={label} className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
@@ -419,6 +420,44 @@ export default function Reports() {
                     <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
                     <span className="text-gray-700">{op.name}</span>
                     <span className="text-gray-400 text-xs capitalize">({op.type})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Distributor Presentations ─────────────────────────────────── */}
+          {report.distributorPresentations && report.distributorPresentations.length > 0 && (
+            <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+              <h3 className="font-semibold text-gray-800 mb-3">Distributor Presentations ({report.distributorPresentations.length})</h3>
+              <div className="space-y-3">
+                {report.distributorPresentations.map(dp => (
+                  <div key={dp.id} className="border border-gray-100 rounded-lg p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0 text-xs text-gray-400 w-24 pt-0.5">{dp.activity_date || '—'}</div>
+                      <div className="flex-1">
+                        <div className="flex flex-wrap gap-3 text-sm text-gray-700 mb-1">
+                          {dp.distributor_ref_name && <span className="font-medium">🚚 {dp.distributor_ref_name}</span>}
+                          {dp.presented_to && <span className="text-gray-600">👤 {dp.presented_to}</span>}
+                          {dp.rep_name && <span className="text-gray-500 text-xs">Rep: {dp.rep_name}</span>}
+                        </div>
+                        {dp.clients && dp.clients.length > 0 && (
+                          <div className="mt-1.5 space-y-1">
+                            {dp.clients.map(c => (
+                              <div key={c.id} className="text-xs text-gray-600">
+                                <span className="font-medium text-gray-700">{c.client_name}</span>
+                                {c.products && c.products.length > 0 && (
+                                  <span className="text-gray-400 ml-1">
+                                    — {c.products.map(p => p.product_name).join(', ')}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {dp.notes && <p className="text-xs text-gray-400 mt-1 italic">{dp.notes}</p>}
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>

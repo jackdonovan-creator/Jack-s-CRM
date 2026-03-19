@@ -60,7 +60,7 @@ router.post('/', (req, res) => {
   const {
     user_id, type, stage, outcome,
     operator_name, distributor_id, distributor_name,
-    manufacturer_id, activity_date, notes,
+    manufacturer_id, presented_to, activity_date, notes,
     clients = [],
   } = req.body;
 
@@ -68,12 +68,12 @@ router.post('/', (req, res) => {
     const logId = db.prepare(`
       INSERT INTO sales_logs
         (user_id, type, stage, outcome, operator_name, distributor_id, distributor_name,
-         manufacturer_id, activity_date, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         manufacturer_id, presented_to, activity_date, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       user_id || null, type, stage || 'planning', outcome || null,
       operator_name || null, distributor_id || null, distributor_name || null,
-      manufacturer_id || null,
+      manufacturer_id || null, presented_to || null,
       activity_date || new Date().toISOString().slice(0, 10),
       notes || null,
     ).lastInsertRowid;
@@ -113,18 +113,18 @@ router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
   const {
     stage, outcome, operator_name, distributor_id, distributor_name,
-    manufacturer_id, activity_date, notes, clients = [],
+    manufacturer_id, presented_to, activity_date, notes, clients = [],
   } = req.body;
 
   const save = db.transaction(() => {
     db.prepare(`
       UPDATE sales_logs
       SET stage = ?, outcome = ?, operator_name = ?, distributor_id = ?, distributor_name = ?,
-          manufacturer_id = ?, activity_date = ?, notes = ?, updated_at = datetime('now')
+          manufacturer_id = ?, presented_to = ?, activity_date = ?, notes = ?, updated_at = datetime('now')
       WHERE id = ?
     `).run(
       stage, outcome || null, operator_name || null, distributor_id || null,
-      distributor_name || null, manufacturer_id || null, activity_date, notes || null, id,
+      distributor_name || null, manufacturer_id || null, presented_to || null, activity_date, notes || null, id,
     );
 
     // Replace clients + products
