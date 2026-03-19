@@ -192,6 +192,26 @@ router.get('/', (req, res) => {
     },
     khStats,
     manufacturerActivity,
+    ranking: (() => {
+      if (!userId) return null;
+      const slDateCond = quarter
+        ? `strftime('%Y', activity_date) = '${year}' AND strftime('%m', activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+        : `strftime('%Y', activity_date) = '${year}'`;
+      const callRanks = db.prepare(`
+        SELECT user_id, COUNT(*) as val FROM sales_logs
+        WHERE type = 'operator_call' AND ${slDateCond}
+        GROUP BY user_id ORDER BY val DESC
+      `).all();
+      const saleRanks = db.prepare(`
+        SELECT user_id, COUNT(*) as val FROM sales_logs
+        WHERE type = 'operator_call' AND outcome = 'sale' AND ${slDateCond}
+        GROUP BY user_id ORDER BY val DESC
+      `).all();
+      const totalReps = Math.max(callRanks.length, saleRanks.length, 1);
+      const callPos  = callRanks.findIndex(r => r.user_id === userId) + 1 || null;
+      const salePos  = saleRanks.findIndex(r => r.user_id === userId) + 1 || null;
+      return { actual_calls: callPos, cases_sold: salePos, total_reps: totalReps };
+    })(),
   });
 });
 

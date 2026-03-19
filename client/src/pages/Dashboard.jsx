@@ -43,7 +43,7 @@ function MiniBar({ actual, goal }) {
   );
 }
 
-function SummaryCard({ label, value, sub, icon, accent }) {
+function SummaryCard({ label, value, sub, icon, accent, rank }) {
   const accents = {
     amber: 'border-l-amber-400 bg-amber-50',
     blue: 'border-l-blue-400 bg-blue-50',
@@ -55,7 +55,14 @@ function SummaryCard({ label, value, sub, icon, accent }) {
     <div className={`rounded-xl border-l-4 p-4 shadow-sm ${accents[accent] || accents.blue}`}>
       <div className="flex items-center justify-between mb-1">
         <span className="text-lg">{icon}</span>
-        {sub && <span className="text-xs text-gray-500">{sub}</span>}
+        <div className="flex items-center gap-1.5">
+          {rank && (
+            <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full">
+              #{rank.position} of {rank.total}
+            </span>
+          )}
+          {sub && <span className="text-xs text-gray-500">{sub}</span>}
+        </div>
       </div>
       <div className="text-2xl font-bold text-gray-900">{value}</div>
       <div className="text-xs text-gray-600 mt-0.5">{label}</div>
@@ -91,9 +98,6 @@ export default function Dashboard() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-500 text-sm">
-            Foodservice Sales Agency — {loading ? '…' : periodLabel}
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <select
@@ -121,17 +125,21 @@ export default function Dashboard() {
       {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
 
       {!loading && data && (() => {
-        const { summary, khStats, manufacturerActivity } = data;
+        const { summary, khStats, manufacturerActivity, ranking } = data;
+        const callRank  = ranking?.actual_calls ? { position: ranking.actual_calls, total: ranking.total_reps } : null;
+        const caseRank  = ranking?.cases_sold   ? { position: ranking.cases_sold,   total: ranking.total_reps } : null;
         return (
           <>
             {/* ── Row 1: Overall KPIs ──────────────────────────────────────── */}
             <div>
-              <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Overall — All Manufacturers</h2>
+              <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3">Overall — All Manufacturers</h2>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
-                  sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls)}% of goal` : undefined} accent="green" />
-                <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)} accent="orange" />
+                  sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls)}% of goal` : undefined}
+                  rank={callRank} accent="green" />
+                <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)}
+                  rank={caseRank} accent="orange" />
                 <SummaryCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)} accent="purple" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(summary.trade_shows)} accent="amber" />
               </div>
@@ -141,12 +149,12 @@ export default function Dashboard() {
             <div>
               <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Client</h2>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} sub="Kraft Heinz" accent="amber" />
-                <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)}
-                  sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls)}% of goal` : 'Kraft Heinz'} accent="amber" />
-                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} sub="Kraft Heinz" accent="amber" />
-                <SummaryCard icon="📧" label="Campaigns" value={fmt(khStats.campaigns)} sub="Kraft Heinz" accent="amber" />
-                <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} sub="Kraft Heinz" accent="amber" />
+                <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)}
+                  sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls)}% of goal` : undefined} accent="amber" />
+                <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)} accent="amber" />
+                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} accent="amber" />
+                <SummaryCard icon="📧" label="Campaigns" value={fmt(khStats.campaigns)} accent="amber" />
+                <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} accent="amber" />
               </div>
             </div>
 
