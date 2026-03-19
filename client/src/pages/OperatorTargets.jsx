@@ -99,31 +99,61 @@ function StageSelect({ value, onSave }) {
   );
 }
 
-// ── Product (SKU) select ─────────────────────────────────────────────────────
-function ProductSelect({ value, products, onSave }) {
-  const [local, setLocal] = useState(value ?? '');
+// ── Product (SKU) autocomplete write-in ──────────────────────────────────────
+let _skuListCounter = 0;
+function ProductAutocomplete({ value: currentProductId, products, onSave }) {
+  const listId = `sku-list-${++_skuListCounter}`;
+  const getLabel = p => p.sku ? `${p.sku} · ${p.name}` : p.name;
+  const currentProduct = products.find(p => String(p.id) === String(currentProductId));
 
-  useEffect(() => setLocal(value ?? ''), [value]);
+  const [text, setText] = useState(currentProduct ? getLabel(currentProduct) : '');
+  const [error, setError] = useState(false);
+  const listIdRef = useRef(`sku-list-${Math.random().toString(36).slice(2)}`);
 
-  const handleChange = async (e) => {
-    const next = e.target.value;
-    setLocal(next);
-    if (next) await onSave(parseInt(next, 10));
+  useEffect(() => {
+    const p = products.find(p => String(p.id) === String(currentProductId));
+    setText(p ? getLabel(p) : '');
+  }, [currentProductId, products]);
+
+  const handleBlur = async () => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      const p = products.find(p => String(p.id) === String(currentProductId));
+      setText(p ? getLabel(p) : '');
+      return;
+    }
+    const match = products.find(p => getLabel(p).toLowerCase() === trimmed.toLowerCase());
+    if (match) {
+      setError(false);
+      if (String(match.id) !== String(currentProductId)) await onSave(match.id);
+    } else {
+      setError(true);
+      setTimeout(() => {
+        setError(false);
+        const p = products.find(p => String(p.id) === String(currentProductId));
+        setText(p ? getLabel(p) : '');
+      }, 1400);
+    }
   };
 
   return (
-    <select
-      value={local}
-      onChange={handleChange}
-      className="text-xs border border-gray-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400 w-full"
-    >
-      <option value="">— pick SKU —</option>
-      {products.map(p => (
-        <option key={p.id} value={String(p.id)}>
-          {p.sku ? `${p.sku} · ${p.name}` : p.name}
-        </option>
-      ))}
-    </select>
+    <>
+      <datalist id={listIdRef.current}>
+        {products.map(p => <option key={p.id} value={getLabel(p)} />)}
+      </datalist>
+      <input
+        list={listIdRef.current}
+        value={text}
+        onChange={e => { setText(e.target.value); setError(false); }}
+        onBlur={handleBlur}
+        placeholder="Type SKU or product name…"
+        className={`text-xs rounded-lg px-2 py-1 w-full focus:outline-none focus:ring-2 transition-colors ${
+          error
+            ? 'border border-red-400 bg-red-50 focus:ring-red-300'
+            : 'border border-gray-200 bg-white focus:ring-brand-400 hover:border-gray-300'
+        }`}
+      />
+    </>
   );
 }
 
@@ -193,7 +223,9 @@ function SkuRow({ oppProd, oppId, mfrProducts, onUpdate, onDelete, isFirst, clie
 function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh, onDelete, showRepColumn, reps }) {
   const [localName, setLocalName] = useState(client.client_name || '');
   const [addingProduct, setAddingProduct] = useState(false);
-  const [newProductId, setNewProductId] = useState('');
+  const [newSkuText, setNewSkuText] = useState('');
+  const [skuError, setSkuError] = useState(false);
+  const addSkuListId = useRef(`add-sku-${Math.random().toString(36).slice(2)}`);
 
   useEffect(() => setLocalName(client.client_name || ''), [client.client_name]);
 
@@ -207,15 +239,20 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
     return res;
   };
 
+  const getLabel = p => p.sku ? `${p.sku} · ${p.name}` : p.name;
+
   const handleAddProduct = async () => {
-    if (!newProductId) return;
+    const trimmed = newSkuText.trim();
+    if (!trimmed) return;
+    const match = products.find(p => getLabel(p).toLowerCase() === trimmed.toLowerCase());
+    if (!match) { setSkuError(true); setTimeout(() => setSkuError(false), 1400); return; }
     let resolvedOppId = oppId || client.opportunity_id;
     if (!resolvedOppId) {
       const res = await ensureOpp();
       resolvedOppId = res.opportunity_id;
     }
-    await api.addOpportunityProduct(resolvedOppId, { product_id: parseInt(newProductId), quantity: 1 });
-    setNewProductId('');
+    await api.addOpportunityProduct(resolvedOppId, { product_id: match.id, quantity: 1 });
+    setNewSkuText('');
     setAddingProduct(false);
     onRefresh();
   };
@@ -250,7 +287,7 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
             {client.opp_products.map((prod, i) => (
               <div key={prod.id} className="grid items-center gap-2"
                 style={{ gridTemplateColumns: '3fr 1fr 1fr auto' }}>
-                <ProductSelect
+                <ProductAutocomplete
                   value={prod.product_id ? String(prod.product_id) : ''}
                   products={products}
                   onSave={async (productId) => {
@@ -305,22 +342,25 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
       <div className="mt-1 pl-[calc(33.33%+8px)]">
         {addingProduct ? (
           <div className="flex items-center gap-2">
-            <select
-              value={newProductId}
-              onChange={e => setNewProductId(e.target.value)}
-              className="text-xs border border-brand-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400 flex-1"
+            <datalist id={addSkuListId.current}>
+              {products.map(p => <option key={p.id} value={getLabel(p)} />)}
+            </datalist>
+            <input
+              list={addSkuListId.current}
               autoFocus
-            >
-              <option value="">— pick SKU —</option>
-              {products.map(p => (
-                <option key={p.id} value={String(p.id)}>
-                  {p.sku ? `${p.sku} · ${p.name}` : p.name}
-                </option>
-              ))}
-            </select>
+              value={newSkuText}
+              onChange={e => { setNewSkuText(e.target.value); setSkuError(false); }}
+              onKeyDown={e => e.key === 'Enter' && handleAddProduct()}
+              placeholder="Type SKU or product name…"
+              className={`text-xs rounded-lg px-2 py-1 flex-1 focus:outline-none focus:ring-2 ${
+                skuError
+                  ? 'border border-red-400 bg-red-50 focus:ring-red-300'
+                  : 'border border-brand-200 bg-white focus:ring-brand-400'
+              }`}
+            />
             <button onClick={handleAddProduct}
               className="text-xs bg-brand-600 text-white px-2 py-1 rounded-lg hover:bg-brand-700 font-medium">Add</button>
-            <button onClick={() => { setAddingProduct(false); setNewProductId(''); }}
+            <button onClick={() => { setAddingProduct(false); setNewSkuText(''); setSkuError(false); }}
               className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
           </div>
         ) : (
@@ -334,9 +374,10 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
 
 // ── Initiative card (inline editable, no "Edit" button) ─────────────────────
 function InitiativeCard({
-  target, mfrId, allProducts, isManager, reps,
+  target, mfrId, allProducts, distributors, isManager, reps,
   onRefreshTarget, onDelete,
 }) {
+  const distListId = useRef(`dist-${Math.random().toString(36).slice(2)}`);
   const [clients, setClients] = useState(target.clients || []);
   const [addingClient, setAddingClient] = useState(false);
   const [newClientName, setNewClientName] = useState('');
@@ -421,6 +462,18 @@ function InitiativeCard({
               defaultValue={target.due_date || ''}
               onBlur={e => patchHeader('due_date', e.target.value || null)}
               className="text-xs text-gray-400 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5"
+            />
+            {/* Distributor write-in */}
+            <span className="text-xs text-gray-300 shrink-0">via</span>
+            <datalist id={distListId.current}>
+              {(distributors || []).map(d => <option key={d.id} value={d.name} />)}
+            </datalist>
+            <input
+              list={distListId.current}
+              defaultValue={target.distributor_name || ''}
+              onBlur={e => patchHeader('distributor_name', e.target.value.trim() || null)}
+              placeholder="Distributor…"
+              className="text-xs text-gray-500 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5 min-w-[100px]"
             />
           </div>
           <button onClick={onDelete}
@@ -656,7 +709,7 @@ function NewInitiativeForm({
 }
 
 // ── Operator group ────────────────────────────────────────────────────────────
-function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, isManager, reps, onRefresh }) {
+function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, isManager, reps, onRefresh }) {
   const hasHighlight = targets.some(t => String(t.manufacturer_id) === String(highlightMfrId));
 
   const handleDelete = async (id) => {
@@ -680,6 +733,7 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, isM
             target={target}
             mfrId={target.manufacturer_id}
             allProducts={allProducts}
+            distributors={distributors}
             isManager={isManager}
             reps={reps}
             onRefreshTarget={onRefresh}
@@ -827,6 +881,7 @@ export default function OperatorTargets() {
               targets={opTargets}
               highlightMfrId={manufacturerId}
               allProducts={allProducts}
+              distributors={distributors}
               isManager={isManager}
               reps={reps}
               onRefresh={loadTargets}
