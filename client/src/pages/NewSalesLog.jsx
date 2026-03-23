@@ -128,7 +128,7 @@ const selectCls = inputCls;
 // ── Product row ──────────────────────────────────────────────────────────────
 function ProductRow({ product, onChange, onRemove, canRemove, productSuggestions }) {
   return (
-    <div className="flex gap-2 items-start">
+    <div className="flex gap-2 items-center">
       <AutocompleteInput
         value={product.product_name}
         onChange={val => onChange('product_name', val)}
@@ -136,13 +136,13 @@ function ProductRow({ product, onChange, onRemove, canRemove, productSuggestions
         placeholder="Product name"
         className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
       />
-      <div className="flex gap-1">
+      <div className="flex gap-1 w-48 flex-shrink-0">
         {RESULT_OPTIONS.map(opt => (
           <button
             key={opt.value}
             type="button"
             onClick={() => onChange('result', opt.value)}
-            className={`text-xs px-2 py-1.5 rounded-lg border font-medium transition-colors ${
+            className={`flex-1 text-xs py-1.5 rounded-lg border font-medium transition-colors ${
               product.result === opt.value
                 ? opt.cls + ' ring-2 ring-offset-1 ring-green-400'
                 : 'bg-white text-gray-500 border-gray-300 hover:bg-gray-50'
@@ -159,18 +159,16 @@ function ProductRow({ product, onChange, onRemove, canRemove, productSuggestions
         placeholder="Cases/wk"
         value={product.weekly_volume}
         onChange={e => onChange('weekly_volume', e.target.value)}
-        className="w-24 border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 text-right"
+        className="w-20 border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 text-right"
       />
-      {canRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-gray-400 hover:text-red-500 transition-colors px-1 py-1.5 text-lg leading-none"
-          title="Remove product"
-        >
-          ×
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        className={`text-gray-400 hover:text-red-500 transition-colors px-1 text-lg leading-none ${!canRemove ? 'invisible' : ''}`}
+        title="Remove product"
+      >
+        ×
+      </button>
     </div>
   );
 }
@@ -205,7 +203,7 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
         value={client.client_name}
         onChange={val => onUpdate('client_name', val)}
         options={clientSuggestions}
-        placeholder={`Name of ${typeLabel.toLowerCase()} contact`}
+        placeholder="Manufacturer / client name (e.g. Kraft Heinz)"
         className={inputCls}
       />
 
@@ -219,9 +217,9 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
         {/* Column labels */}
         <div className="flex gap-2 text-xs text-gray-400 px-0.5">
           <span className="flex-1">Product name</span>
-          <span className="w-56 text-center">Result</span>
-          <span className="w-24 text-right">Cases/wk</span>
-          <span className="w-5" />
+          <span className="w-48 text-center flex-shrink-0">Result</span>
+          <span className="w-20 text-right flex-shrink-0">Cases/wk</span>
+          <span className="w-5 flex-shrink-0" />
         </div>
 
         {client.products.map((p, pi) => (
@@ -534,6 +532,7 @@ export default function NewSalesLog() {
 
   const isCallType = type === 'operator_call' || type === 'distributor_call';
   const isPresentationType = type === 'distributor_presentation';
+  const manufacturerNames = manufacturers.map(m => m.name).sort();
 
   const set = (field, val) => setForm(f => ({ ...f, [field]: val }));
 
@@ -580,9 +579,37 @@ export default function NewSalesLog() {
     e.preventDefault();
     if (!type) return;
     setSaving(true);
+
+    // Auto-compute stage/outcome from product results for call + presentation types
+    let computedStage = form.stage;
+    let computedOutcome = form.outcome;
+    if (isCallType || isPresentationType) {
+      const allProducts = clients.flatMap(c => c.products).filter(p => p.product_name.trim());
+      if (allProducts.length === 0) {
+        computedStage = 'planning';
+        computedOutcome = null;
+      } else {
+        const allDone = allProducts.every(p => p.result === 'sale' || p.result === 'no_sale');
+        const anyNonPending = allProducts.some(p => p.result !== 'pending');
+        const anySale = allProducts.some(p => p.result === 'sale');
+        if (allDone) {
+          computedStage = 'complete';
+          computedOutcome = anySale ? 'sale' : 'no_sale';
+        } else if (anyNonPending) {
+          computedStage = 'in_process';
+          computedOutcome = null;
+        } else {
+          computedStage = 'planning';
+          computedOutcome = null;
+        }
+      }
+    }
+
     try {
       await api.createSalesLog({
         ...form,
+        stage: computedStage,
+        outcome: computedOutcome,
         type,
         clients: isCallType || isPresentationType ? clients : [],
       });
@@ -656,6 +683,20 @@ export default function NewSalesLog() {
           {/* ── Core info ──────────────────────────────────────────────────── */}
           <SectionHeader>Details</SectionHeader>
 
+          {/* Operator / Distributor name — shown first for call types */}
+          {isCallType && (
+            <Field label={type === 'operator_call' ? 'Operator name' : 'Distributor contact'} required>
+              <AutocompleteInput
+                value={form.operator_name}
+                onChange={val => set('operator_name', val)}
+                options={type === 'operator_call' ? accountNames : contactNames}
+                placeholder={type === 'operator_call' ? 'e.g. Golden Fork Restaurant' : 'e.g. Sysco Chicago — Jane Smith'}
+                className={inputCls}
+                required
+              />
+            </Field>
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <Field label="Sales Rep" required>
               <select
@@ -682,68 +723,28 @@ export default function NewSalesLog() {
             </Field>
           </div>
 
-          {/* ── Stage ──────────────────────────────────────────────────────── */}
-          <Field label="Stage" required>
-            <div className="flex gap-2">
-              {STAGES.map(s => (
-                <button
-                  key={s.value}
-                  type="button"
-                  onClick={() => {
-                    set('stage', s.value);
-                    if (s.value !== 'complete') set('outcome', null);
-                  }}
-                  className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                    form.stage === s.value
-                      ? 'bg-gray-900 text-white border-gray-900'
-                      : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Outcome — only when Complete */}
-            {form.stage === 'complete' && (
-              <div className="flex gap-3 mt-3">
-                <button
-                  type="button"
-                  onClick={() => set('outcome', 'sale')}
-                  className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors ${
-                    form.outcome === 'sale'
-                      ? 'bg-green-600 text-white border-green-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:bg-green-50'
-                  }`}
-                >
-                  ✓ Sale
-                </button>
-                <button
-                  type="button"
-                  onClick={() => set('outcome', 'no_sale')}
-                  className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors ${
-                    form.outcome === 'no_sale'
-                      ? 'bg-red-500 text-white border-red-500'
-                      : 'bg-white text-gray-600 border-gray-300 hover:bg-red-50'
-                  }`}
-                >
-                  No Sale
-                </button>
+          {/* ── Stage — manual only for trade show; auto-computed for call types ── */}
+          {type === 'trade_show' && (
+            <Field label="Stage" required>
+              <div className="flex gap-2">
+                {STAGES.map(s => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => {
+                      set('stage', s.value);
+                      if (s.value !== 'complete') set('outcome', null);
+                    }}
+                    className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                      form.stage === s.value
+                        ? 'bg-gray-900 text-white border-gray-900'
+                        : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
               </div>
-            )}
-          </Field>
-
-          {/* ── Operator / Distributor name ─────────────────────────────────── */}
-          {isCallType && (
-            <Field label={type === 'operator_call' ? 'Operator name' : 'Distributor contact'} required>
-              <AutocompleteInput
-                value={form.operator_name}
-                onChange={val => set('operator_name', val)}
-                options={type === 'operator_call' ? accountNames : contactNames}
-                placeholder={type === 'operator_call' ? 'e.g. Golden Fork Restaurant' : 'e.g. Sysco Chicago — Jane Smith'}
-                className={inputCls}
-                required
-              />
             </Field>
           )}
 
@@ -829,7 +830,7 @@ export default function NewSalesLog() {
                     onUpdate={(field, val) => updateClient(idx, field, val)}
                     onRemove={() => removeClient(idx)}
                     canRemove={idx > 0}
-                    clientSuggestions={type === 'distributor_call' ? contactNames : accountNames}
+                    clientSuggestions={type === 'distributor_call' ? accountNames : manufacturerNames}
                     productSuggestions={productNames}
                   />
                 ))}
