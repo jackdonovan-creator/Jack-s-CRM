@@ -122,7 +122,11 @@ function ProductAutocomplete({ value: currentProductId, products, onSave }) {
       setText(p ? getLabel(p) : '');
       return;
     }
-    const match = products.find(p => getLabel(p).toLowerCase() === trimmed.toLowerCase());
+    const match = products.find(p =>
+      getLabel(p).toLowerCase() === trimmed.toLowerCase() ||
+      p.name.toLowerCase() === trimmed.toLowerCase() ||
+      (p.sku && p.sku.toLowerCase() === trimmed.toLowerCase())
+    );
     if (match) {
       setError(false);
       if (String(match.id) !== String(currentProductId)) await onSave(match.id);
@@ -244,7 +248,11 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
   const handleAddProduct = async () => {
     const trimmed = newSkuText.trim();
     if (!trimmed) return;
-    const match = products.find(p => getLabel(p).toLowerCase() === trimmed.toLowerCase());
+    const match = products.find(p =>
+      getLabel(p).toLowerCase() === trimmed.toLowerCase() ||
+      p.name.toLowerCase() === trimmed.toLowerCase() ||
+      (p.sku && p.sku.toLowerCase() === trimmed.toLowerCase())
+    );
     if (!match) { setSkuError(true); setTimeout(() => setSkuError(false), 1400); return; }
     let resolvedOppId = oppId || client.opportunity_id;
     if (!resolvedOppId) {
@@ -372,15 +380,104 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
   );
 }
 
+// ── Draft email modal ────────────────────────────────────────────────────────
+function DraftEmailModal({ target, contact, clients, onClose }) {
+  const products = clients
+    .flatMap(c => c.opp_products || [])
+    .filter(p => p.product_name)
+    .map(p => p.product_name);
+  const uniqueProducts = [...new Set(products)];
+  const productBullets = uniqueProducts.length > 0
+    ? uniqueProducts.map(p => `• ${p}`).join('\n')
+    : '• [products to be discussed]';
+  const greeting = contact ? `Hi ${contact.first_name},` : 'Hi there,';
+  const subject = `Meeting Request – ${target.manufacturer_name} at ${target.operator_name}`;
+  const body = `${greeting}
+
+I hope things are going well at ${target.operator_name}! I'm reaching out to schedule a brief meeting to introduce some exciting products from ${target.manufacturer_name} that I believe would be a great addition to your operation.
+
+I'd love to share:
+${productBullets}
+
+These products have been performing well at similar accounts, and I'm confident they'd be a strong fit for ${target.operator_name}.
+
+Would you have 20–30 minutes this week or next to connect? I can come by at a time that works best for you.
+
+Looking forward to speaking with you!
+
+Best,
+${target.rep_name || '[Rep Name]'}`;
+
+  const [copied, setCopied] = useState(false);
+  const handleCopy = () => {
+    navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  const mailtoHref = contact?.email
+    ? `mailto:${contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Draft Email</h2>
+            <p className="text-sm text-gray-500 mt-0.5">Appointment request — {target.manufacturer_name}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+        </div>
+        <div className="space-y-1">
+          <div className="flex gap-2 text-sm">
+            <span className="font-medium text-gray-500 w-16 shrink-0">To:</span>
+            <span className="text-gray-800">
+              {contact
+                ? `${contact.first_name} ${contact.last_name}${contact.email ? ` <${contact.email}>` : ''}`
+                : 'No contact on file'}
+            </span>
+          </div>
+          <div className="flex gap-2 text-sm">
+            <span className="font-medium text-gray-500 w-16 shrink-0">Subject:</span>
+            <span className="text-gray-800">{subject}</span>
+          </div>
+        </div>
+        <textarea
+          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+          rows={14}
+          defaultValue={body}
+        />
+        <div className="flex gap-3 pt-2 border-t border-gray-100">
+          {mailtoHref && (
+            <a href={mailtoHref} onClick={onClose}
+              className="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition-colors text-center">
+              Open in Mail App
+            </a>
+          )}
+          <button onClick={handleCopy}
+            className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors">
+            {copied ? '✓ Copied!' : 'Copy to Clipboard'}
+          </button>
+          <button onClick={onClose}
+            className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-500 text-sm hover:bg-gray-50 transition-colors">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Initiative card (inline editable, no "Edit" button) ─────────────────────
 function InitiativeCard({
   target, mfrId, allProducts, distributors, isManager, reps,
-  onRefreshTarget, onDelete,
+  onRefreshTarget, onDelete, contact,
 }) {
   const distListId = useRef(`dist-${Math.random().toString(36).slice(2)}`);
   const [clients, setClients] = useState(target.clients || []);
   const [addingClient, setAddingClient] = useState(false);
   const [newClientName, setNewClientName] = useState('');
+  const [showDraftEmail, setShowDraftEmail] = useState(false);
 
   useEffect(() => setClients(target.clients || []), [target]);
 
@@ -389,13 +486,14 @@ function InitiativeCard({
   };
 
   const refresh = useCallback(() => {
-    // Re-fetch just this target's clients inline
-    api.getOperatorTargets({ year: target.year, quarter: target.quarter })
+    const params = { year: target.year, quarter: target.quarter };
+    if (mfrId) params.manufacturer_id = mfrId;
+    api.getOperatorTargets(params)
       .then(all => {
         const found = all.find(t => t.id === target.id);
         if (found) setClients(found.clients || []);
       });
-  }, [target.id, target.year, target.quarter]);
+  }, [target.id, target.year, target.quarter, mfrId]);
 
   const handleAddClient = async () => {
     if (!newClientName.trim()) return;
@@ -437,34 +535,21 @@ function InitiativeCard({
     : allProducts;
 
   return (
+    <>
+    {showDraftEmail && (
+      <DraftEmailModal
+        target={target}
+        contact={contact}
+        clients={clients}
+        onClose={() => setShowDraftEmail(false)}
+      />
+    )}
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-      {/* ── Card header (manufacturer + meta, all inline editable) */}
+      {/* ── Card header */}
       <div className="px-5 py-3 bg-gray-50/80 border-b border-gray-100">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-            <span className="text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full shrink-0">
-              {target.manufacturer_name}
-            </span>
-            {isManager && (
-              <select
-                defaultValue={String(target.user_id || '')}
-                onChange={e => patchHeader('user_id', e.target.value)}
-                className="text-xs bg-blue-50 text-blue-700 border border-blue-100 rounded-full px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-400"
-              >
-                {reps.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
-              </select>
-            )}
-            {!isManager && target.rep_name && (
-              <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">{target.rep_name}</span>
-            )}
-            <input
-              type="date"
-              defaultValue={target.due_date || ''}
-              onBlur={e => patchHeader('due_date', e.target.value || null)}
-              className="text-xs text-gray-400 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5"
-            />
-            {/* Distributor write-in */}
-            <span className="text-xs text-gray-300 shrink-0">via</span>
+            <span className="text-xs text-gray-400 shrink-0">via</span>
             <datalist id={distListId.current}>
               {(distributors || []).map(d => <option key={d.id} value={d.name} />)}
             </datalist>
@@ -476,10 +561,18 @@ function InitiativeCard({
               className="text-xs text-gray-500 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5 min-w-[100px]"
             />
           </div>
-          <button onClick={onDelete}
-            className="text-xs text-red-400 hover:text-red-600 font-medium shrink-0 transition-colors">
-            Delete
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setShowDraftEmail(true)}
+              className="text-xs text-brand-600 hover:text-brand-800 border border-brand-200 hover:bg-brand-50 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"
+            >
+              ✉ Draft Email
+            </button>
+            <button onClick={onDelete}
+              className="text-xs text-red-400 hover:text-red-600 font-medium transition-colors">
+              Delete
+            </button>
+          </div>
         </div>
         {/* Notes */}
         <input
@@ -547,6 +640,7 @@ function InitiativeCard({
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -709,8 +803,13 @@ function NewInitiativeForm({
 }
 
 // ── Operator group ────────────────────────────────────────────────────────────
-function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, isManager, reps, onRefresh }) {
+function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, isManager, reps, onRefresh, accounts, contacts }) {
   const hasHighlight = targets.some(t => String(t.manufacturer_id) === String(highlightMfrId));
+
+  // Resolve operator contact info
+  const account = accounts.find(a => a.name.toLowerCase() === operatorName.toLowerCase());
+  const opContacts = account ? contacts.filter(c => c.account_id === account.id) : [];
+  const primaryContact = opContacts.find(c => c.is_primary) || opContacts[0] || null;
 
   const handleDelete = async (id) => {
     if (!confirm('Delete this initiative? Any linked planning-stage pipeline opportunities will also be removed.')) return;
@@ -720,11 +819,35 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
 
   return (
     <div className={`rounded-xl border shadow-sm overflow-hidden ${hasHighlight ? 'border-brand-200' : 'border-gray-200'}`}>
-      <div className={`px-5 py-3 border-b flex items-center gap-3 ${hasHighlight ? 'bg-brand-50 border-brand-100' : 'bg-gray-50 border-gray-100'}`}>
-        <span className="font-bold text-gray-900">{operatorName}</span>
-        <span className="text-xs text-gray-400 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
-          {targets.length} initiative{targets.length !== 1 ? 's' : ''}
-        </span>
+      <div className={`px-5 py-3 border-b ${hasHighlight ? 'bg-brand-50 border-brand-100' : 'bg-gray-50 border-gray-100'}`}>
+        <div className="flex items-center gap-3">
+          <span className="font-bold text-gray-900">{operatorName}</span>
+          <span className="text-xs text-gray-400 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
+            {targets.length} initiative{targets.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+        {/* Contact info */}
+        {primaryContact && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-4 text-xs text-gray-500">
+            <span className="font-medium text-gray-700">
+              {primaryContact.first_name} {primaryContact.last_name}
+              {primaryContact.title && <span className="font-normal text-gray-400"> · {primaryContact.title}</span>}
+            </span>
+            {primaryContact.email && (
+              <a href={`mailto:${primaryContact.email}`}
+                className="text-brand-600 hover:underline"
+                onClick={e => e.stopPropagation()}>
+                {primaryContact.email}
+              </a>
+            )}
+            {primaryContact.mobile && (
+              <a href={`tel:${primaryContact.mobile}`}
+                className="text-gray-500 hover:text-gray-700">
+                {primaryContact.mobile}
+              </a>
+            )}
+          </div>
+        )}
       </div>
       <div className="p-4 space-y-4 bg-white">
         {targets.map(target => (
@@ -738,6 +861,7 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
             reps={reps}
             onRefreshTarget={onRefresh}
             onDelete={() => handleDelete(target.id)}
+            contact={primaryContact}
           />
         ))}
       </div>
@@ -760,6 +884,7 @@ export default function OperatorTargets() {
   const [manufacturer, setManufacturer] = useState(null);
   const [manufacturers, setManufacturers] = useState([]);
   const [accounts, setAccounts]           = useState([]);
+  const [contacts, setContacts]           = useState([]);
   const [distributors, setDistributors]   = useState([]);
   const [allProducts, setAllProducts]     = useState([]);
   const [targets, setTargets]             = useState([]);
@@ -774,12 +899,14 @@ export default function OperatorTargets() {
       manufacturerId ? api.getManufacturer(manufacturerId) : Promise.resolve(null),
       api.getManufacturers(),
       api.getAccounts(),
+      api.getContacts(),
       api.getDistributors(),
       api.getProducts(),
-    ]).then(([mfr, mfrs, accts, dists, prods]) => {
+    ]).then(([mfr, mfrs, accts, ctcts, dists, prods]) => {
       setManufacturer(mfr);
       setManufacturers(mfrs);
       setAccounts(accts);
+      setContacts(ctcts);
       setDistributors(dists);
       setAllProducts(prods);
     });
@@ -789,12 +916,13 @@ export default function OperatorTargets() {
     if (!currentUser) return;
     setLoading(true);
     const params = { year, quarter };
+    if (manufacturerId) params.manufacturer_id = manufacturerId;
     if (!isManager) params.user_id = currentUser.id;
     else if (selectedUserId) params.user_id = selectedUserId;
     api.getOperatorTargets(params)
       .then(setTargets)
       .finally(() => setLoading(false));
-  }, [year, quarter, selectedUserId, currentUser, isManager]);
+  }, [year, quarter, selectedUserId, currentUser, isManager, manufacturerId]);
 
   useEffect(() => { loadTargets(); }, [loadTargets]);
 
@@ -885,6 +1013,8 @@ export default function OperatorTargets() {
               isManager={isManager}
               reps={reps}
               onRefresh={loadTargets}
+              accounts={accounts}
+              contacts={contacts}
             />
           ))}
         </div>
