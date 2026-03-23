@@ -14,6 +14,7 @@ const baseNavGroups = [
     label: 'Overview',
     items: [
       { to: '/', label: 'Dashboard', icon: '📊', end: true },
+      { to: '/initiatives', label: 'Initiatives', icon: '🎯' },
     ],
   },
   {

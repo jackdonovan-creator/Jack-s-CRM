@@ -147,4 +147,5 @@ export const api = {
   // AI utilities
   parseSalesLog: (data) => request('/ai/parse-sales-log', { method: 'POST', body: data }),
   parseDayRecap: (data) => request('/ai/parse-day-recap', { method: 'POST', body: data }),
+  draftInitiativeEmail: (data) => request('/ai/draft-initiative-email', { method: 'POST', body: data }),
 };

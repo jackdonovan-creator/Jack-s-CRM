@@ -202,4 +202,63 @@ Rules:
   }
 });
 
+router.post('/draft-initiative-email', async (req, res) => {
+  const { rep_name, operator_name, contact_name, manufacturer_name, clients = [] } = req.body;
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(503).json({ error: 'AI features require ANTHROPIC_API_KEY to be configured.' });
+  }
+
+  const allProducts = clients
+    .flatMap(c => c.opp_products || [])
+    .map(p => p.product_name)
+    .filter(Boolean);
+  const uniqueProducts = [...new Set(allProducts)];
+
+  const clientNames = clients.map(c => c.client_name || c.account_name).filter(Boolean);
+
+  const productList = uniqueProducts.length > 0
+    ? uniqueProducts.map(p => `- ${p}`).join('\n')
+    : '(no specific products listed)';
+
+  const clientContext = clientNames.length > 0
+    ? `The accounts this initiative covers: ${clientNames.join(', ')}.`
+    : '';
+
+  const prompt = `You are a food service sales rep named ${rep_name || 'the rep'} writing a short, natural email to ${contact_name || 'a buyer'} at ${operator_name || 'an account'} about products from ${manufacturer_name || 'a manufacturer'}.
+
+${clientContext}
+
+Products to highlight:
+${productList}
+
+Write a brief, conversational email asking to schedule a 20–30 minute meeting. Sound like a real person — warm, direct, not overly formal or salesy. Avoid filler phrases like "I hope this email finds you well" or "I'm reaching out to..." Start with a casual greeting using their first name. Keep it under 150 words.
+
+Return a JSON object with exactly two fields:
+- "subject": a short, natural subject line (no "Meeting Request –" prefix, just something simple and human)
+- "body": the full email body text (plain text, no HTML)
+
+Return only valid JSON, no markdown fences.`;
+
+  try {
+    const message = await client.messages.create({
+      model: 'claude-opus-4-6',
+      max_tokens: 600,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const raw = message.content[0].text.trim();
+    const clean = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    let parsed;
+    try {
+      parsed = JSON.parse(clean);
+    } catch {
+      return res.status(500).json({ error: 'AI returned unparseable JSON', raw });
+    }
+    res.json(parsed);
+  } catch (err) {
+    console.error('AI draft-initiative-email error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

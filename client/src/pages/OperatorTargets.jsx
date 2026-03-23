@@ -382,39 +382,33 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
 
 // ── Draft email modal ────────────────────────────────────────────────────────
 function DraftEmailModal({ target, contact, clients, onClose }) {
-  const products = clients
-    .flatMap(c => c.opp_products || [])
-    .filter(p => p.product_name)
-    .map(p => p.product_name);
-  const uniqueProducts = [...new Set(products)];
-  const productBullets = uniqueProducts.length > 0
-    ? uniqueProducts.map(p => `• ${p}`).join('\n')
-    : '• [products to be discussed]';
-  const greeting = contact ? `Hi ${contact.first_name},` : 'Hi there,';
-  const subject = `Meeting Request – ${target.manufacturer_name} at ${target.operator_name}`;
-  const body = `${greeting}
-
-I hope things are going well at ${target.operator_name}! I'm reaching out to schedule a brief meeting to introduce some exciting products from ${target.manufacturer_name} that I believe would be a great addition to your operation.
-
-I'd love to share:
-${productBullets}
-
-These products have been performing well at similar accounts, and I'm confident they'd be a strong fit for ${target.operator_name}.
-
-Would you have 20–30 minutes this week or next to connect? I can come by at a time that works best for you.
-
-Looking forward to speaking with you!
-
-Best,
-${target.rep_name || '[Rep Name]'}`;
-
+  const [loading, setLoading] = useState(true);
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    api.draftInitiativeEmail({
+      rep_name: target.rep_name,
+      operator_name: target.operator_name,
+      contact_name: contact ? `${contact.first_name} ${contact.last_name}` : null,
+      manufacturer_name: target.manufacturer_name,
+      clients,
+    }).then(result => {
+      setSubject(result.subject || '');
+      setBody(result.body || '');
+    }).catch(err => {
+      setError(err.message);
+    }).finally(() => setLoading(false));
+  }, []);
+
   const handleCopy = () => {
     navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-  const mailtoHref = contact?.email
+  const mailtoHref = contact?.email && !loading && !error
     ? `mailto:${contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
     : null;
 
@@ -437,16 +431,38 @@ ${target.rep_name || '[Rep Name]'}`;
                 : 'No contact on file'}
             </span>
           </div>
-          <div className="flex gap-2 text-sm">
+          <div className="flex gap-2 text-sm items-center">
             <span className="font-medium text-gray-500 w-16 shrink-0">Subject:</span>
-            <span className="text-gray-800">{subject}</span>
+            {loading ? (
+              <span className="text-gray-400 italic text-sm">Generating…</span>
+            ) : (
+              <input
+                type="text"
+                value={subject}
+                onChange={e => setSubject(e.target.value)}
+                className="flex-1 border border-gray-200 rounded-lg px-2 py-1 text-sm text-gray-800 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            )}
           </div>
         </div>
-        <textarea
-          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
-          rows={14}
-          defaultValue={body}
-        />
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-12 gap-3 text-gray-400">
+            <svg className="animate-spin h-8 w-8 text-brand-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+            </svg>
+            <span className="text-sm">Claude is drafting your email…</span>
+          </div>
+        ) : error ? (
+          <div className="text-sm text-red-500 bg-red-50 rounded-xl px-4 py-3">{error}</div>
+        ) : (
+          <textarea
+            className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+            rows={14}
+            value={body}
+            onChange={e => setBody(e.target.value)}
+          />
+        )}
         <div className="flex gap-3 pt-2 border-t border-gray-100">
           {mailtoHref && (
             <a href={mailtoHref} onClick={onClose}
@@ -454,10 +470,12 @@ ${target.rep_name || '[Rep Name]'}`;
               Open in Mail App
             </a>
           )}
-          <button onClick={handleCopy}
-            className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors">
-            {copied ? '✓ Copied!' : 'Copy to Clipboard'}
-          </button>
+          {!loading && !error && (
+            <button onClick={handleCopy}
+              className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors">
+              {copied ? '✓ Copied!' : 'Copy to Clipboard'}
+            </button>
+          )}
           <button onClick={onClose}
             className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-500 text-sm hover:bg-gray-50 transition-colors">
             Close

@@ -44,6 +44,7 @@ export default function App() {
           <Route path="manager-dashboard" element={<ManagerDashboard />} />
           <Route path="sales-logs/new" element={<NewSalesLog />} />
           <Route path="operator-targets/:manufacturerId" element={<OperatorTargets />} />
+          <Route path="initiatives" element={<OperatorTargets />} />
           <Route path="email-drafts" element={<EmailDrafts />} />
         </Route>
       </Routes>
