@@ -571,3 +571,37 @@ db.exec(`
     FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL
   )
 `);
+
+// ── Distributor Initiatives ──────────────────────────────────────────────────
+db.exec(`
+  CREATE TABLE IF NOT EXISTS distributor_initiatives (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    manufacturer_id INTEGER NOT NULL,
+    distributor_id INTEGER,
+    distributor_name TEXT NOT NULL,
+    contact_name TEXT,
+    contact_title TEXT,
+    year INTEGER NOT NULL,
+    quarter INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+    due_date TEXT,
+    notes TEXT,
+    created_by INTEGER,
+    created_at DATETIME NOT NULL DEFAULT (datetime('now')),
+    updated_at DATETIME NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id) ON DELETE SET NULL,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE TABLE IF NOT EXISTS distributor_initiative_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL,
+    product_name TEXT NOT NULL,
+    target_volume INTEGER,
+    stage TEXT NOT NULL DEFAULT 'planning' CHECK(stage IN ('planning','in_process','won','lost')),
+    loss_reason TEXT,
+    created_at DATETIME NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (initiative_id) REFERENCES distributor_initiatives(id) ON DELETE CASCADE
+  );
+`);

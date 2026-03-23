@@ -261,4 +261,53 @@ Return only valid JSON, no markdown fences.`;
   }
 });
 
+router.post('/draft-distributor-email', async (req, res) => {
+  const { rep_name, distributor_name, contact_name, contact_title, manufacturer_name, products = [] } = req.body;
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(503).json({ error: 'AI features require ANTHROPIC_API_KEY to be configured.' });
+  }
+
+  const productList = products.length > 0
+    ? products.map(p => `- ${p.product_name}${p.target_volume ? ` (target: ${p.target_volume} cases)` : ''}`).join('\n')
+    : '(no specific products listed)';
+
+  const contactDesc = contact_name
+    ? `${contact_name}${contact_title ? `, ${contact_title}` : ''}`
+    : 'the category manager';
+
+  const prompt = `You are a food service sales rep named ${rep_name || 'the rep'} writing a short, natural email to ${contactDesc} at ${distributor_name || 'a distributor'} about products from ${manufacturer_name || 'a manufacturer'}.
+
+Products you want to present/get on their line card:
+${productList}
+
+Write a brief, conversational email asking to schedule a product presentation or line review meeting. Sound like a real person — warm, direct, not overly formal or salesy. The tone should be that of a sales rep who knows the distributor world (DSRs, line reviews, rack slots, etc.). Keep it under 150 words.
+
+Return a JSON object with exactly two fields:
+- "subject": a short, natural subject line (simple and human, no templates)
+- "body": the full email body text (plain text, no HTML)
+
+Return only valid JSON, no markdown fences.`;
+
+  try {
+    const message = await client.messages.create({
+      model: 'claude-opus-4-6',
+      max_tokens: 600,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const raw = message.content[0].text.trim();
+    const clean = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    let parsed;
+    try {
+      parsed = JSON.parse(clean);
+    } catch {
+      return res.status(500).json({ error: 'AI returned unparseable JSON', raw });
+    }
+    res.json(parsed);
+  } catch (err) {
+    console.error('AI draft-distributor-email error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

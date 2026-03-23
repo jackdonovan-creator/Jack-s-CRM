@@ -148,4 +148,14 @@ export const api = {
   parseSalesLog: (data) => request('/ai/parse-sales-log', { method: 'POST', body: data }),
   parseDayRecap: (data) => request('/ai/parse-day-recap', { method: 'POST', body: data }),
   draftInitiativeEmail: (data) => request('/ai/draft-initiative-email', { method: 'POST', body: data }),
+  draftDistributorEmail: (data) => request('/ai/draft-distributor-email', { method: 'POST', body: data }),
+
+  // Distributor Initiatives
+  getDistributorInitiatives: (params = {}) => request(`/distributor-initiatives?${new URLSearchParams(params)}`),
+  createDistributorInitiative: (data) => request('/distributor-initiatives', { method: 'POST', body: data }),
+  patchDistributorInitiative: (id, data) => request(`/distributor-initiatives/${id}`, { method: 'PATCH', body: data }),
+  deleteDistributorInitiative: (id) => request(`/distributor-initiatives/${id}`, { method: 'DELETE' }),
+  addDistributorInitiativeProduct: (id, data) => request(`/distributor-initiatives/${id}/products`, { method: 'POST', body: data }),
+  patchDistributorInitiativeProduct: (productId, data) => request(`/distributor-initiatives/products/${productId}`, { method: 'PATCH', body: data }),
+  deleteDistributorInitiativeProduct: (productId) => request(`/distributor-initiatives/products/${productId}`, { method: 'DELETE' }),
 };
