@@ -678,53 +678,56 @@ try {
   }
 } catch (e) { console.error('divisions seed:', e.message); }
 
-// Migrate users table to allow 'client_manager' role
-try {
-  const tableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
-  if (tableSql && tableSql.sql && !tableSql.sql.includes("'client_manager'")) {
-    console.log('[migration] upgrading users table to allow client_manager role…');
-    db.pragma('foreign_keys = OFF');
-    // Drop any leftover temp table from a previous failed migration attempt
-    db.exec('DROP TABLE IF EXISTS users_new2');
-    const existingCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
-    const baseCols  = ['id','name','role','email','title','created_at'];
-    const extraCols = ['photo','division_id'].filter(c => existingCols.includes(c));
-    const allCols   = [...baseCols, ...extraCols].join(', ');
-    db.exec(`CREATE TABLE users_new2 (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      name        TEXT NOT NULL,
-      role        TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager','rep','ceo','client_manager')),
-      email       TEXT,
-      title       TEXT,
-      photo       TEXT,
-      division_id INTEGER,
-      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-    )`);
-    db.exec(`INSERT INTO users_new2 (${allCols}) SELECT ${allCols} FROM users`);
-    db.exec('DROP TABLE users');
-    db.exec('ALTER TABLE users_new2 RENAME TO users');
-    db.pragma('foreign_keys = ON');
-    console.log('[migration] users client_manager role migration complete');
-  }
-} catch (e) {
-  console.error('users client_manager migration:', e.message);
-  try { db.pragma('foreign_keys = ON'); } catch (_) {}
-}
-
-// Seed Sarah Mitchell as client_manager
-// Must run AFTER the role-constraint migration above.
-// We check by ROLE (not email) so we don't collide with any existing
-// Sarah Mitchell who may already be in the DB as a manager/rep.
+// Seed Sarah Mitchell as client_manager.
+// Strategy: try the INSERT first; if it fails because the role constraint
+// doesn't include 'client_manager' yet, run the table migration inline and retry.
 try {
   const existingCM = db.prepare("SELECT id FROM users WHERE role = 'client_manager' LIMIT 1").get();
   if (!existingCM) {
-    db.prepare(`
-      INSERT INTO users (name, role, email, title)
-      VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell.cm@jackscrm.com', 'Client Manager — KH & Tier 1')
-    `).run();
-    console.log('[seed] Sarah Mitchell (Client Manager) inserted');
+    // Attempt 1: direct insert (succeeds if constraint already allows client_manager)
+    let inserted = false;
+    try {
+      db.prepare(`INSERT INTO users (name, role, email, title)
+        VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell.cm@jackscrm.com', 'Client Manager - KH & Tier 1')`).run();
+      inserted = true;
+      console.log('[seed] Sarah Mitchell (Client Manager) inserted');
+    } catch (constraintErr) {
+      console.log('[seed] direct insert failed (' + constraintErr.message + '), running role migration first…');
+    }
+
+    if (!inserted) {
+      // Attempt 2: migrate the users table to allow client_manager, then insert
+      db.pragma('foreign_keys = OFF');
+      db.exec('DROP TABLE IF EXISTS users_new2');
+      const existingCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+      const baseCols  = ['id','name','role','email','title','created_at'];
+      const extraCols = ['photo','division_id'].filter(c => existingCols.includes(c));
+      const allCols   = [...baseCols, ...extraCols].join(', ');
+      db.exec(`CREATE TABLE users_new2 (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT NOT NULL,
+        role        TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager','rep','ceo','client_manager')),
+        email       TEXT,
+        title       TEXT,
+        photo       TEXT,
+        division_id INTEGER,
+        created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+      )`);
+      db.exec(`INSERT INTO users_new2 (${allCols}) SELECT ${allCols} FROM users`);
+      db.exec('DROP TABLE users');
+      db.exec('ALTER TABLE users_new2 RENAME TO users');
+      db.pragma('foreign_keys = ON');
+      console.log('[migration] users client_manager role migration complete');
+
+      db.prepare(`INSERT INTO users (name, role, email, title)
+        VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell.cm@jackscrm.com', 'Client Manager - KH & Tier 1')`).run();
+      console.log('[seed] Sarah Mitchell (Client Manager) inserted after migration');
+    }
   }
-} catch (e) { console.error('Sarah Mitchell seed:', e.message); }
+} catch (e) {
+  console.error('Sarah Mitchell seed/migration failed:', e.message);
+  try { db.pragma('foreign_keys = ON'); } catch (_) {}
+}
 
 // Client manager targets — Sarah sets call + case targets per manufacturer per division
 db.exec(`
