@@ -7,7 +7,7 @@ router.get('/', (req, res) => {
   const users = db.prepare(`
     SELECT id, name, role, email, title, photo, division_id, created_at
     FROM users
-    ORDER BY CASE role WHEN 'ceo' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, name
+    ORDER BY CASE role WHEN 'ceo' THEN 0 WHEN 'client_manager' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END, name
   `).all();
   res.json(users);
 });

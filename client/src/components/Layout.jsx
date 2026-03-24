@@ -76,6 +76,14 @@ const roleIcon = (role) => {
   return '👤';
 };
 
+const roleLabel = (role) => {
+  if (role === 'ceo')            return 'CEO';
+  if (role === 'client_manager') return 'Client Manager';
+  if (role === 'manager')        return 'Manager';
+  if (role === 'rep')            return 'Rep';
+  return role;
+};
+
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -118,7 +126,7 @@ export default function Layout() {
               <span className="text-base">{roleIcon(currentUser?.role)}</span>
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold text-gray-200 truncate">{currentUser?.name ?? '…'}</div>
-                <div className="text-xs text-gray-500 capitalize">{currentUser?.role}</div>
+                <div className="text-xs text-gray-500">{roleLabel(currentUser?.role)}</div>
               </div>
               <span className="text-gray-500 text-xs">{switcherOpen ? '▲' : '▼'}</span>
             </button>
@@ -140,7 +148,7 @@ export default function Layout() {
                       <span className="text-sm">{roleIcon(u.role)}</span>
                       <div>
                         <div className="text-xs font-medium text-gray-200">{u.name}</div>
-                        <div className="text-xs text-gray-500 capitalize">{u.role}</div>
+                        <div className="text-xs text-gray-500">{roleLabel(u.role)}</div>
                       </div>
                       {u.id === currentUser?.id && <span className="ml-auto text-brand-400 text-xs">✓</span>}
                     </button>
