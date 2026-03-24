@@ -9,8 +9,8 @@ const STAGES = ['planning', 'in_process', 'won', 'lost'];
 const STAGE_LABELS = {
   planning: 'Planning', in_process: 'In Process', won: 'Won', lost: 'Lost',
 };
-const LOSS_REASONS = ['price', 'quality', 'distribution'];
-const LOSS_REASON_LABELS = { price: 'Price', quality: 'Quality', distribution: 'Distribution' };
+const LOSS_REASONS = ['price', 'quality', 'distribution', 'no_activity'];
+const LOSS_REASON_LABELS = { price: 'Price', quality: 'Quality', distribution: 'Distribution', no_activity: 'No Activity' };
 const STAGE_COLORS = {
   planning:   'border-l-blue-400 bg-blue-50',
   in_process: 'border-l-yellow-400 bg-yellow-50',

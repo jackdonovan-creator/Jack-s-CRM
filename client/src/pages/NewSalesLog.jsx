@@ -48,8 +48,15 @@ const RESULT_OPTIONS = [
   { value: 'no_sale',  label: 'No Sale',  cls: 'bg-red-100 text-red-600 border-red-400' },
 ];
 
+const NO_SALE_REASONS = [
+  { value: 'price',       label: 'Price' },
+  { value: 'quality',     label: 'Quality' },
+  { value: 'distribution', label: 'Distribution' },
+  { value: 'no_activity', label: 'No Activity' },
+];
+
 function emptyProduct() {
-  return { product_name: '', result: 'pending', weekly_volume: '' };
+  return { product_name: '', result: 'pending', weekly_volume: '', loss_reason: '' };
 }
 
 function emptyClient(n) {
@@ -154,6 +161,18 @@ function ProductRow({ product, onChange, onRemove, canRemove, productSuggestions
           </button>
         ))}
       </div>
+      {product.result === 'no_sale' && (
+        <select
+          value={product.loss_reason}
+          onChange={e => onChange('loss_reason', e.target.value)}
+          className="w-32 border border-red-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 text-gray-700 flex-shrink-0"
+        >
+          <option value="">Reason…</option>
+          {NO_SALE_REASONS.map(r => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>
+      )}
       <input
         type="number"
         min="0"
@@ -572,6 +591,7 @@ export default function NewSalesLog() {
           product_name: p.product_name || '',
           result: p.result || 'pending',
           weekly_volume: p.weekly_volume ?? '',
+          loss_reason: p.loss_reason || '',
         })),
       })));
     }

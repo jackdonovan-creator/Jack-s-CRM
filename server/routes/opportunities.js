@@ -241,7 +241,7 @@ router.put('/:id/products/:productId', (req, res) => {
   const allowed = ['planning', 'in_process', 'won', 'lost'];
   if (!allowed.includes(stage)) return res.status(400).json({ error: 'Invalid stage' });
 
-  const LOSS_REASONS = ['price', 'quality', 'distribution'];
+  const LOSS_REASONS = ['price', 'quality', 'distribution', 'no_activity'];
   const resolvedLossReason = stage === 'lost' && LOSS_REASONS.includes(loss_reason) ? loss_reason : null;
 
   db.prepare('UPDATE opportunity_products SET stage = ?, loss_reason = ? WHERE opportunity_id = ? AND id = ?')
