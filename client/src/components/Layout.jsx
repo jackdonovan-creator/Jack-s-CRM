@@ -15,19 +15,14 @@ const baseNavGroups = [
     items: [
       { to: '/', label: 'Dashboard', icon: '📊', end: true },
       { to: '/initiatives', label: 'Initiatives', icon: '🎯' },
-    ],
-  },
-  {
-    label: 'Operations',
-    items: [
-      { to: '/accounts', label: 'Operators', icon: '🏢' },
-      { to: '/contacts', label: 'Contacts', icon: '👤' },
       { to: '/opportunities', label: 'Pipeline', icon: '📈' },
     ],
   },
   {
-    label: 'Our Lines',
+    label: 'Information',
     items: [
+      { to: '/accounts', label: 'Operators', icon: '🏢' },
+      { to: '/contacts', label: 'Contacts', icon: '👤' },
       { to: '/manufacturers', label: 'Manufacturers', icon: '🏭' },
       { to: '/products', label: 'Products', icon: '📦' },
       { to: '/distributors', label: 'Distributors', icon: '🚚' },
