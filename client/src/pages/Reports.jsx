@@ -26,7 +26,7 @@ const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sent'];
 export default function Reports() {
   const location = useLocation();
   const { currentUser } = useUser();
-  const isManager = currentUser?.role === 'manager';
+  const isManager = currentUser?.role === 'manager' || currentUser?.role === 'ceo';
   const [manufacturers, setManufacturers] = useState([]);
   const [selectedMfr, setSelectedMfr] = useState('');
   const [period, setPeriod] = useState('2026');

@@ -613,3 +613,61 @@ db.exec(`
     FOREIGN KEY (initiative_id) REFERENCES distributor_initiatives(id) ON DELETE CASCADE
   );
 `);
+
+// ── Divisions table ───────────────────────────────────────────────────────────
+db.exec(`
+  CREATE TABLE IF NOT EXISTS divisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    city TEXT,
+    manager_name TEXT,
+    sort_order INTEGER DEFAULT 0
+  )
+`);
+
+// Migrate: add division_id to users
+try {
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (!userCols.includes('division_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN division_id INTEGER');
+  }
+} catch (e) { console.error('users division_id migration:', e.message); }
+
+// Seed 10 divisions (once only)
+try {
+  const divCount = db.prepare('SELECT COUNT(*) as c FROM divisions').get();
+  if (divCount.c === 0) {
+    const insertDiv = db.prepare(
+      'INSERT INTO divisions (name, city, manager_name, sort_order) VALUES (?, ?, ?, ?)'
+    );
+    const divisionData = [
+      ['Chicago Division',     'Chicago, IL',      'Bob Henderson',  1],
+      ['New York Division',    'New York, NY',     'Sarah Mitchell', 2],
+      ['Los Angeles Division', 'Los Angeles, CA',  'James Parker',   3],
+      ['Dallas Division',      'Dallas, TX',       'Linda Torres',   4],
+      ['Atlanta Division',     'Atlanta, GA',      'Kevin Wright',   5],
+      ['Seattle Division',     'Seattle, WA',      'Amy Zhang',      6],
+      ['Miami Division',       'Miami, FL',        'Carlos Reyes',   7],
+      ['Denver Division',      'Denver, CO',       'Rachel Green',   8],
+      ['Boston Division',      'Boston, MA',       'Tom Bradley',    9],
+      ['Phoenix Division',     'Phoenix, AZ',      'Nicole Davis',  10],
+    ];
+    for (const d of divisionData) insertDiv.run(...d);
+
+    // Assign existing reps + manager to Chicago Division (id=1)
+    const chicago = db.prepare("SELECT id FROM divisions WHERE name = 'Chicago Division' LIMIT 1").get();
+    if (chicago) {
+      db.prepare("UPDATE users SET division_id = ? WHERE role IN ('rep','manager')").run(chicago.id);
+    }
+  }
+} catch (e) { console.error('divisions seed:', e.message); }
+
+// Add Bill Henry as CEO (once only)
+try {
+  const existingCeo = db.prepare("SELECT id FROM users WHERE email = 'bill.henry@jackscrm.com' LIMIT 1").get();
+  if (!existingCeo) {
+    db.pragma('ignore_check_constraints = 1');
+    db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Bill Henry', 'ceo', 'bill.henry@jackscrm.com', 'Chief Executive Officer')").run();
+    db.pragma('ignore_check_constraints = 0');
+  }
+} catch (e) { console.error('Bill Henry CEO insert:', e.message); }

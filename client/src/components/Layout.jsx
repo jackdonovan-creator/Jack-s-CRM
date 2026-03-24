@@ -52,6 +52,21 @@ const managerGroup = {
   ],
 };
 
+const ceoGroup = {
+  label: 'Executive',
+  items: [
+    { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '🏢' },
+    { to: '/manager-dashboard', label: 'Chicago Division', icon: '📊' },
+    { to: '/reports', label: 'Client Reports', icon: '📋' },
+  ],
+};
+
+const roleIcon = (role) => {
+  if (role === 'ceo') return '🏢';
+  if (role === 'manager') return '👔';
+  return '👤';
+};
+
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -67,7 +82,10 @@ export default function Layout() {
   }, []);
 
   const isManager = currentUser?.role === 'manager';
-  const navGroups = isManager
+  const isCeo = currentUser?.role === 'ceo';
+  const navGroups = isCeo
+    ? [baseNavGroups[0], ceoGroup, ...baseNavGroups.slice(1)]
+    : isManager
     ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
     : baseNavGroups;
 
@@ -85,7 +103,7 @@ export default function Layout() {
               onClick={() => setSwitcherOpen(o => !o)}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors text-left"
             >
-              <span className="text-base">{currentUser?.role === 'manager' ? '👔' : '👤'}</span>
+              <span className="text-base">{roleIcon(currentUser?.role)}</span>
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold text-gray-200 truncate">{currentUser?.name ?? '…'}</div>
                 <div className="text-xs text-gray-500 capitalize">{currentUser?.role}</div>
@@ -107,7 +125,7 @@ export default function Layout() {
                         u.id === currentUser?.id ? 'bg-gray-700' : ''
                       }`}
                     >
-                      <span className="text-sm">{u.role === 'manager' ? '👔' : '👤'}</span>
+                      <span className="text-sm">{roleIcon(u.role)}</span>
                       <div>
                         <div className="text-xs font-medium text-gray-200">{u.name}</div>
                         <div className="text-xs text-gray-500 capitalize">{u.role}</div>

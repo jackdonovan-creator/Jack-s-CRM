@@ -410,4 +410,116 @@ router.get('/manager', (req, res) => {
   });
 });
 
+// ── CEO Dashboard ─────────────────────────────────────────────────────────────
+router.get('/ceo', (req, res) => {
+  const year = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
+  const qParam = parseInt(req.query.quarter);
+  const quarter = [1, 2, 3, 4].includes(qParam) ? qParam : null;
+  const yearInt = parseInt(year);
+
+  const slDateCond = quarter
+    ? `strftime('%Y', activity_date) = '${year}' AND strftime('%m', activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `strftime('%Y', activity_date) = '${year}'`;
+
+  function dateCond(col) {
+    const base = `strftime('%Y', ${col}) = '${year}'`;
+    if (!quarter) return base;
+    const { start, end } = Q_MONTHS[quarter];
+    return `${base} AND strftime('%m', ${col}) BETWEEN '${start}' AND '${end}'`;
+  }
+
+  // ── Enterprise totals ──────────────────────────────────────────────────────
+  const goalCallsRow = quarter
+    ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? AND quarter = ?`).get(yearInt, quarter)
+    : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ?`).get(yearInt);
+
+  const actualCallsRow = db.prepare(`
+    SELECT COUNT(*) as val FROM sales_logs
+    WHERE type = 'operator_call' AND ${slDateCond}
+  `).get();
+
+  const casesSoldRow = db.prepare(`
+    SELECT COALESCE(SUM(op.quantity), 0) as val
+    FROM opportunity_products op
+    JOIN opportunities o ON o.id = op.opportunity_id
+    WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
+  `).get();
+
+  const pipelineRow = db.prepare(`
+    SELECT COALESCE(SUM(annual_cases), 0) as val, COUNT(*) as count
+    FROM opportunities
+    WHERE stage IN ('planning','in_process')
+  `).get();
+
+  const campaignsRow = db.prepare(`
+    SELECT COUNT(*) as val FROM campaigns
+    WHERE status = 'sent' AND ${dateCond('sent_date')}
+  `).get();
+
+  const tradeShowsRow = db.prepare(`
+    SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
+  `).get();
+
+  // ── Pipeline by stage ──────────────────────────────────────────────────────
+  const pipelineByStage = db.prepare(`
+    SELECT stage,
+      COUNT(*) as count,
+      COALESCE(SUM(annual_cases), 0) as annual_cases
+    FROM opportunities
+    GROUP BY stage
+  `).all();
+
+  // ── Per-division stats ─────────────────────────────────────────────────────
+  const divisions = db.prepare('SELECT * FROM divisions ORDER BY sort_order, name').all();
+
+  const divisionStats = divisions.map(div => {
+    const divUsers = db.prepare('SELECT id FROM users WHERE division_id = ? AND role = ?').all(div.id, 'rep');
+    const ids = divUsers.map(u => u.id);
+    const idList = ids.length > 0 ? ids.join(',') : '0';
+
+    const qGoal = quarter
+      ? `AND year = ${yearInt} AND quarter = ${quarter} AND user_id IN (${idList})`
+      : `AND year = ${yearInt} AND user_id IN (${idList})`;
+
+    const gRow = db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE 1=1 ${qGoal}`).get();
+
+    const aRow = db.prepare(`
+      SELECT COUNT(*) as val FROM sales_logs
+      WHERE type = 'operator_call' AND user_id IN (${idList}) AND ${slDateCond}
+    `).get();
+
+    const saleRow = db.prepare(`
+      SELECT COUNT(*) as val FROM sales_logs
+      WHERE type = 'operator_call' AND outcome = 'sale' AND user_id IN (${idList}) AND ${slDateCond}
+    `).get();
+
+    return {
+      id: div.id,
+      name: div.name,
+      city: div.city,
+      manager_name: div.manager_name,
+      goal_calls: gRow ? gRow.val : 0,
+      actual_calls: aRow ? aRow.val : 0,
+      sales_made: saleRow ? saleRow.val : 0,
+      rep_count: ids.length,
+    };
+  });
+
+  res.json({
+    currentYear: year,
+    currentQuarter: quarter,
+    enterprise: {
+      goal_calls: goalCallsRow ? goalCallsRow.val : 0,
+      actual_calls: actualCallsRow ? actualCallsRow.val : 0,
+      cases_sold: casesSoldRow ? casesSoldRow.val : 0,
+      pipeline_cases: pipelineRow ? pipelineRow.val : 0,
+      pipeline_count: pipelineRow ? pipelineRow.count : 0,
+      campaigns: campaignsRow ? campaignsRow.val : 0,
+      trade_shows: tradeShowsRow ? tradeShowsRow.val : 0,
+    },
+    pipeline: pipelineByStage,
+    divisions: divisionStats,
+  });
+});
+
 module.exports = router;
