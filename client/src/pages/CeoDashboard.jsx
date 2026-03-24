@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 
@@ -79,12 +79,31 @@ export default function CeoDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Manufacturer detail modal
+  const [selectedMfr, setSelectedMfr] = useState(null);   // row from manufacturerActivity
+  const [mfrDetail, setMfrDetail] = useState(null);
+  const [mfrDetailLoading, setMfrDetailLoading] = useState(false);
+
   useEffect(() => {
     setLoading(true);
     const params = { year };
     if (quarter) params.quarter = quarter;
     api.getCeoDashboard(params).then(setData).finally(() => setLoading(false));
   }, [year, quarter]);
+
+  const openMfr = useCallback((m) => {
+    setSelectedMfr(m);
+    setMfrDetail(null);
+    setMfrDetailLoading(true);
+    api.getManufacturerReport(m.id, { period: year })
+      .then(setMfrDetail)
+      .finally(() => setMfrDetailLoading(false));
+  }, [year]);
+
+  const closeMfr = useCallback(() => {
+    setSelectedMfr(null);
+    setMfrDetail(null);
+  }, []);
 
   const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -131,6 +150,136 @@ export default function CeoDashboard() {
 
       {loading && <div className="text-gray-400 text-sm py-8 text-center">Loading executive dashboard…</div>}
       {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
+
+      {/* ── Manufacturer Detail Modal ─────────────────────────────────────── */}
+      {selectedMfr && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-16 overflow-y-auto"
+          onClick={(e) => { if (e.target === e.currentTarget) closeMfr(); }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mb-8">
+            {/* Modal header */}
+            <div className={`px-6 py-5 border-b border-gray-100 flex items-start justify-between ${selectedMfr.tier === 'KH' ? 'bg-amber-50' : 'bg-gray-50'} rounded-t-2xl`}>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xl">🏭</span>
+                  <h2 className="text-xl font-bold text-gray-900">{selectedMfr.name}</h2>
+                  {(() => {
+                    const TIER_LABEL = { KH: 'Kraft Heinz', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
+                    const TIER_STYLE = { KH: 'bg-amber-100 text-amber-800 border border-amber-300', '1': 'bg-blue-50 text-blue-700 border border-blue-200', '2': 'bg-gray-100 text-gray-600 border border-gray-200', '3': 'bg-gray-50 text-gray-500 border border-gray-100' };
+                    return <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_STYLE[selectedMfr.tier] || TIER_STYLE['3']}`}>{TIER_LABEL[selectedMfr.tier] || `Tier ${selectedMfr.tier}`}</span>;
+                  })()}
+                </div>
+                {mfrDetail && <p className="text-xs text-gray-500">{mfrDetail.contact_name} · {mfrDetail.contact_email} · {mfrDetail.contact_phone}</p>}
+              </div>
+              <button onClick={closeMfr} className="text-gray-400 hover:text-gray-700 text-2xl leading-none ml-4">×</button>
+            </div>
+
+            {/* KPI strip */}
+            <div className="grid grid-cols-5 divide-x divide-gray-100 border-b border-gray-100">
+              {[
+                { label: 'Goal Calls',    value: selectedMfr.goal_sales_calls,  color: 'text-gray-700' },
+                { label: 'Actual Calls',  value: selectedMfr.actual_sales_calls, color: 'text-gray-900 font-semibold' },
+                { label: 'Cases Won',     value: selectedMfr.cases_sold,         color: 'text-green-700 font-semibold' },
+                { label: 'Campaigns',     value: selectedMfr.campaign_count,     color: 'text-purple-700' },
+                { label: 'Trade Shows',   value: selectedMfr.trade_show_count,   color: 'text-amber-700' },
+              ].map(({ label, value, color }) => (
+                <div key={label} className="px-4 py-3 text-center">
+                  <div className={`text-xl tabular-nums ${color}`}>{fmt(value) || '—'}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+                </div>
+              ))}
+            </div>
+
+            {mfrDetailLoading && <div className="p-8 text-center text-gray-400 text-sm">Loading details…</div>}
+
+            {mfrDetail && (
+              <div className="p-5 space-y-5">
+
+                {/* Manufacturer notes */}
+                {mfrDetail.notes && (
+                  <p className="text-sm text-gray-600 bg-gray-50 rounded-lg px-4 py-3 leading-relaxed">{mfrDetail.notes}</p>
+                )}
+
+                {/* Products */}
+                {mfrDetail.products?.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Products ({mfrDetail.products.length})</h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mfrDetail.products.map(p => (
+                        <span key={p.id} className="text-xs bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full border border-gray-200">{p.name}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Recent Activities */}
+                {mfrDetail.activities?.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
+                      Recent Activity ({mfrDetail.activities.length} visits/demos/calls in {year})
+                    </h3>
+                    <div className="border border-gray-100 rounded-xl overflow-hidden">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-gray-50 border-b border-gray-100">
+                            <th className="text-left px-3 py-2 font-medium text-gray-500">Date</th>
+                            <th className="text-left px-3 py-2 font-medium text-gray-500">Account</th>
+                            <th className="text-left px-3 py-2 font-medium text-gray-500">Type</th>
+                            <th className="text-left px-3 py-2 font-medium text-gray-500">Products</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {mfrDetail.activities.slice(0, 8).map((a, i) => (
+                            <tr key={a.id} className={i % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/40 border-b border-gray-50'}>
+                              <td className="px-3 py-2 text-gray-500 whitespace-nowrap">
+                                {new Date(a.activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                              </td>
+                              <td className="px-3 py-2 font-medium text-gray-800">{a.account_name || '—'}</td>
+                              <td className="px-3 py-2 text-gray-600 capitalize">{a.type}</td>
+                              <td className="px-3 py-2 text-gray-500 truncate max-w-[180px]">{a.products_shown || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {mfrDetail.activities.length > 8 && (
+                        <div className="px-3 py-2 text-xs text-gray-400 bg-gray-50 border-t border-gray-100">
+                          + {mfrDetail.activities.length - 8} more activities
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Campaigns */}
+                {mfrDetail.campaigns?.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Campaigns ({mfrDetail.campaigns.length})</h3>
+                    <div className="space-y-1.5">
+                      {mfrDetail.campaigns.slice(0, 5).map(c => (
+                        <div key={c.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-50 border border-gray-100 text-xs">
+                          <span className="font-medium text-gray-800">{c.name}</span>
+                          <span className={`px-2 py-0.5 rounded-full font-medium ${c.status === 'sent' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{c.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <Link
+                    to="/reports"
+                    onClick={closeMfr}
+                    className="text-xs text-brand-600 hover:text-brand-800 font-medium"
+                  >
+                    Open Full Manufacturer Report →
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {!loading && data && (() => {
         const { enterprise, divisions, pipeline, manufacturerActivity = [] } = data;
@@ -273,70 +422,6 @@ export default function CeoDashboard() {
               </div>
             </div>
 
-            {/* ── Pipeline Summary + Reports ────────────────────────────────── */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Pipeline by Stage */}
-              <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-gray-100">
-                  <h2 className="font-semibold text-gray-900">Pipeline Summary</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">All opportunities across the enterprise</p>
-                </div>
-                <div className="p-4 space-y-3">
-                  {['planning', 'in_process', 'won', 'lost'].map(stage => {
-                    const cfg = STAGE_CONFIG[stage];
-                    const row = pipelineMap[stage] || { count: 0, annual_cases: 0 };
-                    return (
-                      <div key={stage} className={`rounded-lg p-3 ${cfg.color}`}>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-semibold">{cfg.label}</span>
-                          <span className="text-sm font-bold tabular-nums">{fmt(row.annual_cases)} cases/yr</span>
-                        </div>
-                        <div className="text-xs opacity-70">{row.count} opportunit{row.count === 1 ? 'y' : 'ies'}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Client Reports Panel */}
-              <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-gray-100">
-                  <h2 className="font-semibold text-gray-900">Client Reports</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">Generate and download reports for clients and manufacturers</p>
-                </div>
-                <div className="p-5 space-y-3">
-                  <p className="text-sm text-gray-600">
-                    Generate detailed client reports including pipeline activity, product performance,
-                    and sales history. Reports can be downloaded as PowerPoint presentations.
-                  </p>
-                  <div className="space-y-2">
-                    <Link
-                      to="/reports"
-                      className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:border-brand-400 hover:bg-brand-50 transition-colors group"
-                    >
-                      <span className="text-2xl">📋</span>
-                      <div>
-                        <div className="text-sm font-semibold text-gray-900 group-hover:text-brand-700">Client / Account Reports</div>
-                        <div className="text-xs text-gray-500">Pipeline, contacts, and activity by account</div>
-                      </div>
-                      <span className="ml-auto text-gray-300 group-hover:text-brand-500">→</span>
-                    </Link>
-                    <Link
-                      to="/reports"
-                      className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:border-brand-400 hover:bg-brand-50 transition-colors group"
-                    >
-                      <span className="text-2xl">🏭</span>
-                      <div>
-                        <div className="text-sm font-semibold text-gray-900 group-hover:text-brand-700">Manufacturer Reports</div>
-                        <div className="text-xs text-gray-500">Sales calls, campaigns, and initiatives by manufacturer</div>
-                      </div>
-                      <span className="ml-auto text-gray-300 group-hover:text-brand-500">→</span>
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {/* ── Manufacturer Activity Table ───────────────────────────────── */}
             {manufacturerActivity.length > 0 && (() => {
               const TIER_LABEL = { KH: 'Kraft Heinz', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
@@ -372,9 +457,13 @@ export default function CeoDashboard() {
                           const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
                           const isKH = m.tier === 'KH';
                           return (
-                            <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}${isKH ? ' font-semibold' : ''}`}>
+                            <tr
+                              key={m.id}
+                              onClick={() => openMfr(m)}
+                              className={`cursor-pointer hover:bg-brand-50/60 transition-colors ${rowBg}${isKH ? ' font-semibold' : ''}`}
+                            >
                               <td className="px-4 py-3">
-                                <span className={`text-sm ${isKH ? 'text-amber-900' : 'text-gray-800'}`}>{m.name}</span>
+                                <span className={`text-sm underline decoration-dotted underline-offset-2 ${isKH ? 'text-amber-800 hover:text-amber-900' : 'text-brand-600 hover:text-brand-800'}`}>{m.name}</span>
                               </td>
                               <td className="px-3 py-3">
                                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_STYLE[m.tier] || TIER_STYLE['3']}`}>

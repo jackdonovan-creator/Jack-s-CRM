@@ -898,6 +898,12 @@ const U = userData.map(([name, role, email, title]) => {
 const reps = U.slice(2); // exclude Bill (index 0) and Bob (index 1)
 console.log(`✓ ${U.length} users (1 ceo + 1 manager + 10 reps)`);
 
+// Assign manager + reps to Chicago Division
+const chicagoDivision = db.prepare("SELECT id FROM divisions WHERE name = 'Chicago Division' LIMIT 1").get();
+if (chicagoDivision) {
+  db.prepare("UPDATE users SET division_id = ? WHERE role IN ('rep','manager')").run(chicagoDivision.id);
+}
+
 // ── Sales Targets (reps × manufacturers × 4 quarters) ─────────────────────────
 // Targets vary by tier: KH gets the most, Tier 3 gets the fewest
 // [calls, campaigns] per quarter for each tier
