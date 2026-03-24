@@ -18,6 +18,7 @@ export const api = {
   getDashboard: (params = {}) => request(`/dashboard?${new URLSearchParams(params)}`),
   getManagerDashboard: (params = {}) => request(`/dashboard/manager?${new URLSearchParams(params)}`),
   getCeoDashboard: (params = {}) => request(`/dashboard/ceo?${new URLSearchParams(params)}`),
+  getCeoDashboardDetail: (params = {}) => request(`/dashboard/ceo/detail?${new URLSearchParams(params)}`),
   getClientDashboard: (params = {}) => request(`/dashboard/clients?${new URLSearchParams(params)}`),
 
   // Accounts

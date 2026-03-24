@@ -537,6 +537,137 @@ router.get('/clients', (req, res) => {
   res.json({ clients, currentYear: year, priorYear, currentQuarter: quarter });
 });
 
+// ── CEO KPI Card Detail ────────────────────────────────────────────────────────
+// GET /dashboard/ceo/detail?type=actual_calls|cases_sold|pipeline|trade_shows|goal_calls&year=&quarter=
+router.get('/ceo/detail', (req, res) => {
+  const year    = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
+  const qParam  = parseInt(req.query.quarter);
+  const quarter = [1, 2, 3, 4].includes(qParam) ? qParam : null;
+  const yearInt = parseInt(year);
+  const type    = req.query.type;
+
+  function dateCond(col) {
+    const base = `strftime('%Y', ${col}) = '${year}'`;
+    if (!quarter) return base;
+    const { start, end } = Q_MONTHS[quarter];
+    return `${base} AND strftime('%m', ${col}) BETWEEN '${start}' AND '${end}'`;
+  }
+
+  try {
+    if (type === 'actual_calls') {
+      const rows = db.prepare(`
+        SELECT
+          a.id, a.activity_date, a.type, a.notes,
+          acc.name  AS account_name,
+          c.first_name || ' ' || c.last_name AS contact_name,
+          u.name    AS rep_name,
+          GROUP_CONCAT(m.name, ', ') AS manufacturers
+        FROM activities a
+        LEFT JOIN accounts      acc ON acc.id = a.account_id
+        LEFT JOIN contacts      c   ON c.id   = a.contact_id
+        LEFT JOIN users         u   ON u.id   = a.user_id
+        LEFT JOIN activity_products ap ON ap.activity_id = a.id
+        LEFT JOIN products      p   ON p.id   = ap.product_id
+        LEFT JOIN manufacturers m   ON m.id   = p.manufacturer_id
+        WHERE a.type IN ('visit','demo','call') AND ${dateCond('a.activity_date')}
+        GROUP BY a.id
+        ORDER BY a.activity_date DESC
+      `).all();
+      return res.json({ type, rows });
+    }
+
+    if (type === 'cases_sold') {
+      const rows = db.prepare(`
+        SELECT
+          o.id, o.title, o.expected_close_date,
+          o.annual_cases,
+          acc.name AS account_name,
+          c.first_name || ' ' || c.last_name AS contact_name,
+          GROUP_CONCAT(p.name, ', ') AS products,
+          GROUP_CONCAT(oc.client_name, ', ') AS clients
+        FROM opportunities o
+        LEFT JOIN accounts  acc ON acc.id = o.account_id
+        LEFT JOIN contacts  c   ON c.id   = o.contact_id
+        LEFT JOIN opportunity_products op ON op.opportunity_id = o.id
+        LEFT JOIN products  p   ON p.id   = op.product_id
+        LEFT JOIN opportunity_clients oc ON oc.opportunity_id = o.id
+        WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
+        GROUP BY o.id
+        ORDER BY o.expected_close_date DESC
+      `).all();
+      return res.json({ type, rows });
+    }
+
+    if (type === 'pipeline') {
+      const rows = db.prepare(`
+        SELECT
+          o.id, o.title, o.stage, o.expected_close_date,
+          o.annual_cases,
+          acc.name AS account_name,
+          c.first_name || ' ' || c.last_name AS contact_name,
+          GROUP_CONCAT(DISTINCT p.name) AS products
+        FROM opportunities o
+        LEFT JOIN accounts  acc ON acc.id = o.account_id
+        LEFT JOIN contacts  c   ON c.id   = o.contact_id
+        LEFT JOIN opportunity_products op ON op.opportunity_id = o.id
+        LEFT JOIN products  p   ON p.id   = op.product_id
+        WHERE o.stage IN ('planning','in_process')
+          AND (${dateCond('o.expected_close_date')} OR o.stage = 'planning')
+        GROUP BY o.id
+        ORDER BY o.expected_close_date ASC
+      `).all();
+      return res.json({ type, rows });
+    }
+
+    if (type === 'trade_shows') {
+      const rows = db.prepare(`
+        SELECT
+          ts.id, ts.name, ts.show_date, ts.location, ts.notes,
+          GROUP_CONCAT(DISTINCT m.name) AS manufacturers,
+          COUNT(DISTINCT tsa.user_id)   AS attendee_count
+        FROM trade_shows ts
+        LEFT JOIN trade_show_products tsp ON tsp.trade_show_id = ts.id
+        LEFT JOIN products p   ON p.id   = tsp.product_id
+        LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+        LEFT JOIN trade_show_attendees tsa ON tsa.trade_show_id = ts.id
+        WHERE ${dateCond('ts.show_date')}
+        GROUP BY ts.id
+        ORDER BY ts.show_date DESC
+      `).all();
+      return res.json({ type, rows });
+    }
+
+    if (type === 'goal_calls') {
+      const rows = quarter
+        ? db.prepare(`
+            SELECT st.*, u.name AS rep_name, m.name AS manufacturer_name
+            FROM sales_targets st
+            LEFT JOIN users u ON u.id = st.user_id
+            LEFT JOIN manufacturers m ON m.id = st.manufacturer_id
+            WHERE st.year = ? AND st.quarter = ?
+            ORDER BY u.name, m.name
+          `).all(yearInt, quarter)
+        : db.prepare(`
+            SELECT st.year, st.user_id, st.manufacturer_id,
+              SUM(st.sales_calls) AS sales_calls,
+              u.name AS rep_name, m.name AS manufacturer_name
+            FROM sales_targets st
+            LEFT JOIN users u ON u.id = st.user_id
+            LEFT JOIN manufacturers m ON m.id = st.manufacturer_id
+            WHERE st.year = ?
+            GROUP BY st.user_id, st.manufacturer_id
+            ORDER BY u.name, m.name
+          `).all(yearInt);
+      return res.json({ type, rows });
+    }
+
+    res.status(400).json({ error: 'Unknown detail type' });
+  } catch (e) {
+    console.error('CEO detail error:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── CEO Dashboard ─────────────────────────────────────────────────────────────
 router.get('/ceo', (req, res) => {
   const year = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();

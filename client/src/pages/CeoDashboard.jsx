@@ -228,7 +228,7 @@ function StatusBadge({ actual, goal, repCount }) {
   return <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600">Behind</span>;
 }
 
-function KpiCard({ label, value, sub, icon, accent }) {
+function KpiCard({ label, value, sub, icon, accent, onClick }) {
   const accents = {
     amber:  'border-l-amber-400 bg-amber-50',
     blue:   'border-l-blue-400 bg-blue-50',
@@ -238,10 +238,16 @@ function KpiCard({ label, value, sub, icon, accent }) {
     teal:   'border-l-teal-400 bg-teal-50',
   };
   return (
-    <div className={`rounded-xl border-l-4 p-4 shadow-sm ${accents[accent] || accents.blue}`}>
+    <div
+      onClick={onClick}
+      className={`rounded-xl border-l-4 p-4 shadow-sm ${accents[accent] || accents.blue} ${onClick ? 'cursor-pointer hover:brightness-95 hover:shadow-md transition-all' : ''}`}
+    >
       <div className="flex items-center justify-between mb-1">
         <span className="text-lg">{icon}</span>
-        {sub && <span className="text-xs text-gray-500">{sub}</span>}
+        <div className="flex items-center gap-1">
+          {sub && <span className="text-xs text-gray-500">{sub}</span>}
+          {onClick && <span className="text-gray-300 text-xs">↗</span>}
+        </div>
       </div>
       <div className="text-2xl font-bold text-gray-900">{value}</div>
       <div className="text-xs text-gray-600 mt-0.5">{label}</div>
@@ -263,6 +269,11 @@ export default function CeoDashboard() {
   const [selectedDiv, setSelectedDiv]       = useState(null);
   const [divDashData, setDivDashData]       = useState(null);
   const [divDashLoading, setDivDashLoading] = useState(false);
+
+  // KPI card detail modal
+  const [drillCard, setDrillCard]     = useState(null);   // { type, label }
+  const [drillData, setDrillData]     = useState(null);
+  const [drillLoading, setDrillLoading] = useState(false);
 
   // Manufacturer detail modal
   const [selectedMfr, setSelectedMfr] = useState(null);   // row from manufacturerActivity
@@ -309,6 +320,20 @@ export default function CeoDashboard() {
   const closeDiv = useCallback(() => {
     setSelectedDiv(null);
     setDivDashData(null);
+  }, []);
+
+  const openDrill = useCallback((type, label) => {
+    setDrillCard({ type, label });
+    setDrillData(null);
+    setDrillLoading(true);
+    const params = { type, year };
+    if (quarter) params.quarter = quarter;
+    api.getCeoDashboardDetail(params).then(setDrillData).finally(() => setDrillLoading(false));
+  }, [year, quarter]);
+
+  const closeDrill = useCallback(() => {
+    setDrillCard(null);
+    setDrillData(null);
   }, []);
 
   const fmt    = (n) => Number(n || 0).toLocaleString();
@@ -368,6 +393,213 @@ export default function CeoDashboard() {
 
       {loading && <div className="text-gray-400 text-sm py-8 text-center">Loading executive dashboard…</div>}
       {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
+
+      {/* ── KPI Card Detail Modal ────────────────────────────────────────────── */}
+      {drillCard && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-8 overflow-y-auto"
+          onClick={(e) => { if (e.target === e.currentTarget) closeDrill(); }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl mb-8">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50 rounded-t-2xl">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">{drillCard.label} — Detail</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{periodLabel}</p>
+              </div>
+              <button onClick={closeDrill} className="text-gray-400 hover:text-gray-700 text-2xl leading-none ml-4">×</button>
+            </div>
+
+            {drillLoading && (
+              <div className="p-10 text-center text-gray-400 text-sm">Loading records…</div>
+            )}
+
+            {!drillLoading && drillData && (() => {
+              const { type, rows } = drillData;
+
+              // ── Actual Calls ──────────────────────────────────────────────
+              if (type === 'actual_calls') return (
+                <div className="overflow-x-auto">
+                  <div className="px-4 py-2 text-xs text-gray-500 bg-gray-50 border-b">{rows.length} calls / visits / demos</div>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                        <th className="text-left px-4 py-2.5">Date</th>
+                        <th className="text-left px-3 py-2.5">Type</th>
+                        <th className="text-left px-3 py-2.5">Account</th>
+                        <th className="text-left px-3 py-2.5">Contact</th>
+                        <th className="text-left px-3 py-2.5">Rep</th>
+                        <th className="text-left px-4 py-2.5">Manufacturers</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
+                          <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
+                            {new Date(r.activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          </td>
+                          <td className="px-3 py-2 capitalize">
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${r.type === 'visit' ? 'bg-blue-50 text-blue-700' : r.type === 'demo' ? 'bg-purple-50 text-purple-700' : 'bg-green-50 text-green-700'}`}>
+                              {r.type}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800">{r.account_name || '—'}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.contact_name || '—'}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.rep_name || '—'}</td>
+                          <td className="px-4 py-2 text-gray-500 text-xs">{r.manufacturers || '—'}</td>
+                        </tr>
+                      ))}
+                      {rows.length === 0 && (
+                        <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No activity records for this period.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              );
+
+              // ── Cases Sold / Revenue ──────────────────────────────────────
+              if (type === 'cases_sold') return (
+                <div className="overflow-x-auto">
+                  <div className="px-4 py-2 text-xs text-gray-500 bg-gray-50 border-b">{rows.length} won opportunities · {fmt(rows.reduce((s, r) => s + (r.annual_cases || 0), 0))} total cases</div>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                        <th className="text-left px-4 py-2.5">Close Date</th>
+                        <th className="text-left px-3 py-2.5">Account</th>
+                        <th className="text-left px-3 py-2.5">Contact</th>
+                        <th className="text-right px-3 py-2.5">Cases</th>
+                        <th className="text-left px-3 py-2.5">Products</th>
+                        <th className="text-left px-4 py-2.5">Clients</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
+                          <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
+                            {r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800">{r.account_name || '—'}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.contact_name || '—'}</td>
+                          <td className="px-3 py-2 text-right font-semibold text-green-700 tabular-nums">{fmt(r.annual_cases)}</td>
+                          <td className="px-3 py-2 text-xs text-gray-500">{r.products || '—'}</td>
+                          <td className="px-4 py-2 text-xs text-gray-500">{r.clients || '—'}</td>
+                        </tr>
+                      ))}
+                      {rows.length === 0 && (
+                        <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No won opportunities for this period.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              );
+
+              // ── Pipeline ──────────────────────────────────────────────────
+              if (type === 'pipeline') return (
+                <div className="overflow-x-auto">
+                  <div className="px-4 py-2 text-xs text-gray-500 bg-gray-50 border-b">{rows.length} active deals · {fmt(rows.reduce((s, r) => s + (r.annual_cases || 0), 0))} total pipeline cases</div>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                        <th className="text-left px-4 py-2.5">Stage</th>
+                        <th className="text-left px-3 py-2.5">Account</th>
+                        <th className="text-left px-3 py-2.5">Contact</th>
+                        <th className="text-right px-3 py-2.5">Cases</th>
+                        <th className="text-left px-3 py-2.5">Close Date</th>
+                        <th className="text-left px-4 py-2.5">Products</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
+                          <td className="px-4 py-2">
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${r.stage === 'in_process' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+                              {r.stage === 'in_process' ? 'In Process' : 'Planning'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800">{r.account_name || '—'}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.contact_name || '—'}</td>
+                          <td className="px-3 py-2 text-right font-semibold text-teal-700 tabular-nums">{fmt(r.annual_cases)}</td>
+                          <td className="px-3 py-2 text-gray-500 tabular-nums whitespace-nowrap">
+                            {r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-4 py-2 text-xs text-gray-500">{r.products || '—'}</td>
+                        </tr>
+                      ))}
+                      {rows.length === 0 && (
+                        <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No pipeline deals for this period.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              );
+
+              // ── Trade Shows ───────────────────────────────────────────────
+              if (type === 'trade_shows') return (
+                <div className="overflow-x-auto">
+                  <div className="px-4 py-2 text-xs text-gray-500 bg-gray-50 border-b">{rows.length} trade shows</div>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                        <th className="text-left px-4 py-2.5">Date</th>
+                        <th className="text-left px-3 py-2.5">Show Name</th>
+                        <th className="text-left px-3 py-2.5">Location</th>
+                        <th className="text-center px-3 py-2.5">Attendees</th>
+                        <th className="text-left px-4 py-2.5">Manufacturers</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
+                          <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
+                            {r.show_date ? new Date(r.show_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800">{r.name}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.location || '—'}</td>
+                          <td className="px-3 py-2 text-center text-gray-700 font-medium">{r.attendee_count || 0}</td>
+                          <td className="px-4 py-2 text-xs text-gray-500">{r.manufacturers || '—'}</td>
+                        </tr>
+                      ))}
+                      {rows.length === 0 && (
+                        <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">No trade shows for this period.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              );
+
+              // ── Goal Calls ────────────────────────────────────────────────
+              if (type === 'goal_calls') return (
+                <div className="overflow-x-auto">
+                  <div className="px-4 py-2 text-xs text-gray-500 bg-gray-50 border-b">{rows.length} target entries · {fmt(rows.reduce((s, r) => s + (r.sales_calls || 0), 0))} total goal calls</div>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                        <th className="text-left px-4 py-2.5">Rep</th>
+                        <th className="text-left px-3 py-2.5">Manufacturer</th>
+                        <th className="text-right px-4 py-2.5">Goal Calls</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={`${r.user_id}-${r.manufacturer_id}`} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
+                          <td className="px-4 py-2 font-medium text-gray-800">{r.rep_name || '—'}</td>
+                          <td className="px-3 py-2 text-gray-600">{r.manufacturer_name || '—'}</td>
+                          <td className="px-4 py-2 text-right font-semibold text-blue-700 tabular-nums">{fmt(r.sales_calls)}</td>
+                        </tr>
+                      ))}
+                      {rows.length === 0 && (
+                        <tr><td colSpan={3} className="px-4 py-8 text-center text-gray-400">No sales targets set for this period.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              );
+
+              return <div className="p-8 text-center text-gray-400">No data available.</div>;
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* ── Division Drill-Down Modal ─────────────────────────────────────── */}
       {selectedDiv && (
@@ -735,14 +967,18 @@ export default function CeoDashboard() {
                 Enterprise Totals — All Divisions
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
-                <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(enterprise.goal_calls)}    accent="blue" />
+                <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(enterprise.goal_calls)}    accent="blue"
+                  onClick={() => openDrill('goal_calls', 'Goal Sales Calls')} />
                 <KpiCard icon="🤝" label="Actual Calls"       value={fmt(enterprise.actual_calls)}
                   sub={enterprise.goal_calls ? `${pct(enterprise.actual_calls, enterprise.goal_calls) ?? 0}% of goal` : undefined}
-                  accent="green" />
-                <KpiCard icon="📦" label="Cases Sold (Won)"   value={fmt(enterprise.cases_sold)}    accent="orange" />
+                  accent="green" onClick={() => openDrill('actual_calls', 'Actual Sales Calls')} />
+                <KpiCard icon="📦" label="Cases Sold (Won)"   value={fmt(enterprise.cases_sold)}    accent="orange"
+                  onClick={() => openDrill('cases_sold', 'Cases Sold (Won)')} />
                 <KpiCard icon="📈" label="Pipeline Cases"     value={fmt(enterprise.pipeline_cases)}
-                  sub={`${fmt(enterprise.pipeline_count)} deals`} accent="teal" />
-                <KpiCard icon="💰" label="Revenue (Won)"      value={fmtCur(enterprise.revenue)}    accent="green" />
+                  sub={`${fmt(enterprise.pipeline_count)} deals`} accent="teal"
+                  onClick={() => openDrill('pipeline', 'Pipeline Cases')} />
+                <KpiCard icon="💰" label="Revenue (Won)"      value={fmtCur(enterprise.revenue)}    accent="green"
+                  onClick={() => openDrill('cases_sold', 'Revenue (Won)')} />
                 <KpiCard icon="📊" label="EBITDA"             value={fmtCur(enterprise.ebitda)}     accent="teal"
                   sub={enterprise.ebitda > 0 && enterprise.revenue > 0
                     ? `${Math.round((enterprise.ebitda / enterprise.revenue) * 100)}% margin`
@@ -752,7 +988,8 @@ export default function CeoDashboard() {
                     ? `${enterprise.ebitda_growth_pct >= 0 ? '+' : ''}${enterprise.ebitda_growth_pct}%`
                     : '—'}
                   sub="vs prior year" accent={enterprise.ebitda_growth_pct >= 0 ? 'green' : 'red'} />
-                <KpiCard icon="🎪" label="Trade Shows"        value={fmt(enterprise.trade_shows)}   accent="amber" />
+                <KpiCard icon="🎪" label="Trade Shows"        value={fmt(enterprise.trade_shows)}   accent="amber"
+                  onClick={() => openDrill('trade_shows', 'Trade Shows')} />
               </div>
             </div>
 
