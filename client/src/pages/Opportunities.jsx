@@ -822,7 +822,6 @@ export default function Opportunities() {
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-200">
                     <Th field="created_at"   label="Date Created" />
-                    <Th field="title"        label="Opportunity" />
                     <Th field="account_name" label="Account" />
                     <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide text-left">Distributor</th>
                     <Th field="stage"        label="Stage" />
@@ -841,15 +840,10 @@ export default function Opportunities() {
                         {/* Date Created */}
                         <td className="px-4 py-3 text-gray-500 text-sm whitespace-nowrap">{createdDate}</td>
 
-                        {/* Title */}
-                        <td className="px-4 py-3">
-                          <Link to={`/opportunities/${o.id}`} className="font-medium text-brand-600 hover:underline">{o.title}</Link>
-                          {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
-                        </td>
-
                         {/* Account */}
                         <td className="px-4 py-3">
                           <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
+                          {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
                         </td>
 
                         {/* Distributor */}

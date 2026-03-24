@@ -17,11 +17,9 @@ router.get('/', (req, res) => {
       (
         SELECT GROUP_CONCAT(c2.client_name, '||')
         FROM (
-          SELECT client_name FROM operator_call_target_clients
-          WHERE target_id = (
-            SELECT target_id FROM operator_call_target_clients WHERE opportunity_id = o.id LIMIT 1
-          )
-          ORDER BY client_order LIMIT 3
+          SELECT client_name FROM opportunity_clients
+          WHERE opportunity_id = o.id
+          ORDER BY sort_order, id LIMIT 3
         ) c2
       ) as client_names
     FROM opportunities o
