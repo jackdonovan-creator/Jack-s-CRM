@@ -38,6 +38,7 @@ const baseNavGroups = [
   {
     label: 'Reporting',
     items: [
+      { to: '/client-dashboard', label: 'Client Dashboard', icon: '📊' },
       { to: '/reports', label: 'Client Reports', icon: '📋' },
       { to: '/email-drafts', label: 'Email Drafts', icon: '✉️' },
     ],
@@ -55,9 +56,10 @@ const managerGroup = {
 const ceoGroup = {
   label: 'Executive',
   items: [
-    { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '🏢' },
-    { to: '/manager-dashboard', label: 'Chicago Division', icon: '📊' },
-    { to: '/reports', label: 'Client Reports', icon: '📋' },
+    { to: '/ceo-dashboard',     label: 'Executive Dashboard', icon: '🏢' },
+    { to: '/manager-dashboard', label: 'Chicago Division',    icon: '📊' },
+    { to: '/client-dashboard',  label: 'Client Dashboard',    icon: '🏙️' },
+    { to: '/reports',           label: 'Client Reports',      icon: '📋' },
   ],
 };
 

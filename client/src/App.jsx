@@ -17,6 +17,7 @@ import Reports from './pages/Reports';
 import ManagerGoals from './pages/ManagerGoals';
 import ManagerDashboard from './pages/ManagerDashboard';
 import CeoDashboard from './pages/CeoDashboard';
+import ClientDashboard from './pages/ClientDashboard';
 import NewSalesLog from './pages/NewSalesLog';
 import OperatorTargets from './pages/OperatorTargets';
 import DistributorInitiatives from './pages/DistributorInitiatives';
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="manager-goals" element={<ManagerGoals />} />
           <Route path="manager-dashboard" element={<ManagerDashboard />} />
           <Route path="ceo-dashboard" element={<CeoDashboard />} />
+          <Route path="client-dashboard" element={<ClientDashboard />} />
           <Route path="sales-logs/new" element={<NewSalesLog />} />
           <Route path="operator-targets/:manufacturerId" element={<OperatorTargets />} />
           <Route path="initiatives" element={<OperatorTargets />} />

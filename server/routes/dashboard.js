@@ -410,6 +410,133 @@ router.get('/manager', (req, res) => {
   });
 });
 
+// ── Client Dashboard ──────────────────────────────────────────────────────────
+router.get('/clients', (req, res) => {
+  const year = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
+  const qParam = parseInt(req.query.quarter);
+  const quarter = [1, 2, 3, 4].includes(qParam) ? qParam : null;
+  const yearInt = parseInt(year);
+  const priorYear = String(yearInt - 1);
+
+  function dateCond(col) {
+    const base = `strftime('%Y', ${col}) = '${year}'`;
+    if (!quarter) return base;
+    const { start, end } = Q_MONTHS[quarter];
+    return `${base} AND strftime('%m', ${col}) BETWEEN '${start}' AND '${end}'`;
+  }
+
+  const rows = db.prepare(`
+    SELECT
+      a.id,
+      a.name,
+      a.type,
+      a.status,
+      a.city,
+      a.state,
+      a.annual_revenue,
+      d.name  AS distributor_name,
+
+      -- Sales calls this period (activities linked to account)
+      (
+        SELECT COUNT(*)
+        FROM activities act
+        WHERE act.account_id = a.id
+          AND act.type IN ('visit','demo','call')
+          AND ${dateCond('act.activity_date')}
+      ) AS calls_period,
+
+      -- Total calls all time
+      (
+        SELECT COUNT(*)
+        FROM activities act
+        WHERE act.account_id = a.id
+          AND act.type IN ('visit','demo','call')
+      ) AS calls_total,
+
+      -- Last contact date
+      (
+        SELECT MAX(act.activity_date)
+        FROM activities act
+        WHERE act.account_id = a.id
+      ) AS last_contact,
+
+      -- Open opportunities (planning + in_process)
+      (
+        SELECT COUNT(*)
+        FROM opportunities o
+        WHERE o.account_id = a.id
+          AND o.stage IN ('planning','in_process')
+      ) AS open_opps,
+
+      -- Pipeline annual cases (open deals)
+      (
+        SELECT COALESCE(SUM(o.annual_cases), 0)
+        FROM opportunities o
+        WHERE o.account_id = a.id
+          AND o.stage IN ('planning','in_process')
+      ) AS pipeline_cases,
+
+      -- Won annual cases — current year
+      (
+        SELECT COALESCE(SUM(o.annual_cases), 0)
+        FROM opportunities o
+        WHERE o.account_id = a.id
+          AND o.stage = 'won'
+          AND strftime('%Y', o.expected_close_date) = '${year}'
+      ) AS won_cases_current,
+
+      -- Won annual cases — prior year
+      (
+        SELECT COALESCE(SUM(o.annual_cases), 0)
+        FROM opportunities o
+        WHERE o.account_id = a.id
+          AND o.stage = 'won'
+          AND strftime('%Y', o.expected_close_date) = '${priorYear}'
+      ) AS won_cases_prior,
+
+      -- Operator call logs (sales_logs) this period
+      (
+        SELECT COUNT(*)
+        FROM sales_logs sl
+        WHERE sl.operator_name = a.name
+          AND sl.type = 'operator_call'
+          AND ${dateCond('sl.activity_date')}
+      ) AS op_calls_period,
+
+      -- Sale outcomes this period
+      (
+        SELECT COUNT(*)
+        FROM sales_logs sl
+        WHERE sl.operator_name = a.name
+          AND sl.type = 'operator_call'
+          AND sl.outcome = 'sale'
+          AND ${dateCond('sl.activity_date')}
+      ) AS op_sales_period
+
+    FROM accounts a
+    LEFT JOIN distributors d ON d.id = a.distributor_id
+    WHERE a.id IN (
+      SELECT DISTINCT account_id FROM activities WHERE account_id IS NOT NULL
+      UNION
+      SELECT DISTINCT account_id FROM opportunities  WHERE account_id IS NOT NULL
+    )
+    ORDER BY a.name
+  `).all();
+
+  // Compute revenue growth % server-side
+  const clients = rows.map(r => {
+    let revenue_growth_pct = null;
+    if (r.won_cases_prior > 0) {
+      revenue_growth_pct = Math.round(((r.won_cases_current - r.won_cases_prior) / r.won_cases_prior) * 100);
+    } else if (r.won_cases_current > 0) {
+      revenue_growth_pct = null; // new business — no prior base
+    }
+    return { ...r, revenue_growth_pct };
+  });
+
+  res.json({ clients, currentYear: year, priorYear, currentQuarter: quarter });
+});
+
 // ── CEO Dashboard ─────────────────────────────────────────────────────────────
 router.get('/ceo', (req, res) => {
   const year = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
