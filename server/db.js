@@ -666,30 +666,42 @@ try {
 try {
   const tableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
   if (tableSql && tableSql.sql && !tableSql.sql.includes("'ceo'")) {
+    console.log('[migration] upgrading users table to allow ceo role…');
     db.pragma('foreign_keys = OFF');
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS users_new (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager', 'rep', 'ceo')),
-        email TEXT,
-        title TEXT,
-        photo TEXT,
-        division_id INTEGER,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
-      );
-      INSERT INTO users_new SELECT id, name, role, email, title, photo, division_id, created_at FROM users;
-      DROP TABLE users;
-      ALTER TABLE users_new RENAME TO users;
-    `);
+
+    // Build column list dynamically so we don't assume which columns exist yet
+    const existingCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    const baseCols  = ['id','name','role','email','title','created_at'];
+    const extraCols = ['photo','division_id'].filter(c => existingCols.includes(c));
+    const allCols   = [...baseCols, ...extraCols].join(', ');
+
+    db.exec(`CREATE TABLE IF NOT EXISTS users_new (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      role        TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager','rep','ceo')),
+      email       TEXT,
+      title       TEXT,
+      photo       TEXT,
+      division_id INTEGER,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    db.exec(`INSERT INTO users_new (${allCols}) SELECT ${allCols} FROM users`);
+    db.exec('DROP TABLE users');
+    db.exec('ALTER TABLE users_new RENAME TO users');
+
     db.pragma('foreign_keys = ON');
+    console.log('[migration] users table ceo role migration complete');
   }
-} catch (e) { console.error('users table ceo migration:', e.message); }
+} catch (e) {
+  console.error('users table ceo migration:', e.message);
+  try { db.pragma('foreign_keys = ON'); } catch (_) {}
+}
 
 // Add Bill Henry as CEO (once only)
 try {
   const existingCeo = db.prepare("SELECT id FROM users WHERE email = 'bill.henry@jackscrm.com' LIMIT 1").get();
   if (!existingCeo) {
     db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Bill Henry', 'ceo', 'bill.henry@jackscrm.com', 'Chief Executive Officer')").run();
+    console.log('[seed] Bill Henry (CEO) inserted');
   }
 } catch (e) { console.error('Bill Henry CEO insert:', e.message); }
