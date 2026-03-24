@@ -306,7 +306,7 @@ export default function CeoDashboard() {
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
                 Enterprise Totals — All Divisions
               </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
                 <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(enterprise.goal_calls)}    accent="blue" />
                 <KpiCard icon="🤝" label="Actual Calls"       value={fmt(enterprise.actual_calls)}
                   sub={enterprise.goal_calls ? `${pct(enterprise.actual_calls, enterprise.goal_calls) ?? 0}% of goal` : undefined}
@@ -325,9 +325,6 @@ export default function CeoDashboard() {
                     : '—'}
                   sub="vs prior year" accent={enterprise.ebitda_growth_pct >= 0 ? 'green' : 'red'} />
                 <KpiCard icon="🎪" label="Trade Shows"        value={fmt(enterprise.trade_shows)}   accent="amber" />
-                <KpiCard icon="🏢" label="Active Divisions"
-                  value={divisions.filter(d => d.rep_count > 0).length}
-                  sub={`of ${divisions.length} total`} accent="blue" />
               </div>
             </div>
 
@@ -357,6 +354,8 @@ export default function CeoDashboard() {
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Sales Made</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Attainment</th>
                       <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-40">Progress</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">EBITDA</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">EBITDA Growth</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Status</th>
                     </tr>
                   </thead>
@@ -406,6 +405,18 @@ export default function CeoDashboard() {
                           <td className="px-4 py-3 w-40">
                             <ProgressBar actual={div.actual_calls} goal={div.goal_calls} />
                           </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {div.ebitda > 0
+                              ? <span className="font-medium text-gray-800">{fmtCur(div.ebitda)}</span>
+                              : <span className="text-gray-300">—</span>}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {div.ebitda_growth_pct != null
+                              ? <span className={`text-xs font-semibold ${div.ebitda_growth_pct >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                  {div.ebitda_growth_pct >= 0 ? '+' : ''}{div.ebitda_growth_pct}%
+                                </span>
+                              : <span className="text-gray-300">—</span>}
+                          </td>
                           <td className="px-3 py-3 text-center">
                             <StatusBadge actual={div.actual_calls} goal={div.goal_calls} repCount={div.rep_count} />
                           </td>
@@ -435,6 +446,10 @@ export default function CeoDashboard() {
                         <td className="px-4 py-3">
                           <ProgressBar actual={totalActual} goal={totalGoal} />
                         </td>
+                        <td className="px-3 py-3 text-right tabular-nums font-semibold text-gray-800">
+                          {fmtCur(divisions.reduce((s, d) => s + (d.ebitda || 0), 0))}
+                        </td>
+                        <td className="px-3 py-3" />
                         <td className="px-3 py-3" />
                       </tr>
                     </tfoot>

@@ -673,6 +673,27 @@ router.get('/ceo', (req, res) => {
       WHERE type = 'operator_call' AND outcome = 'sale' AND user_id IN (${idList}) AND ${slDateCond}
     `).get();
 
+    // EBITDA: sum from won opps for manufacturers this division's reps actively called
+    // (best available proxy — opportunities don't carry a user_id in the schema)
+    const divRevSql = (dc) => `
+      SELECT
+        COALESCE(SUM((CASE WHEN op.unit_price > 0 THEN op.unit_price ELSE COALESCE(p.list_price,0) END) * op.quantity), 0) AS revenue,
+        COALESCE(SUM((CASE WHEN op.unit_price > 0 THEN op.unit_price ELSE COALESCE(p.list_price,0) END - COALESCE(p.cost,0)) * op.quantity), 0) AS ebitda
+      FROM opportunity_products op
+      JOIN products p ON p.id = op.product_id
+      JOIN opportunities o ON o.id = op.opportunity_id
+      WHERE o.stage = 'won' AND ${dc}
+        AND p.manufacturer_id IN (
+          SELECT DISTINCT manufacturer_id FROM sales_logs
+          WHERE user_id IN (${idList}) AND manufacturer_id IS NOT NULL
+        )
+    `;
+    const divEbitdaCur  = ids.length > 0 ? db.prepare(divRevSql(dateCond('o.expected_close_date'))).get()  : null;
+    const divEbitdaPrev = ids.length > 0 ? db.prepare(divRevSql(priorDateCond('o.expected_close_date'))).get() : null;
+    const divEbitdaGrowth = (divEbitdaPrev && divEbitdaPrev.ebitda > 0)
+      ? Math.round(((divEbitdaCur.ebitda - divEbitdaPrev.ebitda) / divEbitdaPrev.ebitda) * 100)
+      : null;
+
     return {
       id: div.id,
       name: div.name,
@@ -682,6 +703,8 @@ router.get('/ceo', (req, res) => {
       actual_calls: aRow ? aRow.val : 0,
       sales_made: saleRow ? saleRow.val : 0,
       rep_count: ids.length,
+      ebitda: divEbitdaCur ? divEbitdaCur.ebitda : 0,
+      ebitda_growth_pct: divEbitdaGrowth,
     };
   });
 

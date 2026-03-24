@@ -57,7 +57,6 @@ const ceoGroup = {
   label: 'Executive',
   items: [
     { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '🏢' },
-    { to: '/reports',       label: 'Client Reports',      icon: '📋' },
   ],
 };
 
