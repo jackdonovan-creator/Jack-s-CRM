@@ -215,7 +215,7 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
         </div>
 
         {/* Column labels */}
-        <div className="flex gap-2 text-xs text-gray-400 px-0.5">
+        <div className="flex gap-2 text-xs text-gray-400">
           <span className="flex-1">Product name</span>
           <span className="w-48 text-center flex-shrink-0">Result</span>
           <span className="w-20 text-right flex-shrink-0">Cases/wk</span>
