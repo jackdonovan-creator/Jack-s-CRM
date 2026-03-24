@@ -56,10 +56,8 @@ const managerGroup = {
 const ceoGroup = {
   label: 'Executive',
   items: [
-    { to: '/ceo-dashboard',     label: 'Executive Dashboard', icon: '🏢' },
-    { to: '/manager-dashboard', label: 'Chicago Division',    icon: '📊' },
-    { to: '/client-dashboard',  label: 'Client Dashboard',    icon: '🏙️' },
-    { to: '/reports',           label: 'Client Reports',      icon: '📋' },
+    { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '🏢' },
+    { to: '/reports',       label: 'Client Reports',      icon: '📋' },
   ],
 };
 
@@ -86,7 +84,7 @@ export default function Layout() {
   const isManager = currentUser?.role === 'manager';
   const isCeo = currentUser?.role === 'ceo';
   const navGroups = isCeo
-    ? [baseNavGroups[0], ceoGroup, ...baseNavGroups.slice(1)]
+    ? [ceoGroup, ...baseNavGroups.slice(1)]
     : isManager
     ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
     : baseNavGroups;

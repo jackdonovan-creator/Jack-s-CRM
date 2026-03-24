@@ -596,6 +596,25 @@ router.get('/ceo', (req, res) => {
     GROUP BY stage
   `).all();
 
+  // ── Manufacturer activity summary ──────────────────────────────────────────
+  const qActCeo   = quarter ? `AND strftime('%Y', a.activity_date) = '${year}' AND strftime('%m', a.activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', a.activity_date) = '${year}'`;
+  const qCloseCeo = quarter ? `AND strftime('%Y', o.expected_close_date) = '${year}' AND strftime('%m', o.expected_close_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', o.expected_close_date) = '${year}'`;
+  const qCampCeo  = quarter ? `AND strftime('%Y', sent_date) = '${year}' AND strftime('%m', sent_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}' AND status = 'sent'` : `AND strftime('%Y', sent_date) = '${year}' AND status = 'sent'`;
+  const qTSCeo    = quarter ? `AND strftime('%Y', ts.show_date) = '${year}' AND strftime('%m', ts.show_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', ts.show_date) = '${year}'`;
+  const qGoalCeo  = quarter ? `AND year = ${yearInt} AND quarter = ${quarter}` : `AND year = ${yearInt}`;
+
+  const manufacturerActivity = db.prepare(`
+    SELECT
+      m.id, m.name, m.tier,
+      COALESCE((SELECT SUM(sales_calls) FROM sales_targets WHERE manufacturer_id = m.id ${qGoalCeo}), 0) AS goal_sales_calls,
+      (SELECT COUNT(DISTINCT ap.activity_id) FROM activity_products ap JOIN products p ON p.id = ap.product_id JOIN activities a ON a.id = ap.activity_id WHERE p.manufacturer_id = m.id ${qActCeo}) AS actual_sales_calls,
+      (SELECT COALESCE(SUM(op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qCloseCeo}) AS cases_sold,
+      (SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCampCeo}) AS campaign_count,
+      (SELECT COUNT(DISTINCT tsp.trade_show_id) FROM trade_show_products tsp LEFT JOIN products p ON p.id = tsp.product_id JOIN trade_shows ts ON ts.id = tsp.trade_show_id WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTSCeo}) AS trade_show_count
+    FROM manufacturers m WHERE m.active = 1
+    ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name
+  `).all();
+
   // ── Per-division stats ─────────────────────────────────────────────────────
   const divisions = db.prepare('SELECT * FROM divisions ORDER BY sort_order, name').all();
 
@@ -646,6 +665,7 @@ router.get('/ceo', (req, res) => {
     },
     pipeline: pipelineByStage,
     divisions: divisionStats,
+    manufacturerActivity,
   });
 });
 

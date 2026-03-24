@@ -133,7 +133,7 @@ export default function CeoDashboard() {
       {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
 
       {!loading && data && (() => {
-        const { enterprise, divisions, pipeline } = data;
+        const { enterprise, divisions, pipeline, manufacturerActivity = [] } = data;
         const totalGoal   = divisions.reduce((s, d) => s + d.goal_calls,   0);
         const totalActual = divisions.reduce((s, d) => s + d.actual_calls, 0);
         const pipelineMap = Object.fromEntries(pipeline.map(p => [p.stage, p]));
@@ -332,21 +332,103 @@ export default function CeoDashboard() {
                       </div>
                       <span className="ml-auto text-gray-300 group-hover:text-brand-500">→</span>
                     </Link>
-                    <Link
-                      to="/manager-dashboard"
-                      className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:border-brand-400 hover:bg-brand-50 transition-colors group"
-                    >
-                      <span className="text-2xl">👔</span>
-                      <div>
-                        <div className="text-sm font-semibold text-gray-900 group-hover:text-brand-700">Chicago Division Detail</div>
-                        <div className="text-xs text-gray-500">Rep-level performance and manufacturer activity</div>
-                      </div>
-                      <span className="ml-auto text-gray-300 group-hover:text-brand-500">→</span>
-                    </Link>
                   </div>
                 </div>
               </div>
             </div>
+
+            {/* ── Manufacturer Activity Table ───────────────────────────────── */}
+            {manufacturerActivity.length > 0 && (() => {
+              const TIER_LABEL = { KH: 'Kraft Heinz', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
+              const TIER_STYLE = {
+                KH:  'bg-amber-100 text-amber-800 border border-amber-300',
+                '1': 'bg-blue-50 text-blue-700 border border-blue-200',
+                '2': 'bg-gray-100 text-gray-600 border border-gray-200',
+                '3': 'bg-gray-50 text-gray-500 border border-gray-100',
+              };
+              return (
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                  <div className="px-5 py-4 border-b border-gray-100">
+                    <h2 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Sales calls, cases won, campaigns, and trade shows per manufacturer
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-gray-50 border-b border-gray-200">
+                          <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Manufacturer</th>
+                          <th className="text-left px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
+                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
+                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
+                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Won</th>
+                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
+                          <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {manufacturerActivity.map((m, idx) => {
+                          const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
+                          const isKH = m.tier === 'KH';
+                          return (
+                            <tr key={m.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}${isKH ? ' font-semibold' : ''}`}>
+                              <td className="px-4 py-3">
+                                <span className={`text-sm ${isKH ? 'text-amber-900' : 'text-gray-800'}`}>{m.name}</span>
+                              </td>
+                              <td className="px-3 py-3">
+                                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_STYLE[m.tier] || TIER_STYLE['3']}`}>
+                                  {TIER_LABEL[m.tier] || `Tier ${m.tier}`}
+                                </span>
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums text-gray-600">
+                                {m.goal_sales_calls > 0 ? fmt(m.goal_sales_calls) : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums">
+                                {m.actual_sales_calls > 0
+                                  ? <span className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</span>
+                                  : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums">
+                                {m.cases_sold > 0
+                                  ? <span className="font-semibold text-green-700">{fmt(m.cases_sold)}</span>
+                                  : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums text-gray-700">
+                                {m.campaign_count > 0 ? m.campaign_count : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-4 py-3 text-right tabular-nums text-gray-700">
+                                {m.trade_show_count > 0 ? m.trade_show_count : <span className="text-gray-300">—</span>}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold text-sm">
+                          <td className="px-4 py-3 text-gray-700" colSpan={2}>Totals ({manufacturerActivity.length} manufacturers)</td>
+                          <td className="px-3 py-3 text-right tabular-nums text-gray-700">
+                            {fmt(manufacturerActivity.reduce((s, m) => s + m.goal_sales_calls, 0))}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-gray-900">
+                            {fmt(manufacturerActivity.reduce((s, m) => s + m.actual_sales_calls, 0))}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-green-700">
+                            {fmt(manufacturerActivity.reduce((s, m) => s + m.cases_sold, 0))}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-gray-700">
+                            {manufacturerActivity.reduce((s, m) => s + m.campaign_count, 0)}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums text-gray-700">
+                            {manufacturerActivity.reduce((s, m) => s + m.trade_show_count, 0)}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
           </>
         );
       })()}
