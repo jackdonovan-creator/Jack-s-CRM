@@ -119,6 +119,8 @@ export default function AccountDetail() {
   const [editingContact, setEditingContact] = useState(null);
   const [showActivityForm, setShowActivityForm] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [reportError, setReportError] = useState(null);
 
   const load = async () => {
     try {
@@ -166,6 +168,24 @@ export default function AccountDetail() {
     load();
   };
 
+  const handleGenerateReport = async () => {
+    setGeneratingReport(true);
+    setReportError(null);
+    try {
+      const blob = await api.generateAccountReport(id, null);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${account.name.replace(/[^a-z0-9]/gi, '_')}_Report_${new Date().toISOString().slice(0, 10)}.pptx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setReportError(err.message);
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
   const tabs = ['overview', 'contacts', 'opportunities', 'activities'];
 
   return (
@@ -179,7 +199,7 @@ export default function AccountDetail() {
 
       {/* Header */}
       <div className="card p-5 mb-6">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{account.name}</h1>
             <div className="flex gap-2 mt-2">
@@ -192,6 +212,28 @@ export default function AccountDetail() {
               {account.city && <div><span className="text-gray-500">Location: </span>{[account.city, account.state].filter(Boolean).join(', ')}</div>}
               {account.annual_revenue && <div><span className="text-gray-500">Revenue: </span><span className="font-medium">{fmt(account.annual_revenue)}</span></div>}
             </div>
+          </div>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <button
+              onClick={handleGenerateReport}
+              disabled={generatingReport}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              {generatingReport ? (
+                <>
+                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                  </svg>
+                  Preparing…
+                </>
+              ) : (
+                <>📊 Client Report</>
+              )}
+            </button>
+            {reportError && (
+              <p className="text-xs text-red-500 mt-1 max-w-[200px] text-right">{reportError}</p>
+            )}
           </div>
         </div>
         {account.notes && (

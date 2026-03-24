@@ -24,6 +24,15 @@ export const api = {
   createAccount: (data) => request('/accounts', { method: 'POST', body: data }),
   updateAccount: (id, data) => request(`/accounts/${id}`, { method: 'PUT', body: data }),
   deleteAccount: (id) => request(`/accounts/${id}`, { method: 'DELETE' }),
+  generateAccountReport: async (id, preparedBy) => {
+    const res = await fetch(`${BASE}/reports/account/${id}/pptx`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prepared_by: preparedBy }),
+    });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Report generation failed'); }
+    return res.blob();
+  },
 
   // Contacts
   getContacts: (params = {}) => request(`/contacts?${new URLSearchParams(params)}`),
