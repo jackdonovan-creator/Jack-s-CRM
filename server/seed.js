@@ -872,12 +872,13 @@ console.log(`   Goals:          ${s.goals}`);
 console.log(`   Cases Sold:     ${Number(s.total_cases).toLocaleString()}`);
 console.log(`   Won Cases/yr:   ${Number(s.won_cases).toLocaleString()}`);
 
-// ── Users (1 manager + 10 reps) ───────────────────────────────────────────────
+// ── Users (1 CEO + 1 manager + 10 reps) ───────────────────────────────────────
 const insertUser = db.prepare(`
   INSERT INTO users (name, role, email, title) VALUES (?, ?, ?, ?)
 `);
 // [name, role, email, title]
 const userData = [
+  ['Bill Henry',       'ceo',     'bill.henry@jackscrm.com',       'Chief Executive Officer'],
   ['Bob Henderson',    'manager', 'bob.henderson@jackscrm.com',    'General Manager'],
   ['Mattie Johnson',   'rep',     'mattie.johnson@jackscrm.com',   'Sales Representative'],
   ['Carlos Rivera',    'rep',     'carlos.rivera@jackscrm.com',    'Sales Representative'],
@@ -894,8 +895,8 @@ const U = userData.map(([name, role, email, title]) => {
   insertUser.run(name, role, email, title);
   return db.prepare('SELECT last_insert_rowid() as id').get().id;
 });
-const reps = U.slice(1); // exclude Bob (index 0)
-console.log(`✓ ${U.length} users (1 manager + 10 reps)`);
+const reps = U.slice(2); // exclude Bill (index 0) and Bob (index 1)
+console.log(`✓ ${U.length} users (1 ceo + 1 manager + 10 reps)`);
 
 // ── Sales Targets (reps × manufacturers × 4 quarters) ─────────────────────────
 // Targets vary by tier: KH gets the most, Tier 3 gets the fewest
