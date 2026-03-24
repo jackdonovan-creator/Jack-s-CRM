@@ -172,6 +172,11 @@ export const api = {
   draftDistributorEmail: (data) => request('/ai/draft-distributor-email', { method: 'POST', body: data }),
   draftOpportunityEmail: (data) => request('/ai/draft-opportunity-email', { method: 'POST', body: data }),
 
+  // Team Email
+  generateTeamEmail: (data) => request('/team-email/generate', { method: 'POST', body: data }),
+  getTeamEmailDrafts: (params = {}) => request(`/team-email?${new URLSearchParams(params)}`),
+  deleteTeamEmailDraft: (id) => request(`/team-email/${id}`, { method: 'DELETE' }),
+
   // Distributor Initiatives
   getDistributorInitiatives: (params = {}) => request(`/distributor-initiatives?${new URLSearchParams(params)}`),
   createDistributorInitiative: (data) => request('/distributor-initiatives', { method: 'POST', body: data }),

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
+import TeamEmailModal from '../components/TeamEmailModal';
 
 const YEARS = [2025, 2026, 2027];
 const QUARTERS = [
@@ -74,10 +76,12 @@ function SummaryCard({ label, value, sub, icon, accent }) {
 }
 
 export default function ManagerDashboard() {
+  const { currentUser } = useUser();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [quarter, setQuarter] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showTeamEmail, setShowTeamEmail] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -103,6 +107,12 @@ export default function ManagerDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowTeamEmail(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors shadow-sm"
+          >
+            ✉️ Team Email
+          </button>
           <select
             value={year}
             onChange={e => setYear(e.target.value)}
@@ -331,6 +341,15 @@ export default function ManagerDashboard() {
           </>
         );
       })()}
+
+      {/* ── Team Email Modal ─────────────────────────────────────────────── */}
+      {showTeamEmail && (
+        <TeamEmailModal
+          authorId={currentUser?.id}
+          divisionId={currentUser?.division_id}
+          onClose={() => setShowTeamEmail(false)}
+        />
+      )}
     </div>
   );
 }

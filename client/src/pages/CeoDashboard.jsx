@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
+import TeamEmailModal from '../components/TeamEmailModal';
 
 const YEARS = [2025, 2026, 2027];
 const QUARTERS = [
@@ -74,10 +76,14 @@ function KpiCard({ label, value, sub, icon, accent }) {
 }
 
 export default function CeoDashboard() {
+  const { currentUser } = useUser();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [quarter, setQuarter] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Team email modal
+  const [showTeamEmail, setShowTeamEmail] = useState(false);
 
   // Manufacturer detail modal
   const [selectedMfr, setSelectedMfr] = useState(null);   // row from manufacturerActivity
@@ -131,6 +137,12 @@ export default function CeoDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setShowTeamEmail(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors shadow-sm"
+          >
+            ✉️ Team Email
+          </button>
           <Link
             to="/reports"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium transition-colors shadow-sm"
@@ -588,6 +600,15 @@ export default function CeoDashboard() {
           </>
         );
       })()}
+
+      {/* ── Team Email Modal ─────────────────────────────────────────────── */}
+      {showTeamEmail && (
+        <TeamEmailModal
+          authorId={currentUser?.id}
+          divisionId={null}
+          onClose={() => setShowTeamEmail(false)}
+        />
+      )}
     </div>
   );
 }

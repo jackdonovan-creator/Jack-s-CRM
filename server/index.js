@@ -37,6 +37,7 @@ app.use('/api/sales-logs',    require('./routes/sales-logs'));
 app.use('/api/operator-targets', require('./routes/operator-targets'));
 app.use('/api/distributor-initiatives', require('./routes/distributor-initiatives'));
 app.use('/api/email-drafts', require('./routes/email-drafts'));
+app.use('/api/team-email',  require('./routes/team-email'));
 app.use('/api/campaign-emails', require('./routes/campaign-emails'));
 app.use('/api/ai', require('./routes/ai-parse'));
 
