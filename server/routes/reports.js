@@ -969,14 +969,16 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
 
   // Top reps by initiative count for this manufacturer
   const topReps = db.prepare(`
-    SELECT
-      u.id, u.name, u.title, u.photo,
-      (SELECT COUNT(*) FROM operator_call_targets WHERE user_id = u.id AND manufacturer_id = ?) as op_initiatives,
-      (SELECT COUNT(*) FROM distributor_initiatives WHERE user_id = u.id AND manufacturer_id = ?) as dist_initiatives,
-      (SELECT GROUP_CONCAT(DISTINCT operator_name) FROM operator_call_targets WHERE user_id = u.id AND manufacturer_id = ?) as operators
-    FROM users u
-    WHERE u.role = 'rep'
-    HAVING (op_initiatives + dist_initiatives) > 0
+    SELECT * FROM (
+      SELECT
+        u.id, u.name, u.title, u.photo,
+        (SELECT COUNT(*) FROM operator_call_targets WHERE user_id = u.id AND manufacturer_id = ?) as op_initiatives,
+        (SELECT COUNT(*) FROM distributor_initiatives WHERE user_id = u.id AND manufacturer_id = ?) as dist_initiatives,
+        (SELECT GROUP_CONCAT(DISTINCT operator_name) FROM operator_call_targets WHERE user_id = u.id AND manufacturer_id = ?) as operators
+      FROM users u
+      WHERE u.role = 'rep'
+    ) sub
+    WHERE (op_initiatives + dist_initiatives) > 0
     ORDER BY (op_initiatives + dist_initiatives) DESC
     LIMIT 4
   `).all(mfrId, mfrId, mfrId);
