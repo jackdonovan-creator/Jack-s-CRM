@@ -250,33 +250,27 @@ export default function ManagerGoals() {
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-24 text-center">Initiative</th>
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-16">Tier</th>
                 {QUARTERS.map(q => (
-                  <th key={q} colSpan={2} className={`px-2 py-2 text-center font-semibold text-gray-700 border-l border-gray-200 ${
+                  <th key={q} colSpan={1} className={`px-2 py-2 text-center font-semibold text-gray-700 border-l border-gray-200 ${
                     q % 2 === 0 ? 'bg-gray-50' : 'bg-gray-100'
                   }`}>
                     Q{q}
                   </th>
                 ))}
-                <th colSpan={2} className="px-2 py-2 text-center font-semibold text-gray-500 border-l border-gray-300 bg-gray-200 text-xs">
+                <th colSpan={1} className="px-2 py-2 text-center font-semibold text-gray-500 border-l border-gray-300 bg-gray-200 text-xs">
                   Annual Total
                 </th>
               </tr>
-              {/* Sub-headers: Calls / Campaigns */}
+              {/* Sub-headers: Calls */}
               <tr className="bg-gray-50 border-b-2 border-gray-300">
                 <th className="sticky left-0 bg-gray-50"></th>
                 <th></th>
                 <th></th>
                 {QUARTERS.map(q => (
-                  <>
-                    <th key={`${q}-calls`} className="px-1 py-1.5 text-center text-xs font-medium text-gray-500 border-l border-gray-200 w-16">
-                      📞 Calls
-                    </th>
-                    <th key={`${q}-camps`} className="px-1 py-1.5 text-center text-xs font-medium text-gray-500 w-16">
-                      📧 Camp.
-                    </th>
-                  </>
+                  <th key={`${q}-calls`} className="px-1 py-1.5 text-center text-xs font-medium text-gray-500 border-l border-gray-200 w-16">
+                    📞 Calls
+                  </th>
                 ))}
                 <th className="px-1 py-1.5 text-center text-xs font-medium text-gray-400 border-l border-gray-300 w-16">Calls</th>
-                <th className="px-1 py-1.5 text-center text-xs font-medium text-gray-400 w-16">Camp.</th>
               </tr>
             </thead>
             <tbody>
@@ -324,49 +318,27 @@ export default function ManagerGoals() {
                       </span>
                     </td>
                     {QUARTERS.map(q => (
-                      <>
-                        <td key={`${mfrId}-q${q}-calls`} className="px-1 py-1.5 text-center border-l border-gray-100">
-                          {isTeamView ? (
-                            <span className="block w-14 mx-auto text-center text-sm font-semibold text-indigo-700">
-                              {mfr[`q${q}`]?.sales_calls ?? 0}
-                            </span>
-                          ) : (
-                            <Cell
-                              value={mfr[`q${q}`]?.sales_calls ?? 0}
-                              userId={selectedRepId}
-                              mfrId={mfrId}
-                              year={year}
-                              quarter={q}
-                              field="sales_calls"
-                              onSaved={handleCellSaved}
-                            />
-                          )}
-                        </td>
-                        <td key={`${mfrId}-q${q}-camps`} className="px-1 py-1.5 text-center">
-                          {isTeamView ? (
-                            <span className="block w-14 mx-auto text-center text-sm font-semibold text-indigo-700">
-                              {mfr[`q${q}`]?.campaigns ?? 0}
-                            </span>
-                          ) : (
-                            <Cell
-                              value={mfr[`q${q}`]?.campaigns ?? 0}
-                              userId={selectedRepId}
-                              mfrId={mfrId}
-                              year={year}
-                              quarter={q}
-                              field="campaigns"
-                              onSaved={handleCellSaved}
-                            />
-                          )}
-                        </td>
-                      </>
+                      <td key={`${mfrId}-q${q}-calls`} className="px-1 py-1.5 text-center border-l border-gray-100">
+                        {isTeamView ? (
+                          <span className="block w-14 mx-auto text-center text-sm font-semibold text-indigo-700">
+                            {mfr[`q${q}`]?.sales_calls ?? 0}
+                          </span>
+                        ) : (
+                          <Cell
+                            value={mfr[`q${q}`]?.sales_calls ?? 0}
+                            userId={selectedRepId}
+                            mfrId={mfrId}
+                            year={year}
+                            quarter={q}
+                            field="sales_calls"
+                            onSaved={handleCellSaved}
+                          />
+                        )}
+                      </td>
                     ))}
                     {/* Annual totals (read-only) */}
                     <td className="px-3 py-2 text-center border-l border-gray-200 font-semibold text-gray-700">
                       {annualCalls(mfrId)}
-                    </td>
-                    <td className="px-3 py-2 text-center font-semibold text-gray-700">
-                      {annualCampaigns(mfrId)}
                     </td>
                   </tr>
                 );
@@ -381,20 +353,12 @@ export default function ManagerGoals() {
                 <td></td>
                 <td></td>
                 {QUARTERS.map(q => (
-                  <>
-                    <td key={`tot-q${q}-calls`} className={`px-3 py-2 text-center border-l border-gray-200 ${isTeamView ? 'text-indigo-700' : 'text-brand-700'}`}>
-                      {colTotal(q, 'sales_calls')}
-                    </td>
-                    <td key={`tot-q${q}-camps`} className={`px-3 py-2 text-center ${isTeamView ? 'text-indigo-700' : 'text-brand-700'}`}>
-                      {colTotal(q, 'campaigns')}
-                    </td>
-                  </>
+                  <td key={`tot-q${q}-calls`} className={`px-3 py-2 text-center border-l border-gray-200 ${isTeamView ? 'text-indigo-700' : 'text-brand-700'}`}>
+                    {colTotal(q, 'sales_calls')}
+                  </td>
                 ))}
                 <td className={`px-3 py-2 text-center border-l border-gray-300 ${isTeamView ? 'text-indigo-900 font-bold' : 'text-brand-800'}`}>
                   {annualTotal('sales_calls')}
-                </td>
-                <td className={`px-3 py-2 text-center ${isTeamView ? 'text-indigo-900 font-bold' : 'text-brand-800'}`}>
-                  {annualTotal('campaigns')}
                 </td>
               </tr>
             </tfoot>

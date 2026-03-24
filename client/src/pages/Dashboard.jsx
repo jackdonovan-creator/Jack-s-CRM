@@ -133,13 +133,12 @@ export default function Dashboard() {
             {/* ── Row 1: Overall KPIs ──────────────────────────────────────── */}
             <div>
               <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3">Overall — All Manufacturers</h2>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
                   rank={callRank} accent="green" />
                 <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)}
                   rank={caseRank} accent="orange" />
-                <SummaryCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)} accent="purple" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(summary.trade_shows)} accent="amber" />
               </div>
             </div>
@@ -147,11 +146,10 @@ export default function Dashboard() {
             {/* ── Row 2: Kraft Heinz KPIs ──────────────────────────────────── */}
             <div>
               <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Client</h2>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} accent="amber" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)} accent="amber" />
                 <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} accent="amber" />
-                <SummaryCard icon="📧" label="Campaigns" value={fmt(khStats.campaigns)} accent="amber" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} accent="amber" />
               </div>
             </div>
@@ -172,7 +170,6 @@ export default function Dashboard() {
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Sold</th>
-                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                       <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Report</th>
                     </tr>
@@ -234,7 +231,6 @@ export default function Dashboard() {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-right font-medium text-gray-900 tabular-nums">{fmt(m.cases_sold)}</td>
-                          <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{m.campaign_count}</td>
                           <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{m.trade_show_count}</td>
                           <td className="px-4 py-3 text-right">
                             <Link
