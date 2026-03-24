@@ -20,6 +20,172 @@ const STAGE_CONFIG = {
   lost:       { label: 'Lost',        color: 'bg-red-50 text-red-600',      bar: 'bg-red-400' },
 };
 
+const DIV_MFR = [
+  { id: 'kh',  name: 'Kraft Heinz',               tier: 'KH' },
+  { id: 'm1',  name: 'Alpine Foods Corp',          tier: '1'  },
+  { id: 'm2',  name: 'American Dairy Collective',  tier: '1'  },
+  { id: 'm3',  name: 'Blue Harbor Seafood Co.',    tier: '1'  },
+  { id: 'm4',  name: 'Pacific Provisions',         tier: '2'  },
+  { id: 'm5',  name: 'Heritage Grain Co.',         tier: '2'  },
+  { id: 'm6',  name: 'Summit Specialty Foods',     tier: '3'  },
+];
+
+// Dummy data for non-active divisions (CEO drill-down view only)
+const DIVISION_DUMMY_DATA = {
+  'New York Division': {
+    summary: { goal_calls: 2250, actual_calls: 1987, cases_sold: 8640, campaigns: 14, trade_shows: 6 },
+    khStats:  { goal_calls: 520,  actual_calls: 471,  cases_sold: 2180, campaigns: 5,  trade_shows: 2 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'ny', goal_sales_calls: 520, actual_sales_calls: 471, cases_sold: 2180, campaign_count: 5, trade_show_count: 2 },
+      { ...DIV_MFR[1], pfx: 'ny', goal_sales_calls: 380, actual_sales_calls: 341, cases_sold: 1520, campaign_count: 3, trade_show_count: 2 },
+      { ...DIV_MFR[2], pfx: 'ny', goal_sales_calls: 380, actual_sales_calls: 358, cases_sold: 1340, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'ny', goal_sales_calls: 330, actual_sales_calls: 308, cases_sold: 1080, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[4], pfx: 'ny', goal_sales_calls: 280, actual_sales_calls: 261, cases_sold:  840, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'ny', goal_sales_calls: 220, actual_sales_calls: 197, cases_sold:  820, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'ny', goal_sales_calls: 120, actual_sales_calls:  51, cases_sold:  260, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'ny-r1', name: 'Marcus Johnson',  goal_calls: 563, actual_calls: 512, trade_shows: 2 },
+      { user_id: 'ny-r2', name: 'Priya Patel',     goal_calls: 563, actual_calls: 498, trade_shows: 1 },
+      { user_id: 'ny-r3', name: 'Derek Olson',     goal_calls: 563, actual_calls: 487, trade_shows: 2 },
+      { user_id: 'ny-r4', name: 'Camille Dubois',  goal_calls: 561, actual_calls: 490, trade_shows: 1 },
+    ],
+  },
+  'Los Angeles Division': {
+    summary: { goal_calls: 1980, actual_calls: 1624, cases_sold: 7120, campaigns: 11, trade_shows: 5 },
+    khStats:  { goal_calls: 450, actual_calls: 381, cases_sold: 1820, campaigns: 4, trade_shows: 2 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'la', goal_sales_calls: 450, actual_sales_calls: 381, cases_sold: 1820, campaign_count: 4, trade_show_count: 2 },
+      { ...DIV_MFR[1], pfx: 'la', goal_sales_calls: 340, actual_sales_calls: 278, cases_sold: 1290, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'la', goal_sales_calls: 340, actual_sales_calls: 301, cases_sold: 1050, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'la', goal_sales_calls: 300, actual_sales_calls: 247, cases_sold:  930, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[4], pfx: 'la', goal_sales_calls: 260, actual_sales_calls: 211, cases_sold:  720, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'la', goal_sales_calls: 200, actual_sales_calls: 148, cases_sold:  670, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'la', goal_sales_calls:  90, actual_sales_calls:  58, cases_sold:  240, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'la-r1', name: 'Tyler Brooks',   goal_calls: 495, actual_calls: 421, trade_shows: 2 },
+      { user_id: 'la-r2', name: 'Aisha Williams', goal_calls: 495, actual_calls: 398, trade_shows: 1 },
+      { user_id: 'la-r3', name: 'Ryan Nguyen',    goal_calls: 495, actual_calls: 401, trade_shows: 1 },
+      { user_id: 'la-r4', name: 'Sofia Garcia',   goal_calls: 495, actual_calls: 404, trade_shows: 1 },
+    ],
+  },
+  'Dallas Division': {
+    summary: { goal_calls: 1750, actual_calls: 1521, cases_sold: 6890, campaigns: 9, trade_shows: 4 },
+    khStats:  { goal_calls: 400, actual_calls: 362, cases_sold: 1740, campaigns: 3, trade_shows: 1 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'da', goal_sales_calls: 400, actual_sales_calls: 362, cases_sold: 1740, campaign_count: 3, trade_show_count: 1 },
+      { ...DIV_MFR[1], pfx: 'da', goal_sales_calls: 300, actual_sales_calls: 274, cases_sold: 1200, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'da', goal_sales_calls: 300, actual_sales_calls: 291, cases_sold:  980, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'da', goal_sales_calls: 260, actual_sales_calls: 238, cases_sold:  890, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[4], pfx: 'da', goal_sales_calls: 240, actual_sales_calls: 214, cases_sold:  740, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'da', goal_sales_calls: 160, actual_sales_calls: 131, cases_sold:  620, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'da', goal_sales_calls:  90, actual_sales_calls:  11, cases_sold:  120, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'da-r1', name: 'Jake Morrison',  goal_calls: 438, actual_calls: 391, trade_shows: 1 },
+      { user_id: 'da-r2', name: 'Wendy Chan',     goal_calls: 438, actual_calls: 374, trade_shows: 1 },
+      { user_id: 'da-r3', name: 'Brett Holloway', goal_calls: 437, actual_calls: 401, trade_shows: 1 },
+      { user_id: 'da-r4', name: 'Naomi Rivers',   goal_calls: 437, actual_calls: 355, trade_shows: 1 },
+    ],
+  },
+  'Atlanta Division': {
+    summary: { goal_calls: 1620, actual_calls: 1189, cases_sold: 5740, campaigns: 8, trade_shows: 3 },
+    khStats:  { goal_calls: 380, actual_calls: 291, cases_sold: 1480, campaigns: 3, trade_shows: 1 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'at', goal_sales_calls: 380, actual_sales_calls: 291, cases_sold: 1480, campaign_count: 3, trade_show_count: 1 },
+      { ...DIV_MFR[1], pfx: 'at', goal_sales_calls: 280, actual_sales_calls: 214, cases_sold: 1080, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'at', goal_sales_calls: 280, actual_sales_calls: 198, cases_sold:  890, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'at', goal_sales_calls: 240, actual_sales_calls: 181, cases_sold:  760, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[4], pfx: 'at', goal_sales_calls: 220, actual_sales_calls: 174, cases_sold:  620, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'at', goal_sales_calls: 140, actual_sales_calls:  98, cases_sold:  520, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'at', goal_sales_calls:  80, actual_sales_calls:  33, cases_sold:  190, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'at-r1', name: 'Aaron Scott',    goal_calls: 405, actual_calls: 311, trade_shows: 1 },
+      { user_id: 'at-r2', name: 'Diana Foster',   goal_calls: 405, actual_calls: 287, trade_shows: 1 },
+      { user_id: 'at-r3', name: 'Chris Martinez', goal_calls: 405, actual_calls: 298, trade_shows: 1 },
+      { user_id: 'at-r4', name: 'Leah Barnes',    goal_calls: 405, actual_calls: 293, trade_shows: 0 },
+    ],
+  },
+  'Seattle Division': {
+    summary: { goal_calls: 1840, actual_calls: 1702, cases_sold: 7420, campaigns: 10, trade_shows: 5 },
+    khStats:  { goal_calls: 430, actual_calls: 408, cases_sold: 1910, campaigns: 4, trade_shows: 2 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'se', goal_sales_calls: 430, actual_sales_calls: 408, cases_sold: 1910, campaign_count: 4, trade_show_count: 2 },
+      { ...DIV_MFR[1], pfx: 'se', goal_sales_calls: 320, actual_sales_calls: 301, cases_sold: 1340, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'se', goal_sales_calls: 320, actual_sales_calls: 312, cases_sold: 1090, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'se', goal_sales_calls: 270, actual_sales_calls: 258, cases_sold: 1020, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[4], pfx: 'se', goal_sales_calls: 240, actual_sales_calls: 228, cases_sold:  790, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'se', goal_sales_calls: 180, actual_sales_calls: 148, cases_sold:  680, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'se', goal_sales_calls:  80, actual_sales_calls:  47, cases_sold:  190, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'se-r1', name: 'Owen Murphy',   goal_calls: 460, actual_calls: 441, trade_shows: 2 },
+      { user_id: 'se-r2', name: 'Tasha Reid',    goal_calls: 460, actual_calls: 428, trade_shows: 1 },
+      { user_id: 'se-r3', name: 'Connor Hughes', goal_calls: 460, actual_calls: 421, trade_shows: 1 },
+      { user_id: 'se-r4', name: 'Mia Tanaka',    goal_calls: 460, actual_calls: 412, trade_shows: 1 },
+    ],
+  },
+  'Miami Division': {
+    summary: { goal_calls: 1560, actual_calls: 1134, cases_sold: 5280, campaigns: 7, trade_shows: 3 },
+    khStats:  { goal_calls: 360, actual_calls: 274, cases_sold: 1360, campaigns: 3, trade_shows: 1 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'mi', goal_sales_calls: 360, actual_sales_calls: 274, cases_sold: 1360, campaign_count: 3, trade_show_count: 1 },
+      { ...DIV_MFR[1], pfx: 'mi', goal_sales_calls: 270, actual_sales_calls: 198, cases_sold:  980, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'mi', goal_sales_calls: 270, actual_sales_calls: 211, cases_sold:  820, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'mi', goal_sales_calls: 230, actual_sales_calls: 178, cases_sold:  710, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[4], pfx: 'mi', goal_sales_calls: 200, actual_sales_calls: 161, cases_sold:  580, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'mi', goal_sales_calls: 150, actual_sales_calls:  91, cases_sold:  490, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'mi', goal_sales_calls:  80, actual_sales_calls:  21, cases_sold:  140, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'mi-r1', name: 'Luis Vargas',    goal_calls: 390, actual_calls: 298, trade_shows: 1 },
+      { user_id: 'mi-r2', name: 'Brittany Cole',  goal_calls: 390, actual_calls: 274, trade_shows: 1 },
+      { user_id: 'mi-r3', name: 'Andres Morales', goal_calls: 390, actual_calls: 281, trade_shows: 1 },
+      { user_id: 'mi-r4', name: 'Kim Foster',     goal_calls: 390, actual_calls: 281, trade_shows: 0 },
+    ],
+  },
+  'Denver Division': {
+    summary: { goal_calls: 1440, actual_calls: 1298, cases_sold: 5620, campaigns: 8, trade_shows: 4 },
+    khStats:  { goal_calls: 330, actual_calls: 301, cases_sold: 1420, campaigns: 3, trade_shows: 1 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'de', goal_sales_calls: 330, actual_sales_calls: 301, cases_sold: 1420, campaign_count: 3, trade_show_count: 1 },
+      { ...DIV_MFR[1], pfx: 'de', goal_sales_calls: 250, actual_sales_calls: 228, cases_sold: 1050, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'de', goal_sales_calls: 250, actual_sales_calls: 241, cases_sold:  890, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'de', goal_sales_calls: 210, actual_sales_calls: 198, cases_sold:  780, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[4], pfx: 'de', goal_sales_calls: 190, actual_sales_calls: 177, cases_sold:  660, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'de', goal_sales_calls: 130, actual_sales_calls: 118, cases_sold:  520, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'de', goal_sales_calls:  80, actual_sales_calls:  35, cases_sold:  180, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'de-r1', name: 'Nathan Price',   goal_calls: 360, actual_calls: 334, trade_shows: 1 },
+      { user_id: 'de-r2', name: 'Elise Crawford', goal_calls: 360, actual_calls: 321, trade_shows: 1 },
+      { user_id: 'de-r3', name: 'Marcus Webb',    goal_calls: 360, actual_calls: 344, trade_shows: 1 },
+      { user_id: 'de-r4', name: 'Lily Soto',      goal_calls: 360, actual_calls: 299, trade_shows: 1 },
+    ],
+  },
+  'Boston Division': {
+    summary: { goal_calls: 1680, actual_calls: 1512, cases_sold: 6580, campaigns: 9, trade_shows: 4 },
+    khStats:  { goal_calls: 390, actual_calls: 354, cases_sold: 1680, campaigns: 3, trade_shows: 1 },
+    manufacturerActivity: [
+      { ...DIV_MFR[0], pfx: 'bo', goal_sales_calls: 390, actual_sales_calls: 354, cases_sold: 1680, campaign_count: 3, trade_show_count: 1 },
+      { ...DIV_MFR[1], pfx: 'bo', goal_sales_calls: 290, actual_sales_calls: 261, cases_sold: 1210, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[2], pfx: 'bo', goal_sales_calls: 290, actual_sales_calls: 278, cases_sold:  980, campaign_count: 2, trade_show_count: 1 },
+      { ...DIV_MFR[3], pfx: 'bo', goal_sales_calls: 250, actual_sales_calls: 231, cases_sold:  890, campaign_count: 1, trade_show_count: 1 },
+      { ...DIV_MFR[4], pfx: 'bo', goal_sales_calls: 220, actual_sales_calls: 197, cases_sold:  680, campaign_count: 1, trade_show_count: 0 },
+      { ...DIV_MFR[5], pfx: 'bo', goal_sales_calls: 160, actual_sales_calls: 144, cases_sold:  600, campaign_count: 0, trade_show_count: 0 },
+      { ...DIV_MFR[6], pfx: 'bo', goal_sales_calls:  80, actual_sales_calls:  47, cases_sold:  180, campaign_count: 0, trade_show_count: 0 },
+    ],
+    teamPerformance: [
+      { user_id: 'bo-r1', name: 'Sean Flynn',       goal_calls: 420, actual_calls: 388, trade_shows: 1 },
+      { user_id: 'bo-r2', name: 'Amanda Kowalski',  goal_calls: 420, actual_calls: 371, trade_shows: 1 },
+      { user_id: 'bo-r3', name: 'Tyler Pierce',     goal_calls: 420, actual_calls: 396, trade_shows: 1 },
+      { user_id: 'bo-r4', name: 'Rachel Steele',    goal_calls: 420, actual_calls: 357, trade_shows: 1 },
+    ],
+  },
+};
+
 function pct(actual, goal) {
   if (!goal) return null;
   return Math.min(100, Math.round((actual / goal) * 100));
@@ -85,6 +251,11 @@ export default function CeoDashboard() {
   // Team email modal
   const [showTeamEmail, setShowTeamEmail] = useState(false);
 
+  // Division drill-down modal
+  const [selectedDiv, setSelectedDiv]       = useState(null);
+  const [divDashData, setDivDashData]       = useState(null);
+  const [divDashLoading, setDivDashLoading] = useState(false);
+
   // Manufacturer detail modal
   const [selectedMfr, setSelectedMfr] = useState(null);   // row from manufacturerActivity
   const [mfrDetail, setMfrDetail] = useState(null);
@@ -109,6 +280,27 @@ export default function CeoDashboard() {
   const closeMfr = useCallback(() => {
     setSelectedMfr(null);
     setMfrDetail(null);
+  }, []);
+
+  const openDiv = useCallback((div) => {
+    setSelectedDiv(div);
+    setDivDashData(null);
+    if (div.rep_count > 0) {
+      // Active division — fetch real manager dashboard data
+      setDivDashLoading(true);
+      const params = { year };
+      if (quarter) params.quarter = quarter;
+      api.getManagerDashboard(params).then(setDivDashData).finally(() => setDivDashLoading(false));
+    } else {
+      // Inactive division — use static dummy data
+      const dummy = DIVISION_DUMMY_DATA[div.name];
+      setDivDashData(dummy || null);
+    }
+  }, [year, quarter]);
+
+  const closeDiv = useCallback(() => {
+    setSelectedDiv(null);
+    setDivDashData(null);
   }, []);
 
   const fmt    = (n) => Number(n || 0).toLocaleString();
@@ -168,6 +360,207 @@ export default function CeoDashboard() {
 
       {loading && <div className="text-gray-400 text-sm py-8 text-center">Loading executive dashboard…</div>}
       {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
+
+      {/* ── Division Drill-Down Modal ─────────────────────────────────────── */}
+      {selectedDiv && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-6 overflow-y-auto"
+          onClick={(e) => { if (e.target === e.currentTarget) closeDiv(); }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl mb-8">
+            {/* Modal header */}
+            <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between bg-gray-50 rounded-t-2xl">
+              <div>
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className="text-xl">🏙️</span>
+                  <h2 className="text-xl font-bold text-gray-900">Team Dashboard — {selectedDiv.name}</h2>
+                </div>
+                <p className="text-xs text-gray-500">{selectedDiv.manager_name} · {selectedDiv.city} · {periodLabel}</p>
+              </div>
+              <button onClick={closeDiv} className="text-gray-400 hover:text-gray-700 text-2xl leading-none ml-4">×</button>
+            </div>
+
+            {divDashLoading && (
+              <div className="p-8 text-center text-gray-400 text-sm">Loading dashboard…</div>
+            )}
+
+            {!divDashLoading && !divDashData && (
+              <div className="p-8 text-center text-gray-400 text-sm">No data available for this division.</div>
+            )}
+
+            {!divDashLoading && divDashData && (() => {
+              const { summary, khStats, manufacturerActivity: mfrAct = [], teamPerformance = [] } = divDashData;
+              const TIER_LABELS_D = { KH: 'Key Client', '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3' };
+              const TIER_COLORS_D = {
+                KH:  'bg-amber-100 text-amber-800 border border-amber-300 font-bold',
+                '1': 'bg-blue-100 text-blue-700',
+                '2': 'bg-gray-100 text-gray-600',
+                '3': 'bg-gray-50 text-gray-500',
+              };
+              return (
+                <div className="p-6 space-y-6">
+                  {/* Team Totals KPIs */}
+                  <div>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Team Totals — All Manufacturers</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                      <KpiCard icon="🎯" label="Goal Sales Calls"    value={fmt(summary.goal_calls)}   accent="blue" />
+                      <KpiCard icon="🤝" label="Actual Sales Calls"  value={fmt(summary.actual_calls)}
+                        sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls) ?? 0}% of goal` : undefined} accent="green" />
+                      <KpiCard icon="📦" label="Total Cases Sold"    value={fmt(summary.cases_sold)}   accent="orange" />
+                      <KpiCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)}    accent="purple" />
+                      <KpiCard icon="🎪" label="Trade Shows"         value={fmt(summary.trade_shows)}  accent="amber" />
+                    </div>
+                  </div>
+
+                  {/* KH KPIs */}
+                  <div>
+                    <h3 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Client</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                      <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(khStats.goal_calls)}   sub="Kraft Heinz" accent="amber" />
+                      <KpiCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)}
+                        sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls) ?? 0}% of goal` : 'Kraft Heinz'} accent="amber" />
+                      <KpiCard icon="📦" label="Cases Sold"         value={fmt(khStats.cases_sold)}   sub="Kraft Heinz" accent="amber" />
+                      <KpiCard icon="📧" label="Campaigns"          value={fmt(khStats.campaigns)}    sub="Kraft Heinz" accent="amber" />
+                      <KpiCard icon="🎪" label="Trade Shows"        value={fmt(khStats.trade_shows)}  sub="Kraft Heinz" accent="amber" />
+                    </div>
+                  </div>
+
+                  {/* Manufacturer Activity Table */}
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100">
+                      <h3 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-gray-50 border-b border-gray-200">
+                            <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-56">Manufacturer</th>
+                            <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Sold</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
+                            <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {mfrAct.map((m, idx) => {
+                            const isKH = m.tier === 'KH';
+                            const rowBg = isKH ? 'bg-amber-50 border-b border-amber-100' : idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
+                            return (
+                              <tr key={m.id || idx} className={`${rowBg}`}>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-1.5">
+                                    {isKH && <span className="text-amber-500">★</span>}
+                                    <span className={`font-medium ${isKH ? 'text-amber-900' : 'text-gray-900'}`}>{m.name}</span>
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3 text-center">
+                                  <span className={`text-xs px-2 py-0.5 rounded-full ${TIER_COLORS_D[m.tier] || 'bg-gray-100 text-gray-500'}`}>
+                                    {TIER_LABELS_D[m.tier] || m.tier}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-3 text-right text-gray-700 font-medium tabular-nums">{fmt(m.goal_sales_calls)}</td>
+                                <td className="px-3 py-3 text-right tabular-nums">
+                                  <div className="font-medium text-gray-900">{fmt(m.actual_sales_calls)}</div>
+                                  <div className="flex items-center justify-end gap-1 mt-0.5">
+                                    <PctBadge actual={m.actual_sales_calls} goal={m.goal_sales_calls} />
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3 text-right font-medium text-gray-900 tabular-nums">{fmt(m.cases_sold)}</td>
+                                <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{m.campaign_count ?? 0}</td>
+                                <td className="px-4 py-3 text-right text-gray-600 tabular-nums">{m.trade_show_count ?? 0}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Rep Performance Table */}
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="px-5 py-4 border-b border-gray-100">
+                      <h3 className="font-semibold text-gray-900">Rep Performance — {periodLabel}</h3>
+                      <p className="text-xs text-gray-500 mt-0.5">Goal calls from sales targets · Actual calls from team activities</p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-gray-50 border-b border-gray-200">
+                            <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Rep</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
+                            <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-40">Progress</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {teamPerformance.map((rep, idx) => {
+                            const p = pct(rep.actual_calls, rep.goal_calls);
+                            const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/30 border-b border-gray-50';
+                            return (
+                              <tr key={rep.user_id || idx} className={`${rowBg}`}>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-base">👤</span>
+                                    <span className="font-medium text-gray-800">{rep.name}</span>
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3 text-right text-gray-700 font-medium tabular-nums">{fmt(rep.goal_calls)}</td>
+                                <td className="px-3 py-3 text-right tabular-nums">
+                                  <div className="font-medium text-gray-900">{fmt(rep.actual_calls)}</div>
+                                  {p !== null && (
+                                    <div className={`text-xs font-semibold mt-0.5 ${p >= 100 ? 'text-green-600' : p >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>{p}%</div>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{fmt(rep.trade_shows)}</td>
+                                <td className="px-4 py-3 w-40">
+                                  <ProgressBar actual={rep.actual_calls} goal={rep.goal_calls} />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {teamPerformance.length === 0 && (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-8 text-center text-gray-400">No rep data available</td>
+                            </tr>
+                          )}
+                        </tbody>
+                        {teamPerformance.length > 1 && (() => {
+                          const totalGoal   = teamPerformance.reduce((s, r) => s + (r.goal_calls || 0), 0);
+                          const totalActual = teamPerformance.reduce((s, r) => s + (r.actual_calls || 0), 0);
+                          const totalTS     = teamPerformance.reduce((s, r) => s + (r.trade_shows || 0), 0);
+                          return (
+                            <tfoot>
+                              <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold">
+                                <td className="px-4 py-3 text-gray-700">Team Total</td>
+                                <td className="px-3 py-3 text-right text-gray-700 tabular-nums">{fmt(totalGoal)}</td>
+                                <td className="px-3 py-3 text-right tabular-nums">
+                                  <div className="text-gray-900">{fmt(totalActual)}</div>
+                                  {totalGoal > 0 && (
+                                    <div className={`text-xs font-semibold mt-0.5 ${pct(totalActual, totalGoal) >= 100 ? 'text-green-600' : pct(totalActual, totalGoal) >= 70 ? 'text-yellow-600' : 'text-red-500'}`}>
+                                      {pct(totalActual, totalGoal)}%
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3 text-right text-gray-700 tabular-nums">{fmt(totalTS)}</td>
+                                <td className="px-4 py-3">
+                                  <ProgressBar actual={totalActual} goal={totalGoal} />
+                                </td>
+                              </tr>
+                            </tfoot>
+                          );
+                        })()}
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* ── Manufacturer Detail Modal ─────────────────────────────────────── */}
       {selectedMfr && (
@@ -378,7 +771,7 @@ export default function CeoDashboard() {
                         ? 'border-b border-gray-50'
                         : 'bg-gray-50/30 border-b border-gray-50';
                       return (
-                        <tr key={div.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
+                        <tr key={div.id} onClick={() => openDiv(div)} className={`cursor-pointer hover:bg-blue-50/60 transition-colors ${rowBg}`}>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
                               <span className="text-base">{isActive ? '🏙️' : '🔲'}</span>
