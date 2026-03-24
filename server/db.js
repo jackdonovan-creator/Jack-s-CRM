@@ -684,11 +684,13 @@ try {
   if (tableSql && tableSql.sql && !tableSql.sql.includes("'client_manager'")) {
     console.log('[migration] upgrading users table to allow client_manager role…');
     db.pragma('foreign_keys = OFF');
+    // Drop any leftover temp table from a previous failed migration attempt
+    db.exec('DROP TABLE IF EXISTS users_new2');
     const existingCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
     const baseCols  = ['id','name','role','email','title','created_at'];
     const extraCols = ['photo','division_id'].filter(c => existingCols.includes(c));
     const allCols   = [...baseCols, ...extraCols].join(', ');
-    db.exec(`CREATE TABLE IF NOT EXISTS users_new2 (
+    db.exec(`CREATE TABLE users_new2 (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
       name        TEXT NOT NULL,
       role        TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager','rep','ceo','client_manager')),
@@ -710,11 +712,18 @@ try {
 }
 
 // Seed Sarah Mitchell as client_manager
+// Must run AFTER the role-constraint migration above
 try {
   const existing = db.prepare("SELECT id FROM users WHERE email = 'sarah.mitchell@jackscrm.com' LIMIT 1").get();
   if (!existing) {
-    db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell@jackscrm.com', 'Client Manager — KH & Tier 1')").run();
-    console.log('[seed] Sarah Mitchell (Client Manager) inserted');
+    // Verify the constraint allows client_manager before inserting
+    const tSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
+    if (tSql && tSql.sql && tSql.sql.includes("'client_manager'")) {
+      db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell@jackscrm.com', 'Client Manager — KH & Tier 1')").run();
+      console.log('[seed] Sarah Mitchell (Client Manager) inserted');
+    } else {
+      console.error('[seed] Skipping Sarah Mitchell — client_manager role not yet in constraint');
+    }
   }
 } catch (e) { console.error('Sarah Mitchell seed:', e.message); }
 
