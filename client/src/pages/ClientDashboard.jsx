@@ -245,8 +245,6 @@ export default function ClientDashboard() {
                     <SortTh field="name"               label="Client"          align="left" className="px-4 w-56" />
                     <th className="text-left px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Distributor</th>
                     <SortTh field="calls_period"       label={`Calls (${year})`} />
-                    <SortTh field="op_calls_period"    label="Op Calls" />
-                    <SortTh field="op_sales_period"    label="Sales" />
                     <SortTh field="last_contact"       label="Last Contact"    align="left" className="px-3" />
                     <SortTh field="open_opps"          label="Open Opps" />
                     <SortTh field="pipeline_cases"     label="Pipeline Cases" />
@@ -259,7 +257,7 @@ export default function ClientDashboard() {
                 <tbody>
                   {filtered.length === 0 && (
                     <tr>
-                      <td colSpan={12} className="px-4 py-10 text-center text-gray-400">
+                      <td colSpan={10} className="px-4 py-10 text-center text-gray-400">
                         No clients found{search ? ` matching "${search}"` : ''}.
                       </td>
                     </tr>
@@ -297,20 +295,6 @@ export default function ClientDashboard() {
                         <td className="px-3 py-3 text-right">
                           {c.calls_period > 0
                             ? <span className="font-medium text-gray-900 tabular-nums">{c.calls_period}</span>
-                            : <span className="text-gray-300">—</span>}
-                        </td>
-
-                        {/* Operator call logs */}
-                        <td className="px-3 py-3 text-right">
-                          {c.op_calls_period > 0
-                            ? <span className="font-medium text-gray-700 tabular-nums">{c.op_calls_period}</span>
-                            : <span className="text-gray-300">—</span>}
-                        </td>
-
-                        {/* Sales from call logs */}
-                        <td className="px-3 py-3 text-right">
-                          {c.op_sales_period > 0
-                            ? <span className="font-semibold text-green-700 tabular-nums">{c.op_sales_period}</span>
                             : <span className="text-gray-300">—</span>}
                         </td>
 
@@ -382,8 +366,6 @@ export default function ClientDashboard() {
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-gray-800">{fmt(totals.calls)}</td>
                       <td className="px-3 py-3" />
-                      <td className="px-3 py-3" />
-                      <td className="px-3 py-3" />
                       <td className="px-3 py-3 text-right tabular-nums text-gray-800">{fmt(totals.open_opps)}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-gray-800">{fmt(totals.pipeline)}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-green-700">{fmt(totals.won_current)}</td>
@@ -404,8 +386,6 @@ export default function ClientDashboard() {
           {/* ── Legend ─────────────────────────────────────────────────────── */}
           <div className="flex flex-wrap gap-4 text-xs text-gray-500">
             <span><strong>Calls (Period):</strong> CRM activity log visits/demos/calls</span>
-            <span><strong>Op Calls:</strong> Structured operator call logs</span>
-            <span><strong>Sales:</strong> Operator calls with "sale" outcome</span>
             <span><strong>Won Cases:</strong> Annual cases/yr from won opportunities</span>
             <span><strong>Rev Growth:</strong> Won cases {year} vs {data.priorYear} · <span className="text-purple-600 font-medium">✦ New</span> = first win with no prior base</span>
           </div>
