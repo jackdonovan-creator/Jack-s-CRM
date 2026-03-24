@@ -104,7 +104,7 @@ export default function Layout() {
   const navGroups = isCeo
     ? [ceoGroup, ...baseNavGroups.slice(1)]
     : isClientManager
-    ? [baseNavGroups[0], clientManagerGroup, ...baseNavGroups.slice(1)]
+    ? [clientManagerGroup, ...baseNavGroups.slice(1)]
     : isManager
     ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
     : baseNavGroups;
