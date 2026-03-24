@@ -712,18 +712,17 @@ try {
 }
 
 // Seed Sarah Mitchell as client_manager
-// Must run AFTER the role-constraint migration above
+// Must run AFTER the role-constraint migration above.
+// We check by ROLE (not email) so we don't collide with any existing
+// Sarah Mitchell who may already be in the DB as a manager/rep.
 try {
-  const existing = db.prepare("SELECT id FROM users WHERE email = 'sarah.mitchell@jackscrm.com' LIMIT 1").get();
-  if (!existing) {
-    // Verify the constraint allows client_manager before inserting
-    const tSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
-    if (tSql && tSql.sql && tSql.sql.includes("'client_manager'")) {
-      db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell@jackscrm.com', 'Client Manager — KH & Tier 1')").run();
-      console.log('[seed] Sarah Mitchell (Client Manager) inserted');
-    } else {
-      console.error('[seed] Skipping Sarah Mitchell — client_manager role not yet in constraint');
-    }
+  const existingCM = db.prepare("SELECT id FROM users WHERE role = 'client_manager' LIMIT 1").get();
+  if (!existingCM) {
+    db.prepare(`
+      INSERT INTO users (name, role, email, title)
+      VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell.cm@jackscrm.com', 'Client Manager — KH & Tier 1')
+    `).run();
+    console.log('[seed] Sarah Mitchell (Client Manager) inserted');
   }
 } catch (e) { console.error('Sarah Mitchell seed:', e.message); }
 
