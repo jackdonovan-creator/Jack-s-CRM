@@ -227,9 +227,9 @@ function SkuRow({ oppProd, oppId, mfrProducts, onUpdate, onDelete, isFirst, clie
 function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh, onDelete, showRepColumn, reps }) {
   const [localName, setLocalName] = useState(client.client_name || '');
   const [addingProduct, setAddingProduct] = useState(false);
-  const [newSkuText, setNewSkuText] = useState('');
-  const [skuError, setSkuError] = useState(false);
-  const addSkuListId = useRef(`add-sku-${Math.random().toString(36).slice(2)}`);
+  const [newSkuId, setNewSkuId] = useState('');
+  const [newSkuVolume, setNewSkuVolume] = useState('');
+  const [newSkuStatus, setNewSkuStatus] = useState('planning');
 
   useEffect(() => setLocalName(client.client_name || ''), [client.client_name]);
 
@@ -243,24 +243,21 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
     return res;
   };
 
-  const getLabel = p => p.sku ? `${p.sku} · ${p.name}` : p.name;
-
   const handleAddProduct = async () => {
-    const trimmed = newSkuText.trim();
-    if (!trimmed) return;
-    const match = products.find(p =>
-      getLabel(p).toLowerCase() === trimmed.toLowerCase() ||
-      p.name.toLowerCase() === trimmed.toLowerCase() ||
-      (p.sku && p.sku.toLowerCase() === trimmed.toLowerCase())
-    );
-    if (!match) { setSkuError(true); setTimeout(() => setSkuError(false), 1400); return; }
+    if (!newSkuId) return;
     let resolvedOppId = oppId || client.opportunity_id;
     if (!resolvedOppId) {
       const res = await ensureOpp();
       resolvedOppId = res.opportunity_id;
     }
-    await api.addOpportunityProduct(resolvedOppId, { product_id: match.id, quantity: 1 });
-    setNewSkuText('');
+    await api.addOpportunityProduct(resolvedOppId, {
+      product_id: parseInt(newSkuId),
+      quantity: parseInt(newSkuVolume, 10) || 0,
+      stage: newSkuStatus,
+    });
+    setNewSkuId('');
+    setNewSkuVolume('');
+    setNewSkuStatus('planning');
     setAddingProduct(false);
     onRefresh();
   };
@@ -314,7 +311,7 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
                       await api.updateOpportunityProduct(resolvedOppId, prod.id, { quantity: qty ?? 0 });
                     onRefresh();
                   }}
-                  placeholder="qty"
+                  placeholder="wk vol"
                 />
                 <StageSelect
                   value={prod.stage}
@@ -347,28 +344,40 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
       </div>
 
       {/* Add SKU row */}
-      <div className="mt-1 pl-[calc(33.33%+8px)]">
+      <div className="mt-2">
         {addingProduct ? (
-          <div className="flex items-center gap-2">
-            <datalist id={addSkuListId.current}>
-              {products.map(p => <option key={p.id} value={getLabel(p)} />)}
-            </datalist>
-            <input
-              list={addSkuListId.current}
+          <div className="grid items-center gap-2" style={{ gridTemplateColumns: '3fr 1fr 1fr auto auto' }}>
+            <select
               autoFocus
-              value={newSkuText}
-              onChange={e => { setNewSkuText(e.target.value); setSkuError(false); }}
-              onKeyDown={e => e.key === 'Enter' && handleAddProduct()}
-              placeholder="Type SKU or product name…"
-              className={`text-xs rounded-lg px-2 py-1 flex-1 focus:outline-none focus:ring-2 ${
-                skuError
-                  ? 'border border-red-400 bg-red-50 focus:ring-red-300'
-                  : 'border border-brand-200 bg-white focus:ring-brand-400'
-              }`}
+              value={newSkuId}
+              onChange={e => setNewSkuId(e.target.value)}
+              className="text-xs rounded-lg px-2 py-1 border border-brand-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400"
+            >
+              <option value="">— select product —</option>
+              {products.map(p => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.sku ? `${p.sku} · ${p.name}` : p.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min={0}
+              value={newSkuVolume}
+              onChange={e => setNewSkuVolume(e.target.value)}
+              placeholder="wk vol"
+              className="text-xs rounded-lg px-2 py-1 border border-brand-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400 text-right"
             />
+            <select
+              value={newSkuStatus}
+              onChange={e => setNewSkuStatus(e.target.value)}
+              className={`text-xs font-medium px-2 py-1 rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-brand-400 cursor-pointer ${STAGE_COLORS[newSkuStatus]}`}
+            >
+              {STAGES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
             <button onClick={handleAddProduct}
               className="text-xs bg-brand-600 text-white px-2 py-1 rounded-lg hover:bg-brand-700 font-medium">Add</button>
-            <button onClick={() => { setAddingProduct(false); setNewSkuText(''); setSkuError(false); }}
+            <button onClick={() => { setAddingProduct(false); setNewSkuId(''); setNewSkuVolume(''); setNewSkuStatus('planning'); }}
               className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
           </div>
         ) : (
@@ -489,7 +498,7 @@ function DraftEmailModal({ target, contact, clients, onClose }) {
 // ── Initiative card (inline editable, no "Edit" button) ─────────────────────
 function InitiativeCard({
   target, mfrId, allProducts, distributors, isManager, reps,
-  onRefreshTarget, onDelete, contact,
+  onRefreshTarget, onDelete, contact, accounts,
 }) {
   const distListId = useRef(`dist-${Math.random().toString(36).slice(2)}`);
   const [clients, setClients] = useState(target.clients || []);
@@ -608,7 +617,7 @@ function InitiativeCard({
         <div className="grid gap-2 mb-1 px-1" style={{ gridTemplateColumns: '2fr 3fr 1fr 1fr auto' }}>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Client</span>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">SKU</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide text-right">Volume</span>
+          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide text-right">Weekly Volume</span>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Status</span>
           <span />
         </div>
@@ -636,14 +645,17 @@ function InitiativeCard({
         <div className="mt-2 pt-2 border-t border-gray-50">
           {addingClient ? (
             <div className="flex items-center gap-2">
-              <input
+              <select
                 autoFocus
                 value={newClientName}
                 onChange={e => setNewClientName(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleAddClient()}
-                placeholder="Client / manufacturer name…"
-                className="flex-1 text-sm border border-brand-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-400"
-              />
+                className="flex-1 text-sm border border-brand-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white"
+              >
+                <option value="">— select client —</option>
+                {(accounts || []).map(a => (
+                  <option key={a.id} value={a.name}>{a.name}</option>
+                ))}
+              </select>
               <button onClick={handleAddClient}
                 className="text-sm bg-brand-600 text-white px-3 py-1.5 rounded-lg hover:bg-brand-700 font-medium">Add</button>
               <button onClick={() => { setAddingClient(false); setNewClientName(''); }}
@@ -880,6 +892,7 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
             onRefreshTarget={onRefresh}
             onDelete={() => handleDelete(target.id)}
             contact={primaryContact}
+            accounts={accounts}
           />
         ))}
       </div>

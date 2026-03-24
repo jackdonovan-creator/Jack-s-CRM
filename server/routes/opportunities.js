@@ -211,12 +211,14 @@ router.delete('/:id', (req, res) => {
 
 // POST add product to opportunity
 router.post('/:id/products', (req, res) => {
-  const { product_id, quantity, unit_price } = req.body;
+  const { product_id, quantity, unit_price, stage } = req.body;
   if (!product_id) return res.status(400).json({ error: 'Product is required' });
+  const VALID_STAGES = ['planning', 'in_process', 'won', 'lost'];
+  const stageVal = VALID_STAGES.includes(stage) ? stage : 'planning';
   db.prepare(`
-    INSERT INTO opportunity_products (opportunity_id, product_id, quantity, unit_price)
-    VALUES (?, ?, ?, ?)
-  `).run(req.params.id, product_id, quantity || 1, unit_price || 0);
+    INSERT INTO opportunity_products (opportunity_id, product_id, quantity, unit_price, stage)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(req.params.id, product_id, quantity || 0, unit_price || 0, stageVal);
   res.json({ success: true });
 });
 
