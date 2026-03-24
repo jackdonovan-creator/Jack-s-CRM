@@ -242,11 +242,11 @@ export default function ManagerGoals() {
           ) : null}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
+          <table className="w-auto text-sm border-collapse">
             <thead>
               {/* Quarter group headers */}
               <tr className="bg-gray-100 border-b border-gray-200">
-                <th className="text-left px-4 py-2 font-semibold text-gray-600 sticky left-0 bg-gray-100 min-w-[180px]">Manufacturer</th>
+                <th className="text-left px-4 py-2 font-semibold text-gray-600 sticky left-0 bg-gray-100 w-44">Manufacturer</th>
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-24 text-center">Initiative</th>
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-16">Tier</th>
                 {QUARTERS.map(q => (
