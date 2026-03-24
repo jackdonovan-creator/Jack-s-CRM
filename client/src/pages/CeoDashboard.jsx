@@ -33,6 +33,7 @@ const DIV_MFR = [
 // Dummy data for non-active divisions (CEO drill-down view only)
 const DIVISION_DUMMY_DATA = {
   'New York Division': {
+    ebitda: 284000, ebitda_growth_pct: 14,
     summary: { goal_calls: 2250, actual_calls: 1987, cases_sold: 8640, campaigns: 14, trade_shows: 6 },
     khStats:  { goal_calls: 520,  actual_calls: 471,  cases_sold: 2180, campaigns: 5,  trade_shows: 2 },
     manufacturerActivity: [
@@ -52,6 +53,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Los Angeles Division': {
+    ebitda: 198000, ebitda_growth_pct: 7,
     summary: { goal_calls: 1980, actual_calls: 1624, cases_sold: 7120, campaigns: 11, trade_shows: 5 },
     khStats:  { goal_calls: 450, actual_calls: 381, cases_sold: 1820, campaigns: 4, trade_shows: 2 },
     manufacturerActivity: [
@@ -71,6 +73,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Dallas Division': {
+    ebitda: 189000, ebitda_growth_pct: 9,
     summary: { goal_calls: 1750, actual_calls: 1521, cases_sold: 6890, campaigns: 9, trade_shows: 4 },
     khStats:  { goal_calls: 400, actual_calls: 362, cases_sold: 1740, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -90,6 +93,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Atlanta Division': {
+    ebitda: 132000, ebitda_growth_pct: -3,
     summary: { goal_calls: 1620, actual_calls: 1189, cases_sold: 5740, campaigns: 8, trade_shows: 3 },
     khStats:  { goal_calls: 380, actual_calls: 291, cases_sold: 1480, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -109,6 +113,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Seattle Division': {
+    ebitda: 221000, ebitda_growth_pct: 18,
     summary: { goal_calls: 1840, actual_calls: 1702, cases_sold: 7420, campaigns: 10, trade_shows: 5 },
     khStats:  { goal_calls: 430, actual_calls: 408, cases_sold: 1910, campaigns: 4, trade_shows: 2 },
     manufacturerActivity: [
@@ -128,6 +133,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Miami Division': {
+    ebitda: 119000, ebitda_growth_pct: 2,
     summary: { goal_calls: 1560, actual_calls: 1134, cases_sold: 5280, campaigns: 7, trade_shows: 3 },
     khStats:  { goal_calls: 360, actual_calls: 274, cases_sold: 1360, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -147,6 +153,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Denver Division': {
+    ebitda: 168000, ebitda_growth_pct: 12,
     summary: { goal_calls: 1440, actual_calls: 1298, cases_sold: 5620, campaigns: 8, trade_shows: 4 },
     khStats:  { goal_calls: 330, actual_calls: 301, cases_sold: 1420, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -166,6 +173,7 @@ const DIVISION_DUMMY_DATA = {
     ],
   },
   'Boston Division': {
+    ebitda: 203000, ebitda_growth_pct: 8,
     summary: { goal_calls: 1680, actual_calls: 1512, cases_sold: 6580, campaigns: 9, trade_shows: 4 },
     khStats:  { goal_calls: 390, actual_calls: 354, cases_sold: 1680, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -699,7 +707,22 @@ export default function CeoDashboard() {
       )}
 
       {!loading && data && (() => {
-        const { enterprise, divisions, pipeline, manufacturerActivity = [] } = data;
+        const { enterprise, divisions: rawDivisions, pipeline, manufacturerActivity = [] } = data;
+        // Merge dummy data into non-active divisions so the table shows populated rows
+        const divisions = rawDivisions.map(div => {
+          if (div.rep_count > 0) return div;
+          const dummy = DIVISION_DUMMY_DATA[div.name];
+          if (!dummy) return div;
+          return {
+            ...div,
+            rep_count:        dummy.teamPerformance.length,
+            goal_calls:       dummy.summary.goal_calls,
+            actual_calls:     dummy.summary.actual_calls,
+            sales_made:       dummy.summary.cases_sold,
+            ebitda:           dummy.ebitda,
+            ebitda_growth_pct: dummy.ebitda_growth_pct,
+          };
+        });
         const totalGoal   = divisions.reduce((s, d) => s + d.goal_calls,   0);
         const totalActual = divisions.reduce((s, d) => s + d.actual_calls, 0);
         const pipelineMap = Object.fromEntries(pipeline.map(p => [p.stage, p]));
