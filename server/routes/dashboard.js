@@ -192,6 +192,26 @@ router.get('/', (req, res) => {
     },
     khStats,
     manufacturerActivity,
+    khRanking: (() => {
+      if (!userId || !khId) return null;
+      const slDateCond = quarter
+        ? `strftime('%Y', activity_date) = '${year}' AND strftime('%m', activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+        : `strftime('%Y', activity_date) = '${year}'`;
+      const khCallRanks = db.prepare(`
+        SELECT user_id, COUNT(*) as val FROM sales_logs
+        WHERE type = 'operator_call' AND manufacturer_id = ${khId} AND ${slDateCond}
+        GROUP BY user_id ORDER BY val DESC
+      `).all();
+      const khSaleRanks = db.prepare(`
+        SELECT user_id, COUNT(*) as val FROM sales_logs
+        WHERE type = 'operator_call' AND outcome = 'sale' AND manufacturer_id = ${khId} AND ${slDateCond}
+        GROUP BY user_id ORDER BY val DESC
+      `).all();
+      const totalReps = Math.max(khCallRanks.length, khSaleRanks.length, 1);
+      const callPos = khCallRanks.findIndex(r => r.user_id === userId) + 1 || null;
+      const salePos = khSaleRanks.findIndex(r => r.user_id === userId) + 1 || null;
+      return { actual_calls: callPos, cases_sold: salePos, total_reps: totalReps };
+    })(),
     ranking: (() => {
       if (!userId) return null;
       const slDateCond = quarter

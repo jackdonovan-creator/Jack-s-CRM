@@ -125,9 +125,11 @@ export default function Dashboard() {
       {!loading && !data && <div className="p-8 text-red-500">Failed to load dashboard.</div>}
 
       {!loading && data && (() => {
-        const { summary, khStats, manufacturerActivity, ranking } = data;
-        const callRank  = ranking?.actual_calls ? { position: ranking.actual_calls, total: ranking.total_reps } : null;
-        const caseRank  = ranking?.cases_sold   ? { position: ranking.cases_sold,   total: ranking.total_reps } : null;
+        const { summary, khStats, manufacturerActivity, ranking, khRanking } = data;
+        const callRank    = ranking?.actual_calls   ? { position: ranking.actual_calls,   total: ranking.total_reps }   : null;
+        const caseRank    = ranking?.cases_sold     ? { position: ranking.cases_sold,     total: ranking.total_reps }   : null;
+        const khCallRank  = khRanking?.actual_calls ? { position: khRanking.actual_calls, total: khRanking.total_reps } : null;
+        const khCaseRank  = khRanking?.cases_sold   ? { position: khRanking.cases_sold,   total: khRanking.total_reps } : null;
         return (
           <>
             {/* ── Row 1: Overall KPIs ──────────────────────────────────────── */}
@@ -148,8 +150,8 @@ export default function Dashboard() {
               <h2 className="text-xs font-semibold text-amber-600 uppercase tracking-wider mb-3">★ Kraft Heinz — Key Client</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} accent="amber" />
-                <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)} accent="amber" />
-                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} accent="amber" />
+                <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)} rank={khCallRank} accent="amber" />
+                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} rank={khCaseRank} accent="amber" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} accent="amber" />
               </div>
             </div>
@@ -164,7 +166,7 @@ export default function Dashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
-                      <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-56">Manufacturer</th>
+                      <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Manufacturer</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Initiative</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
