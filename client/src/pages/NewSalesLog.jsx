@@ -129,13 +129,15 @@ const selectCls = inputCls;
 function ProductRow({ product, onChange, onRemove, canRemove, productSuggestions }) {
   return (
     <div className="flex gap-2 items-center">
-      <AutocompleteInput
-        value={product.product_name}
-        onChange={val => onChange('product_name', val)}
-        options={productSuggestions}
-        placeholder="Product name"
-        className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-      />
+      <div className="flex-1 min-w-0">
+        <AutocompleteInput
+          value={product.product_name}
+          onChange={val => onChange('product_name', val)}
+          options={productSuggestions}
+          placeholder="Product name"
+          className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+        />
+      </div>
       <div className="flex gap-1 w-48 flex-shrink-0">
         {RESULT_OPTIONS.map(opt => (
           <button
