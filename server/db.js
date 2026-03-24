@@ -284,6 +284,14 @@ try {
   }
 } catch (e) { console.error('Opportunities migration error:', e.message); }
 
+// Add photo column to users if not present
+try {
+  const userCols = db.prepare("PRAGMA table_info(users)").all();
+  if (!userCols.find(c => c.name === 'photo')) {
+    db.exec('ALTER TABLE users ADD COLUMN photo TEXT');
+  }
+} catch (e) { console.error('Users photo migration error:', e.message); }
+
 module.exports = db;
 
 // ── Sales Log tables (structured activity logging) ─────────────────────────

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
 
 const PERIODS = [
   { value: '', label: 'All Time' },
@@ -24,6 +25,8 @@ const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sent'];
 
 export default function Reports() {
   const location = useLocation();
+  const { currentUser } = useUser();
+  const isManager = currentUser?.role === 'manager';
   const [manufacturers, setManufacturers] = useState([]);
   const [selectedMfr, setSelectedMfr] = useState('');
   const [period, setPeriod] = useState('2026');
@@ -188,7 +191,7 @@ export default function Reports() {
           <p className="text-sm text-gray-500 mt-1">Pipeline, campaign & trade show summary by manufacturer</p>
         </div>
         <div className="flex items-center gap-2">
-          {report && (
+          {report && isManager && (
             <button
               onClick={handleGenerateReport}
               disabled={generatingReport}

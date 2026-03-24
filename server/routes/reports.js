@@ -3,6 +3,8 @@ const router = express.Router();
 const db = require('../db');
 const Anthropic = require('@anthropic-ai/sdk');
 const PptxGenJS = require('pptxgenjs');
+const fs = require('fs');
+const path = require('path');
 
 // GET manufacturer client report
 router.get('/manufacturer/:id', (req, res) => {
@@ -601,10 +603,45 @@ function sampleMfrInsights(mfr, opps, campaigns, tradeShows) {
       'Operator success stories and case studies',
       'Pricing and promotional calendar review',
     ],
+    rep_highlights: [],
   };
 }
 
-function buildManufacturerPptx(mfr, summary, products, opps, campaigns, tradeShows, ins, period, preparedBy) {
+// Avatar palette — one color per rep slot
+const AVATAR_COLORS = ['2563EB', '059669', '7C3AED', 'D97706', 'DC2626', '0891B2', 'BE185D', '65A30D'];
+
+/**
+ * Draw a rep avatar circle (initials fallback or photo if file exists) on a slide.
+ * @param {object} slide - pptxgenjs slide
+ * @param {object} prs   - pptxgenjs instance (for ShapeType)
+ * @param {number} x,y   - top-left position (inches)
+ * @param {number} size  - diameter (inches)
+ * @param {string} name  - rep full name
+ * @param {string} color - hex color (no #)
+ * @param {string|null} photoFile - optional file path (server-relative)
+ */
+function addRepAvatar(slide, prs, x, y, size, name, color, photoFile) {
+  const avatarsDir = path.join(__dirname, '../public/avatars');
+  const fullPath = photoFile ? path.join(avatarsDir, photoFile) : null;
+
+  if (fullPath && fs.existsSync(fullPath)) {
+    slide.addImage({ path: fullPath, x, y, w: size, h: size, rounding: true });
+  } else {
+    // Colored circle with initials
+    slide.addShape(prs.ShapeType.ellipse, {
+      x, y, w: size, h: size,
+      fill: { color }, line: { type: 'none' },
+    });
+    const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    slide.addText(initials, {
+      x, y, w: size, h: size,
+      fontSize: Math.round(size * 24), bold: true, color: 'FFFFFF',
+      align: 'center', valign: 'middle',
+    });
+  }
+}
+
+function buildManufacturerPptx(mfr, summary, products, opps, campaigns, tradeShows, topReps, ins, period, preparedBy) {
   const prs = new PptxGenJS();
   const NAVY = '1E3A5F', BLUE = '2563EB', WHITE = 'FFFFFF', DARK = '111827',
         MID   = '374151', GRAY = '6B7280', LGRAY = 'F3F4F6',
@@ -789,6 +826,79 @@ function buildManufacturerPptx(mfr, summary, products, opps, campaigns, tradeSho
     ins5.addText(ins.talking_points.join('  ·  '), { x: 0.4, y: 6.65, w: 9.2, h: 0.65, fontSize: 8.5, color: MID, wrap: true });
   }
 
+  // ── Slide 6: Top Sales Reps ─────────────────────────────────────────────────
+  if (topReps && topReps.length > 0) {
+    const repsSlide = prs.addSlide();
+    repsSlide.background = { color: WHITE };
+    repsSlide.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.78, fill: { color: BLUE } });
+    repsSlide.addText('TOP SALES REPS', { x: 0.4, y: 0.15, w: 9.2, h: 0.48, fontSize: 15, bold: true, color: WHITE });
+
+    // Positions for 2-column, up-to-2-row grid
+    const CARD_W = 4.35, CARD_H = 2.8, GAP_X = 0.9, START_Y = 0.95;
+    const positions = [
+      { cx: 0.4,           cy: START_Y },
+      { cx: 0.4 + CARD_W + GAP_X, cy: START_Y },
+      { cx: 0.4,           cy: START_Y + CARD_H + 0.2 },
+      { cx: 0.4 + CARD_W + GAP_X, cy: START_Y + CARD_H + 0.2 },
+    ];
+
+    topReps.slice(0, 4).forEach((rep, i) => {
+      const { cx, cy } = positions[i];
+      const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
+      const repHighlight = (ins.rep_highlights || []).find(r => r.name === rep.name);
+
+      // Card background
+      repsSlide.addShape(prs.ShapeType.roundRect, {
+        x: cx, y: cy, w: CARD_W, h: CARD_H,
+        fill: { color: LGRAY }, line: { pt: 0.75, color: 'E5E7EB' }, rectRadius: 0.12,
+      });
+
+      // Avatar circle (0.95" diameter)
+      const AVATAR_SIZE = 0.95;
+      addRepAvatar(repsSlide, prs, cx + 0.15, cy + 0.15, AVATAR_SIZE, rep.name, color, rep.photo || null);
+
+      // Name + title to right of avatar
+      repsSlide.addText(rep.name, {
+        x: cx + 1.25, y: cy + 0.18, w: CARD_W - 1.4, h: 0.36,
+        fontSize: 11, bold: true, color: NAVY,
+      });
+      repsSlide.addText(rep.title || 'Sales Representative', {
+        x: cx + 1.25, y: cy + 0.56, w: CARD_W - 1.4, h: 0.28,
+        fontSize: 8.5, color: GRAY,
+      });
+
+      // Stats badges
+      const totalInits = (rep.op_initiatives || 0) + (rep.dist_initiatives || 0);
+      const statParts = [];
+      if (rep.op_initiatives > 0) statParts.push(`${rep.op_initiatives} operator init.`);
+      if (rep.dist_initiatives > 0) statParts.push(`${rep.dist_initiatives} distributor init.`);
+      if (statParts.length === 0) statParts.push(`${totalInits} initiatives`);
+
+      repsSlide.addShape(prs.ShapeType.roundRect, {
+        x: cx + 1.25, y: cy + 0.9, w: CARD_W - 1.4, h: 0.28,
+        fill: { color }, line: { type: 'none' }, rectRadius: 0.05,
+      });
+      repsSlide.addText(statParts.join('  ·  '), {
+        x: cx + 1.25, y: cy + 0.9, w: CARD_W - 1.4, h: 0.28,
+        fontSize: 8, bold: true, color: WHITE, align: 'center', valign: 'middle',
+      });
+
+      // Divider
+      repsSlide.addShape(prs.ShapeType.rect, {
+        x: cx + 0.1, y: cy + 1.3, w: CARD_W - 0.2, h: 0.02,
+        fill: { color: 'E5E7EB' }, line: { type: 'none' },
+      });
+
+      // Insight or operator list
+      const insightText = repHighlight?.highlight
+        || (rep.operators ? `Operators engaged: ${rep.operators}` : 'Active on this line');
+      repsSlide.addText(insightText, {
+        x: cx + 0.15, y: cy + 1.38, w: CARD_W - 0.3, h: 1.3,
+        fontSize: 8.5, color: MID, wrap: true, valign: 'top', italic: !repHighlight,
+      });
+    });
+  }
+
   return prs;
 }
 
@@ -857,6 +967,20 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
     products_in_line: products.length,
   };
 
+  // Top reps by initiative count for this manufacturer
+  const topReps = db.prepare(`
+    SELECT
+      u.id, u.name, u.title, u.photo,
+      (SELECT COUNT(*) FROM operator_call_targets WHERE user_id = u.id AND manufacturer_id = ?) as op_initiatives,
+      (SELECT COUNT(*) FROM distributor_initiatives WHERE user_id = u.id AND manufacturer_id = ?) as dist_initiatives,
+      (SELECT GROUP_CONCAT(DISTINCT operator_name) FROM operator_call_targets WHERE user_id = u.id AND manufacturer_id = ?) as operators
+    FROM users u
+    WHERE u.role = 'rep'
+    HAVING (op_initiatives + dist_initiatives) > 0
+    ORDER BY (op_initiatives + dist_initiatives) DESC
+    LIMIT 4
+  `).all(mfrId, mfrId, mfrId);
+
   const lines = [
     `MANUFACTURER: ${manufacturer.name}`,
     `PERIOD: ${period || 'All Time'}`,
@@ -870,6 +994,9 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
     '',
     `TRADE SHOWS (${tradeShows.length}):`,
     ...tradeShows.map(ts => `• ${ts.name} | ${ts.show_date || '?'} | ${ts.distributor_name || ''} | ${ts.attendee_count} attendees`),
+    '',
+    `TOP SALES REPS (${topReps.length}):`,
+    ...topReps.map(r => `• ${r.name}${r.title ? ' (' + r.title + ')' : ''} | ${r.op_initiatives} operator + ${r.dist_initiatives} distributor initiatives${r.operators ? ' | Operators: ' + r.operators : ''}`),
   ];
 
   let insights;
@@ -880,7 +1007,7 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
       const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
       const stream = anthropic.messages.stream({
         model: 'claude-opus-4-6',
-        max_tokens: 4000,
+        max_tokens: 5000,
         thinking: { type: 'adaptive' },
         system: `You are a senior foodservice sales analyst preparing a manufacturer activity brief for a PowerPoint presentation. Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
 {
@@ -889,9 +1016,12 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
   "recent_highlights": ["3-4 concise bullet strings about wins, campaigns, trade shows, or key facts"],
   "pipeline_analysis": "2-3 sentences analyzing the opportunity pipeline",
   "recommended_next_steps": ["4 actionable next steps as strings"],
-  "talking_points": ["3 specific talking points for the next manufacturer review meeting"]
+  "talking_points": ["3 specific talking points for the next manufacturer review meeting"],
+  "rep_highlights": [
+    { "name": "Rep Full Name", "highlight": "1-2 sentence description of their specific contributions and results for this manufacturer" }
+  ]
 }
-Be concrete and specific. Use the manufacturer name, product names, and real data from the context.`,
+The rep_highlights array should have one entry per top sales rep listed in the context. Be concrete — mention specific operators, products, and initiative counts from the data.`,
         messages: [{ role: 'user', content: lines.join('\n') }],
       });
       const msg = await stream.finalMessage();
@@ -903,7 +1033,7 @@ Be concrete and specific. Use the manufacturer name, product names, and real dat
     }
   }
 
-  const pptx = buildManufacturerPptx(manufacturer, summary, products, opps, campaigns, tradeShows, insights, period || 'all', prepared_by);
+  const pptx = buildManufacturerPptx(manufacturer, summary, products, opps, campaigns, tradeShows, topReps, insights, period || 'all', prepared_by);
   const buffer = await pptx.write({ outputType: 'nodebuffer' });
   const safeName = manufacturer.name.replace(/[^a-z0-9]/gi, '_').replace(/_+/g, '_');
   const filename = `${safeName}_Client_Report_${new Date().toISOString().slice(0, 10)}.pptx`;
