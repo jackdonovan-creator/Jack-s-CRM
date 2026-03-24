@@ -587,6 +587,30 @@ router.get('/ceo', (req, res) => {
     SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
   `).get();
 
+  // ── Enterprise EBITDA (won opps, current vs prior year) ────────────────────
+  const priorYear = String(yearInt - 1);
+  function priorDateCond(col) {
+    const base = `strftime('%Y', ${col}) = '${priorYear}'`;
+    if (!quarter) return base;
+    const { start, end } = Q_MONTHS[quarter];
+    return `${base} AND strftime('%m', ${col}) BETWEEN '${start}' AND '${end}'`;
+  }
+  const ebitdaSql = (dc) => `
+    SELECT
+      COALESCE(SUM((CASE WHEN op.unit_price > 0 THEN op.unit_price ELSE COALESCE(p.list_price, 0) END) * op.quantity), 0) AS revenue,
+      COALESCE(SUM((CASE WHEN op.unit_price > 0 THEN op.unit_price ELSE COALESCE(p.list_price, 0) END - COALESCE(p.cost, 0)) * op.quantity), 0) AS ebitda
+    FROM opportunity_products op
+    JOIN products p ON p.id = op.product_id
+    JOIN opportunities o ON o.id = op.opportunity_id
+    WHERE o.stage = 'won' AND ${dc}
+  `;
+  const ebitdaCurrent = db.prepare(ebitdaSql(dateCond('o.expected_close_date'))).get();
+  const ebitdaPrior   = db.prepare(ebitdaSql(priorDateCond('o.expected_close_date'))).get();
+
+  const ebitdaGrowthPct = (ebitdaPrior && ebitdaPrior.ebitda > 0)
+    ? Math.round(((ebitdaCurrent.ebitda - ebitdaPrior.ebitda) / ebitdaPrior.ebitda) * 100)
+    : null;
+
   // ── Pipeline by stage ──────────────────────────────────────────────────────
   const pipelineByStage = db.prepare(`
     SELECT stage,
@@ -599,9 +623,10 @@ router.get('/ceo', (req, res) => {
   // ── Manufacturer activity summary ──────────────────────────────────────────
   const qActCeo   = quarter ? `AND strftime('%Y', a.activity_date) = '${year}' AND strftime('%m', a.activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', a.activity_date) = '${year}'`;
   const qCloseCeo = quarter ? `AND strftime('%Y', o.expected_close_date) = '${year}' AND strftime('%m', o.expected_close_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', o.expected_close_date) = '${year}'`;
-  const qCampCeo  = quarter ? `AND strftime('%Y', sent_date) = '${year}' AND strftime('%m', sent_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}' AND status = 'sent'` : `AND strftime('%Y', sent_date) = '${year}' AND status = 'sent'`;
+  const qClosePrior = quarter ? `AND strftime('%Y', o.expected_close_date) = '${priorYear}' AND strftime('%m', o.expected_close_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', o.expected_close_date) = '${priorYear}'`;
   const qTSCeo    = quarter ? `AND strftime('%Y', ts.show_date) = '${year}' AND strftime('%m', ts.show_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'` : `AND strftime('%Y', ts.show_date) = '${year}'`;
   const qGoalCeo  = quarter ? `AND year = ${yearInt} AND quarter = ${quarter}` : `AND year = ${yearInt}`;
+  const revExpr   = `COALESCE(NULLIF(op.unit_price, 0), p.list_price, 0)`;
 
   const manufacturerActivity = db.prepare(`
     SELECT
@@ -609,12 +634,20 @@ router.get('/ceo', (req, res) => {
       COALESCE((SELECT SUM(sales_calls) FROM sales_targets WHERE manufacturer_id = m.id ${qGoalCeo}), 0) AS goal_sales_calls,
       (SELECT COUNT(DISTINCT ap.activity_id) FROM activity_products ap JOIN products p ON p.id = ap.product_id JOIN activities a ON a.id = ap.activity_id WHERE p.manufacturer_id = m.id ${qActCeo}) AS actual_sales_calls,
       (SELECT COALESCE(SUM(op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qCloseCeo}) AS cases_sold,
-      (SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCampCeo}) AS campaign_count,
       (SELECT COUNT(DISTINCT tsp.trade_show_id) FROM trade_show_products tsp LEFT JOIN products p ON p.id = tsp.product_id JOIN trade_shows ts ON ts.id = tsp.trade_show_id WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTSCeo}) AS trade_show_count,
-      (SELECT COUNT(*) FROM operator_call_targets WHERE manufacturer_id = m.id ${qGoalCeo}) AS has_targets
+      (SELECT COUNT(*) FROM operator_call_targets WHERE manufacturer_id = m.id ${qGoalCeo}) AS has_targets,
+      (SELECT COALESCE(SUM(${revExpr} * op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qCloseCeo}) AS revenue,
+      (SELECT COALESCE(SUM(${revExpr} * op.quantity), 0) FROM opportunity_products op JOIN products p ON p.id = op.product_id JOIN opportunities o ON o.id = op.opportunity_id WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qClosePrior}) AS revenue_prior
     FROM manufacturers m WHERE m.active = 1
     ORDER BY CASE m.tier WHEN 'KH' THEN 0 WHEN '1' THEN 1 WHEN '2' THEN 2 ELSE 3 END, m.name
   `).all();
+
+  // Compute revenue_growth_pct per manufacturer
+  manufacturerActivity.forEach(m => {
+    m.revenue_growth_pct = m.revenue_prior > 0
+      ? Math.round(((m.revenue - m.revenue_prior) / m.revenue_prior) * 100)
+      : null;
+  });
 
   // ── Per-division stats ─────────────────────────────────────────────────────
   const divisions = db.prepare('SELECT * FROM divisions ORDER BY sort_order, name').all();
@@ -663,6 +696,10 @@ router.get('/ceo', (req, res) => {
       pipeline_count: pipelineRow ? pipelineRow.count : 0,
       campaigns: campaignsRow ? campaignsRow.val : 0,
       trade_shows: tradeShowsRow ? tradeShowsRow.val : 0,
+      revenue: ebitdaCurrent ? ebitdaCurrent.revenue : 0,
+      ebitda: ebitdaCurrent ? ebitdaCurrent.ebitda : 0,
+      ebitda_prior: ebitdaPrior ? ebitdaPrior.ebitda : 0,
+      ebitda_growth_pct: ebitdaGrowthPct,
     },
     pipeline: pipelineByStage,
     divisions: divisionStats,

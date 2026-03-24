@@ -105,7 +105,13 @@ export default function CeoDashboard() {
     setMfrDetail(null);
   }, []);
 
-  const fmt = (n) => Number(n || 0).toLocaleString();
+  const fmt    = (n) => Number(n || 0).toLocaleString();
+  const fmtCur = (n) => {
+    const v = Number(n || 0);
+    if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
+    if (v >= 1_000)     return `$${(v / 1_000).toFixed(0)}K`;
+    return `$${v.toLocaleString()}`;
+  };
 
   const periodLabel = quarter
     ? `${year} ${QUARTERS.find(q => q.value === quarter)?.label}`
@@ -176,16 +182,22 @@ export default function CeoDashboard() {
             </div>
 
             {/* KPI strip */}
-            <div className="grid grid-cols-5 divide-x divide-gray-100 border-b border-gray-100">
+            <div className="grid grid-cols-6 divide-x divide-gray-100 border-b border-gray-100">
               {[
-                { label: 'Goal Calls',    value: selectedMfr.goal_sales_calls,  color: 'text-gray-700' },
-                { label: 'Actual Calls',  value: selectedMfr.actual_sales_calls, color: 'text-gray-900 font-semibold' },
-                { label: 'Cases Won',     value: selectedMfr.cases_sold,         color: 'text-green-700 font-semibold' },
-                { label: 'Campaigns',     value: selectedMfr.campaign_count,     color: 'text-purple-700' },
-                { label: 'Trade Shows',   value: selectedMfr.trade_show_count,   color: 'text-amber-700' },
+                { label: 'Goal Calls',    value: fmt(selectedMfr.goal_sales_calls),   color: 'text-gray-700' },
+                { label: 'Actual Calls',  value: fmt(selectedMfr.actual_sales_calls),  color: 'text-gray-900 font-semibold' },
+                { label: 'Cases Won',     value: fmt(selectedMfr.cases_sold),           color: 'text-green-700 font-semibold' },
+                { label: 'Revenue',       value: fmtCur(selectedMfr.revenue),           color: 'text-gray-800 font-semibold' },
+                { label: 'Rev Growth',    value: selectedMfr.revenue_growth_pct != null
+                    ? `${selectedMfr.revenue_growth_pct >= 0 ? '+' : ''}${selectedMfr.revenue_growth_pct}%`
+                    : '—',
+                  color: selectedMfr.revenue_growth_pct > 0 ? 'text-green-600 font-semibold'
+                       : selectedMfr.revenue_growth_pct < 0 ? 'text-red-500 font-semibold'
+                       : 'text-gray-400' },
+                { label: 'Trade Shows',   value: fmt(selectedMfr.trade_show_count),    color: 'text-amber-700' },
               ].map(({ label, value, color }) => (
                 <div key={label} className="px-4 py-3 text-center">
-                  <div className={`text-xl tabular-nums ${color}`}>{fmt(value) || '—'}</div>
+                  <div className={`text-xl tabular-nums ${color}`}>{value || '—'}</div>
                   <div className="text-xs text-gray-500 mt-0.5">{label}</div>
                 </div>
               ))}
@@ -294,7 +306,7 @@ export default function CeoDashboard() {
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
                 Enterprise Totals — All Divisions
               </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-3">
                 <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(enterprise.goal_calls)}    accent="blue" />
                 <KpiCard icon="🤝" label="Actual Calls"       value={fmt(enterprise.actual_calls)}
                   sub={enterprise.goal_calls ? `${pct(enterprise.actual_calls, enterprise.goal_calls) ?? 0}% of goal` : undefined}
@@ -302,7 +314,16 @@ export default function CeoDashboard() {
                 <KpiCard icon="📦" label="Cases Sold (Won)"   value={fmt(enterprise.cases_sold)}    accent="orange" />
                 <KpiCard icon="📈" label="Pipeline Cases"     value={fmt(enterprise.pipeline_cases)}
                   sub={`${fmt(enterprise.pipeline_count)} deals`} accent="teal" />
-                <KpiCard icon="📧" label="Campaigns Sent"     value={fmt(enterprise.campaigns)}     accent="purple" />
+                <KpiCard icon="💰" label="Revenue (Won)"      value={fmtCur(enterprise.revenue)}    accent="green" />
+                <KpiCard icon="📊" label="EBITDA"             value={fmtCur(enterprise.ebitda)}     accent="teal"
+                  sub={enterprise.ebitda > 0 && enterprise.revenue > 0
+                    ? `${Math.round((enterprise.ebitda / enterprise.revenue) * 100)}% margin`
+                    : undefined} />
+                <KpiCard icon={enterprise.ebitda_growth_pct >= 0 ? '📈' : '📉'} label="EBITDA Growth"
+                  value={enterprise.ebitda_growth_pct != null
+                    ? `${enterprise.ebitda_growth_pct >= 0 ? '+' : ''}${enterprise.ebitda_growth_pct}%`
+                    : '—'}
+                  sub="vs prior year" accent={enterprise.ebitda_growth_pct >= 0 ? 'green' : 'red'} />
                 <KpiCard icon="🎪" label="Trade Shows"        value={fmt(enterprise.trade_shows)}   accent="amber" />
                 <KpiCard icon="🏢" label="Active Divisions"
                   value={divisions.filter(d => d.rep_count > 0).length}
@@ -449,7 +470,8 @@ export default function CeoDashboard() {
                           <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                           <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
                           <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Won</th>
-                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
+                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Revenue</th>
+                          <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Rev Growth</th>
                           <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                         </tr>
                       </thead>
@@ -503,8 +525,17 @@ export default function CeoDashboard() {
                                   ? <span className="font-semibold text-green-700">{fmt(m.cases_sold)}</span>
                                   : <span className="text-gray-300">—</span>}
                               </td>
-                              <td className="px-3 py-3 text-right tabular-nums text-gray-700">
-                                {m.campaign_count > 0 ? m.campaign_count : <span className="text-gray-300">—</span>}
+                              <td className="px-3 py-3 text-right tabular-nums">
+                                {m.revenue > 0
+                                  ? <span className="font-medium text-gray-800">{fmtCur(m.revenue)}</span>
+                                  : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums">
+                                {m.revenue_growth_pct != null
+                                  ? <span className={`text-xs font-semibold ${m.revenue_growth_pct >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                      {m.revenue_growth_pct >= 0 ? '+' : ''}{m.revenue_growth_pct}%
+                                    </span>
+                                  : <span className="text-gray-300">—</span>}
                               </td>
                               <td className="px-4 py-3 text-right tabular-nums text-gray-700">
                                 {m.trade_show_count > 0 ? m.trade_show_count : <span className="text-gray-300">—</span>}
@@ -525,9 +556,10 @@ export default function CeoDashboard() {
                           <td className="px-3 py-3 text-right tabular-nums text-green-700">
                             {fmt(manufacturerActivity.reduce((s, m) => s + m.cases_sold, 0))}
                           </td>
-                          <td className="px-3 py-3 text-right tabular-nums text-gray-700">
-                            {manufacturerActivity.reduce((s, m) => s + m.campaign_count, 0)}
+                          <td className="px-3 py-3 text-right tabular-nums text-gray-800">
+                            {fmtCur(manufacturerActivity.reduce((s, m) => s + (m.revenue || 0), 0))}
                           </td>
+                          <td className="px-3 py-3" />
                           <td className="px-4 py-3 text-right tabular-nums text-gray-700">
                             {manufacturerActivity.reduce((s, m) => s + m.trade_show_count, 0)}
                           </td>
