@@ -175,6 +175,7 @@ export const api = {
 
   // Client Manager
   getClientManagerDashboard: (params = {}) => request(`/dashboard/client-manager?${new URLSearchParams(params)}`),
+  getClientManagerDivisions: (params = {}) => request(`/dashboard/client-manager/divisions?${new URLSearchParams(params)}`),
   getClientManagerTargets: (params = {}) => request(`/client-manager-targets?${new URLSearchParams(params)}`),
   upsertClientManagerTarget: (data) => request('/client-manager-targets/upsert', { method: 'POST', body: data }),
   deleteClientManagerTarget: (id) => request(`/client-manager-targets/${id}`, { method: 'DELETE' }),

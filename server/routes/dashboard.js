@@ -1022,4 +1022,40 @@ router.get('/client-manager', (req, res) => {
   });
 });
 
+// ── Client Manager — Division Summary ────────────────────────────────────────
+// Returns per-division KH + Tier 1 operator call counts for the selected period.
+router.get('/client-manager/divisions', (req, res) => {
+  const year    = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
+  const qParam  = parseInt(req.query.quarter);
+  const quarter = [1,2,3,4].includes(qParam) ? qParam : null;
+
+  const dateCondSL = quarter
+    ? `strftime('%Y', sl.activity_date) = '${year}' AND strftime('%m', sl.activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `strftime('%Y', sl.activity_date) = '${year}'`;
+
+  const divisions = db.prepare(`
+    SELECT
+      d.id   AS division_id,
+      d.name,
+      d.city,
+      COUNT(DISTINCT u.id) AS rep_count,
+      COALESCE((
+        SELECT COUNT(*)
+        FROM sales_logs sl
+        JOIN users       ru ON ru.id  = sl.user_id
+        JOIN manufacturers m ON m.id  = sl.manufacturer_id
+        WHERE ru.division_id = d.id
+          AND sl.type        = 'operator_call'
+          AND m.tier         IN ('KH','1')
+          AND ${dateCondSL}
+      ), 0) AS kh_t1_calls
+    FROM divisions d
+    LEFT JOIN users u ON u.division_id = d.id AND u.role = 'rep'
+    GROUP BY d.id
+    ORDER BY d.name
+  `).all();
+
+  res.json({ year, quarter, divisions });
+});
+
 module.exports = router;
