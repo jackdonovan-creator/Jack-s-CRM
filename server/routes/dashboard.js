@@ -579,6 +579,7 @@ router.get('/ceo/detail', (req, res) => {
       const rows = db.prepare(`
         SELECT
           op.id,
+          o.expected_close_date,
           acc.name  AS account_name,
           (
             SELECT u.name FROM operator_call_target_clients octc

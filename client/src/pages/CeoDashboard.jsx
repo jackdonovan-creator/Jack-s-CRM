@@ -464,7 +464,8 @@ export default function CeoDashboard() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
-                        <th className="text-left px-4 py-2.5">Account</th>
+                        <th className="text-left px-4 py-2.5">Date</th>
+                        <th className="text-left px-3 py-2.5">Account</th>
                         <th className="text-left px-3 py-2.5">Sales Rep</th>
                         <th className="text-left px-3 py-2.5">Client</th>
                         <th className="text-left px-3 py-2.5">SKU</th>
@@ -474,7 +475,10 @@ export default function CeoDashboard() {
                     <tbody>
                       {rows.map((r, i) => (
                         <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
-                          <td className="px-4 py-2 font-medium text-gray-800">{r.account_name || '—'}</td>
+                          <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
+                            {r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800">{r.account_name || '—'}</td>
                           <td className="px-3 py-2 text-gray-600">{r.rep_name || '—'}</td>
                           <td className="px-3 py-2 text-gray-700">{r.client_name || '—'}</td>
                           <td className="px-3 py-2 text-gray-600 text-xs">{r.sku || '—'}</td>
@@ -482,13 +486,13 @@ export default function CeoDashboard() {
                         </tr>
                       ))}
                       {rows.length === 0 && (
-                        <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">No won SKUs for this period.</td></tr>
+                        <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No won SKUs for this period.</td></tr>
                       )}
                     </tbody>
                     {rows.length > 0 && (
                       <tfoot>
                         <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold">
-                          <td colSpan={4} className="px-4 py-2.5 text-gray-700">Total</td>
+                          <td colSpan={5} className="px-4 py-2.5 text-gray-700">Total</td>
                           <td className="px-4 py-2.5 text-right text-green-700 tabular-nums">{fmt(rows.reduce((s, r) => s + (r.annual_volume || 0), 0))}</td>
                         </tr>
                       </tfoot>
