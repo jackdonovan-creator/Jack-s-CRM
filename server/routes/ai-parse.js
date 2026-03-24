@@ -261,6 +261,66 @@ Return only valid JSON, no markdown fences.`;
   }
 });
 
+router.post('/draft-opportunity-email', async (req, res) => {
+  const { rep_name, account_name, contact_name, contact_email, products = [] } = req.body;
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(503).json({ error: 'AI features require ANTHROPIC_API_KEY to be configured.' });
+  }
+
+  // Summarise the stage mix so Claude can tailor the message
+  const stages = products.map(p => p.stage || 'planning');
+  const hasWon        = stages.some(s => s === 'won');
+  const hasInProcess  = stages.some(s => s === 'in_process');
+  const allPlanning   = stages.every(s => s === 'planning');
+  const allLost       = stages.length > 0 && stages.every(s => s === 'lost');
+
+  const stageContext = allPlanning
+    ? 'These products have been identified as a good fit but not yet presented. The goal is to schedule a tasting, presentation, or menu walk.'
+    : hasWon
+    ? 'Some products have been approved. The goal is to confirm placement details, discuss volume, and offer help with menu integration.'
+    : hasInProcess
+    ? 'These products are currently being evaluated. The goal is to follow up on the evaluation, answer any questions, and move toward a placement decision.'
+    : allLost
+    ? 'A previous presentation did not close. The goal is a warm follow-up — checking in, addressing concerns, and keeping the door open for a future conversation.'
+    : 'Products are at various stages of the sales process. The goal is to advance each toward placement.';
+
+  const productLines = products.length > 0
+    ? products.map(p => `- ${p.product_name}${p.manufacturer_name ? ` (${p.manufacturer_name})` : ''}${p.quantity ? ` — ${p.quantity} cs wkly target` : ''} · ${p.stage || 'planning'}`).join('\n')
+    : '(no specific SKUs listed)';
+
+  const prompt = `You are a food service sales rep named ${rep_name || 'the rep'} writing a follow-up email to ${contact_name || 'the buyer'} at ${account_name || 'the account'}.
+
+Products in discussion:
+${productLines}
+
+Context: ${stageContext}
+
+Write a short, natural follow-up email that moves this deal forward. Sound like a real person — warm, direct, specific to the products. Under 200 words. No filler openers. Address them by first name.
+
+Return a JSON object with exactly two fields:
+- "subject": a concise, natural subject line
+- "body": the full email body (plain text, no HTML)
+
+Return only valid JSON, no markdown fences.`;
+
+  try {
+    const message = await client.messages.create({
+      model: 'claude-opus-4-6',
+      max_tokens: 700,
+      messages: [{ role: 'user', content: prompt }],
+    });
+    const raw = message.content[0].text.trim();
+    const clean = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    let parsed;
+    try { parsed = JSON.parse(clean); }
+    catch { return res.status(500).json({ error: 'AI returned unparseable JSON', raw }); }
+    res.json(parsed);
+  } catch (err) {
+    console.error('AI draft-opportunity-email error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post('/draft-distributor-email', async (req, res) => {
   const { rep_name, distributor_name, contact_name, contact_title, manufacturer_name, products = [] } = req.body;
   if (!process.env.ANTHROPIC_API_KEY) {

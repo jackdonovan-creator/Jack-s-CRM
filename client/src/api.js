@@ -167,6 +167,7 @@ export const api = {
   parseDayRecap: (data) => request('/ai/parse-day-recap', { method: 'POST', body: data }),
   draftInitiativeEmail: (data) => request('/ai/draft-initiative-email', { method: 'POST', body: data }),
   draftDistributorEmail: (data) => request('/ai/draft-distributor-email', { method: 'POST', body: data }),
+  draftOpportunityEmail: (data) => request('/ai/draft-opportunity-email', { method: 'POST', body: data }),
 
   // Distributor Initiatives
   getDistributorInitiatives: (params = {}) => request(`/distributor-initiatives?${new URLSearchParams(params)}`),

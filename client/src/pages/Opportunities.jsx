@@ -253,28 +253,122 @@ function MfrClientGroup({ mfrName, products, oppId, onProductUpdated, onDeletePr
   );
 }
 
+// ── AI email modal for opportunities ─────────────────────────────────────────
+function OppEmailModal({ opp, full, contact, onClose }) {
+  const [loading, setLoading] = useState(true);
+  const [subject, setSubject] = useState('');
+  const [body, setBody]       = useState('');
+  const [error, setError]     = useState(null);
+  const [copied, setCopied]   = useState(false);
+
+  const { useUser: _useUser } = (() => { try { return require('../context/UserContext'); } catch { return {}; } })();
+
+  useEffect(() => {
+    const products = full?.products || [];
+    api.draftOpportunityEmail({
+      rep_name:      null, // filled server-side from session if needed
+      account_name:  opp.account_name,
+      contact_name:  contact ? `${contact.first_name} ${contact.last_name}` : null,
+      contact_email: contact?.email || null,
+      products: products.map(p => ({
+        product_name:      p.product_name,
+        manufacturer_name: p.manufacturer_name,
+        quantity:          p.quantity,
+        stage:             p.stage,
+      })),
+    }).then(r => { setSubject(r.subject || ''); setBody(r.body || ''); })
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const mailtoHref = contact?.email && !loading && !error
+    ? `mailto:${contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Draft Follow-up Email</h2>
+            <p className="text-sm text-gray-500 mt-0.5">{opp.account_name}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+        </div>
+        <div className="space-y-1">
+          <div className="flex gap-2 text-sm">
+            <span className="font-medium text-gray-500 w-16 shrink-0">To:</span>
+            <span className="text-gray-800">
+              {contact
+                ? `${contact.first_name} ${contact.last_name}${contact.email ? ` <${contact.email}>` : ''}`
+                : 'No contact selected'}
+            </span>
+          </div>
+          <div className="flex gap-2 text-sm items-center">
+            <span className="font-medium text-gray-500 w-16 shrink-0">Subject:</span>
+            {loading ? (
+              <span className="text-gray-400 italic text-sm">Generating…</span>
+            ) : (
+              <input type="text" value={subject} onChange={e => setSubject(e.target.value)}
+                className="flex-1 border border-gray-200 rounded-lg px-2 py-1 text-sm text-gray-800 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            )}
+          </div>
+        </div>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-12 gap-3 text-gray-400">
+            <svg className="animate-spin h-8 w-8 text-brand-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+            </svg>
+            <span className="text-sm">Claude is drafting your email…</span>
+          </div>
+        ) : error ? (
+          <div className="text-sm text-red-500 bg-red-50 rounded-xl px-4 py-3">{error}</div>
+        ) : (
+          <textarea className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-700 bg-gray-50 resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+            rows={14} value={body} onChange={e => setBody(e.target.value)} />
+        )}
+        <div className="flex gap-3 pt-2 border-t border-gray-100">
+          {mailtoHref && (
+            <a href={mailtoHref} onClick={onClose}
+              className="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition-colors text-center">
+              Open in Mail App
+            </a>
+          )}
+          {!loading && !error && (
+            <button onClick={handleCopy}
+              className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors">
+              {copied ? '✓ Copied!' : 'Copy to Clipboard'}
+            </button>
+          )}
+          <button onClick={onClose}
+            className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-500 text-sm hover:bg-gray-50 transition-colors">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Rich edit modal: compact header + SKUs grouped by manufacturer ───────────
 function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onProductUpdated }) {
-  // Parse a "deal tag" from existing title: strip leading "AccountName — " if present
-  const existingAccount = accounts.find(a => a.id === opp.account_id);
-  const existingTag = (() => {
-    if (!existingAccount || !opp.title) return opp.title || '';
-    const prefix = existingAccount.name + ' — ';
-    return opp.title.startsWith(prefix) ? opp.title.slice(prefix.length)
-         : opp.title === existingAccount.name ? ''
-         : opp.title;
-  })();
-
   const [form, setForm] = useState({
-    account_id: opp.account_id  || '',
-    contact_id: opp.contact_id  || '',
-    stage:      opp.stage       || 'planning',
-    deal_tag:   existingTag,
-    notes:      opp.notes       || '',
-    expected_close_date: opp.expected_close_date || '',
+    account_id:          opp.account_id           || '',
+    contact_id:          opp.contact_id           || '',
+    notes:               opp.notes                || '',
+    expected_close_date: opp.expected_close_date  || '',
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
+  const selectedContact = accountContacts.find(c => String(c.id) === String(form.contact_id)) || null;
+  const [showEmailModal, setShowEmailModal] = useState(false);
 
   // Product picker state
   const [allProducts, setAllProducts] = useState([]);
@@ -333,25 +427,32 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
   const handleSubmit = (e) => {
     e.preventDefault();
     const acct = accounts.find(a => String(a.id) === String(form.account_id));
-    const title = acct
-      ? (form.deal_tag.trim() ? `${acct.name} — ${form.deal_tag.trim()}` : acct.name)
-      : (form.deal_tag.trim() || opp.title || 'Opportunity');
+    const title = acct ? acct.name : opp.title || 'Opportunity';
     onSubmit({
       ...form,
       title,
-      account_id:   form.account_id   || null,
-      contact_id:   form.contact_id   || null,
+      account_id:   form.account_id || null,
+      contact_id:   form.contact_id || null,
       annual_cases: totalCases || null,
     });
   };
 
   return (
+    <>
+    {showEmailModal && (
+      <OppEmailModal
+        opp={opp}
+        full={full}
+        contact={selectedContact}
+        onClose={() => setShowEmailModal(false)}
+      />
+    )}
     <form onSubmit={handleSubmit} className="flex flex-col gap-0 -mx-6 -my-4">
 
-      {/* ── Top: deal fields (compact, all in one block) ─────────────────── */}
+      {/* ── Top: deal fields ─────────────────────────────────────────────── */}
       <div className="px-6 py-4 border-b border-gray-100 space-y-3">
-        {/* Row 1: Account + Contact + Stage */}
-        <div className="grid grid-cols-3 gap-3">
+        {/* Row 1: Account + Contact — with auto stage badge */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Account *</label>
             <select className="input" value={form.account_id} onChange={set('account_id')} required>
@@ -360,28 +461,50 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
             </select>
           </div>
           <div>
-            <label className="label">Contact</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="label mb-0">Contact</label>
+              {/* Auto-derived stage badge */}
+              {(full?.stage || opp.stage) && (
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  (full?.stage || opp.stage) === 'won'        ? 'bg-green-100 text-green-700' :
+                  (full?.stage || opp.stage) === 'in_process' ? 'bg-yellow-100 text-yellow-700' :
+                  (full?.stage || opp.stage) === 'lost'       ? 'bg-red-100 text-red-500' :
+                  'bg-gray-100 text-gray-600'
+                }`}>
+                  {STAGE_LABELS[full?.stage || opp.stage]} · auto
+                </span>
+              )}
+            </div>
             <select className="input" value={form.contact_id} onChange={set('contact_id')}>
               <option value="">— None —</option>
               {accountContacts.map(c => (
                 <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="label">Stage</label>
-            <select className="input" value={form.stage} onChange={set('stage')}>
-              {STAGES.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
-            </select>
+            {/* Contact info strip */}
+            {selectedContact && (
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                {selectedContact.title && (
+                  <span className="font-medium text-gray-600">{selectedContact.title}</span>
+                )}
+                {selectedContact.email && (
+                  <a href={`mailto:${selectedContact.email}`}
+                    className="text-brand-600 hover:underline" onClick={e => e.stopPropagation()}>
+                    {selectedContact.email}
+                  </a>
+                )}
+                {(selectedContact.mobile || selectedContact.phone) && (
+                  <a href={`tel:${selectedContact.mobile || selectedContact.phone}`}
+                    className="hover:text-gray-700">
+                    {selectedContact.mobile || selectedContact.phone}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </div>
-        {/* Row 2: Deal tag + Close date + Notes */}
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label className="label">Deal Tag <span className="text-gray-400 font-normal text-xs">(optional)</span></label>
-            <input className="input" value={form.deal_tag} onChange={set('deal_tag')}
-              placeholder="Annual renewal, Q1 target…" />
-          </div>
+        {/* Row 2: Close date + Notes */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Close Date</label>
             <input className="input" type="date" value={form.expected_close_date} onChange={set('expected_close_date')} />
@@ -476,11 +599,21 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
       </div>
 
       {/* ── Footer ───────────────────────────────────────────────────────── */}
-      <div className="px-6 py-3 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/60">
-        <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn-primary">Save Changes</button>
+      <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between bg-gray-50/60">
+        <button
+          type="button"
+          onClick={() => setShowEmailModal(true)}
+          className="text-xs text-brand-600 hover:text-brand-800 border border-brand-200 hover:bg-brand-50 px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5"
+        >
+          ✉ Draft Follow-up Email
+        </button>
+        <div className="flex gap-3">
+          <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
+          <button type="submit" className="btn-primary">Save Changes</button>
+        </div>
       </div>
     </form>
+    </>
   );
 }
 
