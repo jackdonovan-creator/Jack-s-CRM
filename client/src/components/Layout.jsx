@@ -60,9 +60,19 @@ const ceoGroup = {
   ],
 };
 
+const clientManagerGroup = {
+  label: 'Client Management',
+  items: [
+    { to: '/client-manager-dashboard', label: 'KH & T1 Dashboard', icon: '⭐' },
+    { to: '/client-manager-targets',   label: 'Set Targets',        icon: '📐' },
+    { to: '/client-manager-reports',   label: 'Revenue Reports',    icon: '📊' },
+  ],
+};
+
 const roleIcon = (role) => {
-  if (role === 'ceo') return '🏢';
-  if (role === 'manager') return '👔';
+  if (role === 'ceo')            return '🏢';
+  if (role === 'client_manager') return '⭐';
+  if (role === 'manager')        return '👔';
   return '👤';
 };
 
@@ -80,10 +90,13 @@ export default function Layout() {
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
-  const isManager = currentUser?.role === 'manager';
-  const isCeo = currentUser?.role === 'ceo';
+  const isManager       = currentUser?.role === 'manager';
+  const isCeo           = currentUser?.role === 'ceo';
+  const isClientManager = currentUser?.role === 'client_manager';
   const navGroups = isCeo
     ? [ceoGroup, ...baseNavGroups.slice(1)]
+    : isClientManager
+    ? [baseNavGroups[0], clientManagerGroup, ...baseNavGroups.slice(1)]
     : isManager
     ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
     : baseNavGroups;

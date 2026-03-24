@@ -678,7 +678,66 @@ try {
   }
 } catch (e) { console.error('divisions seed:', e.message); }
 
-// Migrate users table to allow 'ceo' role (existing DBs have CHECK without 'ceo')
+// Migrate users table to allow 'client_manager' role
+try {
+  const tableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
+  if (tableSql && tableSql.sql && !tableSql.sql.includes("'client_manager'")) {
+    console.log('[migration] upgrading users table to allow client_manager role…');
+    db.pragma('foreign_keys = OFF');
+    const existingCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    const baseCols  = ['id','name','role','email','title','created_at'];
+    const extraCols = ['photo','division_id'].filter(c => existingCols.includes(c));
+    const allCols   = [...baseCols, ...extraCols].join(', ');
+    db.exec(`CREATE TABLE IF NOT EXISTS users_new2 (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      role        TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager','rep','ceo','client_manager')),
+      email       TEXT,
+      title       TEXT,
+      photo       TEXT,
+      division_id INTEGER,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    )`);
+    db.exec(`INSERT INTO users_new2 (${allCols}) SELECT ${allCols} FROM users`);
+    db.exec('DROP TABLE users');
+    db.exec('ALTER TABLE users_new2 RENAME TO users');
+    db.pragma('foreign_keys = ON');
+    console.log('[migration] users client_manager role migration complete');
+  }
+} catch (e) {
+  console.error('users client_manager migration:', e.message);
+  try { db.pragma('foreign_keys = ON'); } catch (_) {}
+}
+
+// Seed Sarah Mitchell as client_manager
+try {
+  const existing = db.prepare("SELECT id FROM users WHERE email = 'sarah.mitchell@jackscrm.com' LIMIT 1").get();
+  if (!existing) {
+    db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Sarah Mitchell', 'client_manager', 'sarah.mitchell@jackscrm.com', 'Client Manager — KH & Tier 1')").run();
+    console.log('[seed] Sarah Mitchell (Client Manager) inserted');
+  }
+} catch (e) { console.error('Sarah Mitchell seed:', e.message); }
+
+// Client manager targets — Sarah sets call + case targets per manufacturer per division
+db.exec(`
+  CREATE TABLE IF NOT EXISTS client_manager_targets (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    manager_id      INTEGER NOT NULL,
+    manufacturer_id INTEGER NOT NULL,
+    division_id     INTEGER NOT NULL,
+    year            INTEGER NOT NULL,
+    quarter         INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+    target_calls    INTEGER NOT NULL DEFAULT 0,
+    target_cases    INTEGER NOT NULL DEFAULT 0,
+    notes           TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (manager_id)      REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    FOREIGN KEY (division_id)     REFERENCES divisions(id) ON DELETE CASCADE,
+    UNIQUE (manufacturer_id, division_id, year, quarter)
+  )
+`);
 try {
   const tableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
   if (tableSql && tableSql.sql && !tableSql.sql.includes("'ceo'")) {

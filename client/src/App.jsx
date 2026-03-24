@@ -22,6 +22,9 @@ import NewSalesLog from './pages/NewSalesLog';
 import OperatorTargets from './pages/OperatorTargets';
 import DistributorInitiatives from './pages/DistributorInitiatives';
 import EmailDrafts from './pages/EmailDrafts';
+import ClientManagerDashboard from './pages/ClientManagerDashboard';
+import ClientManagerTargets from './pages/ClientManagerTargets';
+import ClientManagerReports from './pages/ClientManagerReports';
 import { UserProvider } from './context/UserContext';
 
 export default function App() {
@@ -52,6 +55,9 @@ export default function App() {
           <Route path="initiatives" element={<OperatorTargets />} />
           <Route path="distributor-initiatives" element={<DistributorInitiatives />} />
           <Route path="email-drafts" element={<EmailDrafts />} />
+          <Route path="client-manager-dashboard" element={<ClientManagerDashboard />} />
+          <Route path="client-manager-targets"   element={<ClientManagerTargets />} />
+          <Route path="client-manager-reports"   element={<ClientManagerReports />} />
         </Route>
       </Routes>
     </UserProvider>

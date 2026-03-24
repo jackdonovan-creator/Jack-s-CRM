@@ -730,4 +730,162 @@ router.get('/ceo', (req, res) => {
   });
 });
 
+// ── Client Manager Dashboard ────────────────────────────────────────────────
+// Returns KH + Tier 1 manufacturer stats plus team performance and
+// client_manager_targets vs actuals for the selected year/quarter.
+router.get('/client-manager', (req, res) => {
+  const year    = VALID_YEARS.includes(req.query.year) ? req.query.year : new Date().getFullYear().toString();
+  const qParam  = parseInt(req.query.quarter);
+  const quarter = [1,2,3,4].includes(qParam) ? qParam : null;
+  const yearInt = parseInt(year);
+
+  function dateCond(col) {
+    const base = `strftime('%Y', ${col}) = '${year}'`;
+    if (!quarter) return base;
+    const { start, end } = Q_MONTHS[quarter];
+    return `${base} AND strftime('%m', ${col}) BETWEEN '${start}' AND '${end}'`;
+  }
+
+  const qAct   = quarter
+    ? `AND strftime('%Y', a.activity_date) = '${year}' AND strftime('%m', a.activity_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `AND strftime('%Y', a.activity_date) = '${year}'`;
+  const qClose = quarter
+    ? `AND strftime('%Y', o.expected_close_date) = '${year}' AND strftime('%m', o.expected_close_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `AND strftime('%Y', o.expected_close_date) = '${year}'`;
+  const qCamp  = quarter
+    ? `AND strftime('%Y', sent_date) = '${year}' AND strftime('%m', sent_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}' AND status = 'sent'`
+    : `AND strftime('%Y', sent_date) = '${year}' AND status = 'sent'`;
+  const qTS    = quarter
+    ? `AND strftime('%Y', ts.show_date) = '${year}' AND strftime('%m', ts.show_date) BETWEEN '${Q_MONTHS[quarter].start}' AND '${Q_MONTHS[quarter].end}'`
+    : `AND strftime('%Y', ts.show_date) = '${year}'`;
+  const cmtFilter = quarter
+    ? `year = ${yearInt} AND quarter = ${quarter}`
+    : `year = ${yearInt}`;
+
+  // Per-manufacturer stats (KH + Tier 1 only)
+  const manufacturerActivity = db.prepare(`
+    SELECT
+      m.id, m.name, m.tier,
+      COALESCE((
+        SELECT SUM(target_calls) FROM client_manager_targets
+        WHERE manufacturer_id = m.id AND ${cmtFilter}
+      ), 0) AS target_calls,
+      COALESCE((
+        SELECT SUM(target_cases) FROM client_manager_targets
+        WHERE manufacturer_id = m.id AND ${cmtFilter}
+      ), 0) AS target_cases,
+      (
+        SELECT COUNT(DISTINCT ap.activity_id)
+        FROM activity_products ap
+        JOIN products p ON p.id = ap.product_id
+        JOIN activities a ON a.id = ap.activity_id
+        WHERE p.manufacturer_id = m.id ${qAct}
+      ) AS actual_calls,
+      (
+        SELECT COALESCE(SUM(op.quantity), 0)
+        FROM opportunity_products op
+        JOIN products p ON p.id = op.product_id
+        JOIN opportunities o ON o.id = op.opportunity_id
+        WHERE p.manufacturer_id = m.id AND o.stage = 'won' ${qClose}
+      ) AS cases_sold,
+      (
+        SELECT COALESCE(SUM(op.quantity), 0)
+        FROM opportunity_products op
+        JOIN products p ON p.id = op.product_id
+        JOIN opportunities o ON o.id = op.opportunity_id
+        WHERE p.manufacturer_id = m.id AND o.stage IN ('in_process','planning') ${qClose}
+      ) AS pipeline_cases,
+      (
+        SELECT COUNT(*) FROM campaigns WHERE manufacturer_id = m.id ${qCamp}
+      ) AS campaign_count,
+      (
+        SELECT COUNT(DISTINCT tsp.trade_show_id)
+        FROM trade_show_products tsp
+        LEFT JOIN products p ON p.id = tsp.product_id
+        JOIN trade_shows ts ON ts.id = tsp.trade_show_id
+        WHERE (tsp.manufacturer_id = m.id OR p.manufacturer_id = m.id) ${qTS}
+      ) AS trade_show_count
+    FROM manufacturers m
+    WHERE m.active = 1 AND m.tier IN ('KH','1')
+    ORDER BY CASE m.tier WHEN 'KH' THEN 0 ELSE 1 END, m.name
+  `).all();
+
+  // Overall summary totals (KH + T1 only)
+  const mfrIds = manufacturerActivity.map(m => m.id);
+  const idList = mfrIds.length ? mfrIds.join(',') : '0';
+
+  const totalCases   = manufacturerActivity.reduce((s, m) => s + m.cases_sold,      0);
+  const totalPipe    = manufacturerActivity.reduce((s, m) => s + m.pipeline_cases,   0);
+  const totalCalls   = manufacturerActivity.reduce((s, m) => s + m.actual_calls,     0);
+  const totalTgtCall = manufacturerActivity.reduce((s, m) => s + m.target_calls,     0);
+  const totalTgtCase = manufacturerActivity.reduce((s, m) => s + m.target_cases,     0);
+  const totalCamps   = manufacturerActivity.reduce((s, m) => s + m.campaign_count,   0);
+  const totalTS      = manufacturerActivity.reduce((s, m) => s + m.trade_show_count, 0);
+
+  // Team performance: reps' call counts (all reps, or division-filtered)
+  const teamPerformance = db.prepare(`
+    SELECT
+      u.id AS user_id,
+      u.name,
+      d.name AS division_name,
+      COALESCE((
+        SELECT COUNT(*)
+        FROM sales_logs sl
+        WHERE sl.user_id = u.id
+          AND sl.type = 'operator_call'
+          AND ${dateCond('sl.activity_date')}
+          AND sl.manufacturer_id IN (${idList})
+      ), 0) AS kh_t1_calls,
+      COALESCE((
+        SELECT COUNT(*)
+        FROM sales_logs sl
+        WHERE sl.user_id = u.id
+          AND sl.type = 'operator_call'
+          AND ${dateCond('sl.activity_date')}
+      ), 0) AS total_calls
+    FROM users u
+    LEFT JOIN divisions d ON d.id = u.division_id
+    WHERE u.role = 'rep'
+    ORDER BY kh_t1_calls DESC, u.name
+  `).all();
+
+  // Quarterly revenue breakdown for all quarters in the selected year
+  const quarterlyRevenue = [1,2,3,4].map(q => {
+    const { start, end } = Q_MONTHS[q];
+    const qCond = `AND strftime('%Y', o.expected_close_date) = '${year}' AND strftime('%m', o.expected_close_date) BETWEEN '${start}' AND '${end}'`;
+    const rows = db.prepare(`
+      SELECT m.id, m.name, COALESCE(SUM(op.quantity), 0) AS cases
+      FROM manufacturers m
+      LEFT JOIN products p ON p.manufacturer_id = m.id
+      LEFT JOIN opportunity_products op ON op.product_id = p.id
+      LEFT JOIN opportunities o ON o.id = op.opportunity_id AND o.stage = 'won' ${qCond}
+      WHERE m.tier IN ('KH','1')
+      GROUP BY m.id
+    `).all();
+    return {
+      quarter: q,
+      label:   `Q${q}`,
+      manufacturers: rows,
+      total: rows.reduce((s, r) => s + r.cases, 0),
+    };
+  });
+
+  res.json({
+    currentYear:    year,
+    currentQuarter: quarter,
+    summary: {
+      actual_calls: totalCalls,
+      target_calls: totalTgtCall,
+      cases_sold:   totalCases,
+      target_cases: totalTgtCase,
+      pipeline_cases: totalPipe,
+      campaigns:    totalCamps,
+      trade_shows:  totalTS,
+    },
+    manufacturerActivity,
+    teamPerformance,
+    quarterlyRevenue,
+  });
+});
+
 module.exports = router;

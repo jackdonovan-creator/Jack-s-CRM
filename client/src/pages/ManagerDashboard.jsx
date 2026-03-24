@@ -82,12 +82,20 @@ export default function ManagerDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showTeamEmail, setShowTeamEmail] = useState(false);
+  const [cmTargets, setCmTargets] = useState([]);
 
   useEffect(() => {
     setLoading(true);
     const params = { year };
     if (quarter) params.quarter = quarter;
     api.getManagerDashboard(params).then(setData).finally(() => setLoading(false));
+  }, [year, quarter]);
+
+  useEffect(() => {
+    // Load Sarah's client-manager targets for this period so Bob can see what to aim for
+    const params = { year };
+    if (quarter) params.quarter = quarter;
+    api.getClientManagerTargets(params).then(setCmTargets).catch(() => setCmTargets([]));
   }, [year, quarter]);
 
   const fmt = (n) => Number(n || 0).toLocaleString();
@@ -257,6 +265,49 @@ export default function ManagerDashboard() {
                 </table>
               </div>
             </div>
+
+            {/* ── Client Manager Targets (from Sarah Mitchell) ─────────────── */}
+            {cmTargets.length > 0 && (
+              <div className="bg-white rounded-2xl shadow-sm border border-indigo-100 overflow-hidden">
+                <div className="px-5 py-4 border-b border-indigo-100 bg-indigo-50 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-semibold text-gray-900">⭐ Targets from Client Manager</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Sarah Mitchell has set the following KH &amp; Tier 1 targets for your division.
+                      Distribute these among your reps via Sales Targets.
+                    </p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 border-b border-gray-100">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Manufacturer</th>
+                        <th className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Tier</th>
+                        <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Call Target</th>
+                        <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Case Target</th>
+                        <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cmTargets.map(t => (
+                        <tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50">
+                          <td className="px-4 py-2.5 font-medium text-gray-900">{t.manufacturer_name}</td>
+                          <td className="px-3 py-2.5 text-center">
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${t.manufacturer_tier === 'KH' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-100 text-blue-700'}`}>
+                              {t.manufacturer_tier === 'KH' ? 'KH' : 'T1'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-indigo-700">{fmt(t.target_calls)}</td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{t.target_cases > 0 ? fmt(t.target_cases) : '—'}</td>
+                          <td className="px-4 py-2.5 text-gray-500 text-xs">{t.notes || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {/* ── Team Performance Table ────────────────────────────────────── */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">

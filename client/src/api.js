@@ -172,6 +172,13 @@ export const api = {
   draftDistributorEmail: (data) => request('/ai/draft-distributor-email', { method: 'POST', body: data }),
   draftOpportunityEmail: (data) => request('/ai/draft-opportunity-email', { method: 'POST', body: data }),
 
+  // Client Manager
+  getClientManagerDashboard: (params = {}) => request(`/dashboard/client-manager?${new URLSearchParams(params)}`),
+  getClientManagerTargets: (params = {}) => request(`/client-manager-targets?${new URLSearchParams(params)}`),
+  upsertClientManagerTarget: (data) => request('/client-manager-targets/upsert', { method: 'POST', body: data }),
+  deleteClientManagerTarget: (id) => request(`/client-manager-targets/${id}`, { method: 'DELETE' }),
+  getDivisions: () => request('/users/divisions'),
+
   // Team Email
   generateTeamEmail: (data) => request('/team-email/generate', { method: 'POST', body: data }),
   getTeamEmailDrafts: (params = {}) => request(`/team-email?${new URLSearchParams(params)}`),
