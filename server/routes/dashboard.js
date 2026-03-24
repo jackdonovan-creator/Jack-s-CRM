@@ -381,6 +381,10 @@ router.get('/manager', (req, res) => {
       ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE user_id = ? AND year = ? AND quarter = ?`).get(u.id, yearInt, quarter)
       : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE user_id = ? AND year = ?`).get(u.id, yearInt);
 
+    const initiativesRow = quarter
+      ? db.prepare(`SELECT COUNT(*) as val FROM operator_call_targets WHERE user_id = ? AND year = ? AND quarter = ?`).get(u.id, yearInt, quarter)
+      : db.prepare(`SELECT COUNT(*) as val FROM operator_call_targets WHERE user_id = ? AND year = ?`).get(u.id, yearInt);
+
     const tradeShowActRow = db.prepare(`
       SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
     `).get();
@@ -390,6 +394,7 @@ router.get('/manager', (req, res) => {
       name: u.name,
       goal_calls: gRow ? gRow.val : 0,
       actual_calls: sharedActual,
+      initiatives: initiativesRow ? initiativesRow.val : 0,
       trade_shows: tradeShowActRow ? tradeShowActRow.val : 0,
     };
   });

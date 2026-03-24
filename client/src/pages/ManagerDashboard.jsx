@@ -322,6 +322,7 @@ export default function ManagerDashboard() {
                       <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Rep</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Initiatives</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                       <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-48">Progress</th>
                     </tr>
@@ -347,6 +348,15 @@ export default function ManagerDashboard() {
                               </div>
                             )}
                           </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {rep.initiatives > 0 ? (
+                              <span className="inline-flex items-center gap-1 text-indigo-700 font-medium">
+                                🎯 {rep.initiatives}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
                           <td className="px-3 py-3 text-right text-gray-600 tabular-nums">{fmt(rep.trade_shows)}</td>
                           <td className="px-4 py-3 w-48">
                             <ProgressBar actual={rep.actual_calls} goal={rep.goal_calls} />
@@ -356,12 +366,13 @@ export default function ManagerDashboard() {
                     })}
                     {teamPerformance.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">No rep data available</td>
+                        <td colSpan={6} className="px-4 py-8 text-center text-gray-400">No rep data available</td>
                       </tr>
                     )}
                   </tbody>
                   {teamPerformance.length > 1 && (() => {
                     const totalGoal = teamPerformance.reduce((s, r) => s + r.goal_calls, 0);
+                    const totalInitiatives = teamPerformance.reduce((s, r) => s + (r.initiatives || 0), 0);
                     // actual_calls is a shared team total (not per-rep), take from first row
                     const teamActual = teamPerformance[0]?.actual_calls ?? 0;
                     const teamTS = teamPerformance[0]?.trade_shows ?? 0;
@@ -378,6 +389,7 @@ export default function ManagerDashboard() {
                               </div>
                             )}
                           </td>
+                          <td className="px-3 py-3 text-right text-indigo-700 tabular-nums font-semibold">{totalInitiatives > 0 ? `🎯 ${totalInitiatives}` : '—'}</td>
                           <td className="px-3 py-3 text-right text-gray-700 tabular-nums">{fmt(teamTS)}</td>
                           <td className="px-4 py-3">
                             <ProgressBar actual={teamActual} goal={totalGoal} />
