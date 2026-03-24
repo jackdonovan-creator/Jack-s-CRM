@@ -220,7 +220,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager', 'rep')),
+    role TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager', 'rep', 'ceo')),
     email TEXT,
     title TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -662,12 +662,34 @@ try {
   }
 } catch (e) { console.error('divisions seed:', e.message); }
 
+// Migrate users table to allow 'ceo' role (existing DBs have CHECK without 'ceo')
+try {
+  const tableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
+  if (tableSql && tableSql.sql && !tableSql.sql.includes("'ceo'")) {
+    db.pragma('foreign_keys = OFF');
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'rep' CHECK(role IN ('manager', 'rep', 'ceo')),
+        email TEXT,
+        title TEXT,
+        photo TEXT,
+        division_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO users_new SELECT id, name, role, email, title, photo, division_id, created_at FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_new RENAME TO users;
+    `);
+    db.pragma('foreign_keys = ON');
+  }
+} catch (e) { console.error('users table ceo migration:', e.message); }
+
 // Add Bill Henry as CEO (once only)
 try {
   const existingCeo = db.prepare("SELECT id FROM users WHERE email = 'bill.henry@jackscrm.com' LIMIT 1").get();
   if (!existingCeo) {
-    db.pragma('ignore_check_constraints = 1');
     db.prepare("INSERT INTO users (name, role, email, title) VALUES ('Bill Henry', 'ceo', 'bill.henry@jackscrm.com', 'Chief Executive Officer')").run();
-    db.pragma('ignore_check_constraints = 0');
   }
 } catch (e) { console.error('Bill Henry CEO insert:', e.message); }
