@@ -89,9 +89,10 @@ function createClientsForTarget(targetId, mfrId, mfrName, operatorName, dueDate,
 
 // ── GET /api/operator-targets ────────────────────────────────────────────────
 router.get('/', (req, res) => {
-  const { manufacturer_id, user_id, year, quarter } = req.query;
+  const { manufacturer_id, user_id, year, quarter, division_id } = req.query;
   let q = `
-    SELECT oct.*, u.name as rep_name, cu.name as created_by_name, m.name as manufacturer_name
+    SELECT oct.*, u.name as rep_name, u.division_id as rep_division_id,
+           cu.name as created_by_name, m.name as manufacturer_name
     FROM operator_call_targets oct
     LEFT JOIN users u ON u.id = oct.user_id
     LEFT JOIN users cu ON cu.id = oct.created_by
@@ -103,6 +104,7 @@ router.get('/', (req, res) => {
   if (user_id)         { q += ` AND oct.user_id = ?`;         params.push(parseInt(user_id)); }
   if (year)            { q += ` AND oct.year = ?`;             params.push(parseInt(year)); }
   if (quarter)         { q += ` AND oct.quarter = ?`;          params.push(parseInt(quarter)); }
+  if (division_id)     { q += ` AND u.division_id = ?`;        params.push(parseInt(division_id)); }
   q += ` ORDER BY oct.due_date ASC, oct.created_at DESC`;
 
   const targets = db.prepare(q).all(...params);

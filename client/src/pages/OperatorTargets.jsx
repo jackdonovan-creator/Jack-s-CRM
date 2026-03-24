@@ -997,6 +997,7 @@ export default function OperatorTargets() {
   const [selectedUserId, setSelectedUserId] = useState(
     currentUser?.role === 'manager' ? (searchParams.get('user_id') || '') : null
   );
+  const [selectedDivisionId, setSelectedDivisionId] = useState(searchParams.get('division_id') || '');
 
   const [manufacturer, setManufacturer] = useState(null);
   const [manufacturers, setManufacturers] = useState([]);
@@ -1004,12 +1005,14 @@ export default function OperatorTargets() {
   const [contacts, setContacts]           = useState([]);
   const [distributors, setDistributors]   = useState([]);
   const [allProducts, setAllProducts]     = useState([]);
+  const [divisions, setDivisions]         = useState([]);
   const [targets, setTargets]             = useState([]);
   const [distInitiatives, setDistInitiatives] = useState([]);
   const [loading, setLoading]             = useState(true);
   const [showNewForm, setShowNewForm]     = useState(false);
 
   const isManager = currentUser?.role === 'manager';
+  const isCeo     = currentUser?.role === 'ceo';
   const reps = users.filter(u => u.role === 'rep');
 
   useEffect(() => {
@@ -1020,13 +1023,15 @@ export default function OperatorTargets() {
       api.getContacts(),
       api.getDistributors(),
       api.getProducts(),
-    ]).then(([mfr, mfrs, accts, ctcts, dists, prods]) => {
+      api.getDivisions(),
+    ]).then(([mfr, mfrs, accts, ctcts, dists, prods, divs]) => {
       setManufacturer(mfr);
       setManufacturers(mfrs);
       setAccounts(accts);
       setContacts(ctcts);
       setDistributors(dists);
       setAllProducts(prods);
+      setDivisions(divs);
     });
   }, [manufacturerId]);
 
@@ -1035,8 +1040,13 @@ export default function OperatorTargets() {
     setLoading(true);
     const params = { year, quarter };
     if (manufacturerId) params.manufacturer_id = manufacturerId;
-    if (!isManager) params.user_id = currentUser.id;
-    else if (selectedUserId) params.user_id = selectedUserId;
+    if (isCeo) {
+      if (selectedDivisionId) params.division_id = selectedDivisionId;
+    } else if (!isManager) {
+      params.user_id = currentUser.id;
+    } else if (selectedUserId) {
+      params.user_id = selectedUserId;
+    }
     const fetches = [api.getOperatorTargets(params)];
     if (!manufacturerId) fetches.push(api.getDistributorInitiatives(params));
     Promise.all(fetches)
@@ -1045,7 +1055,7 @@ export default function OperatorTargets() {
         setDistInitiatives(distInits);
       })
       .finally(() => setLoading(false));
-  }, [year, quarter, selectedUserId, currentUser, isManager, manufacturerId]);
+  }, [year, quarter, selectedUserId, selectedDivisionId, currentUser, isManager, isCeo, manufacturerId]);
 
   useEffect(() => { loadTargets(); }, [loadTargets]);
 
@@ -1066,7 +1076,7 @@ export default function OperatorTargets() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <Link to={isManager ? '/manager-dashboard' : '/'} className="text-sm text-brand-600 hover:underline">
+          <Link to={isCeo ? '/ceo-dashboard' : isManager ? '/manager-dashboard' : '/'} className="text-sm text-brand-600 hover:underline">
             ← Dashboard
           </Link>
           <h1 className="text-2xl font-bold text-gray-900 mt-1">
@@ -1083,6 +1093,13 @@ export default function OperatorTargets() {
             className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
             {QUARTERS.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}
           </select>
+          {isCeo && divisions.length > 0 && (
+            <select value={selectedDivisionId} onChange={e => setSelectedDivisionId(e.target.value)}
+              className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="">All Divisions</option>
+              {divisions.map(d => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
+            </select>
+          )}
           {isManager && (
             <select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)}
               className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">

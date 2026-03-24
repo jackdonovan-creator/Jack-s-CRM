@@ -133,6 +133,7 @@ export const api = {
 
   // Users
   getUsers: () => request('/users'),
+  getDivisions: () => request('/users/divisions'),
 
   // Sales Targets
   getSalesTargets: (params = {}) => request(`/sales-targets?${new URLSearchParams(params)}`),

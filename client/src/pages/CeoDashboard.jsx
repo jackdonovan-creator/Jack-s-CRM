@@ -444,6 +444,7 @@ export default function CeoDashboard() {
                       <thead>
                         <tr className="bg-gray-50 border-b border-gray-200">
                           <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Manufacturer</th>
+                          <th className="text-center px-2 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Initiatives</th>
                           <th className="text-left px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                           <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                           <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
@@ -464,6 +465,25 @@ export default function CeoDashboard() {
                             >
                               <td className="px-4 py-3">
                                 <span className={`text-sm underline decoration-dotted underline-offset-2 ${isKH ? 'text-amber-800 hover:text-amber-900' : 'text-brand-600 hover:text-brand-800'}`}>{m.name}</span>
+                              </td>
+                              <td className="px-2 py-3 text-center" onClick={e => e.stopPropagation()}>
+                                {m.has_targets > 0 ? (
+                                  <Link
+                                    to={`/operator-targets/${m.id}?year=${year}${quarter ? `&quarter=${quarter}` : ''}`}
+                                    title={`${m.has_targets} initiative${m.has_targets !== 1 ? 's' : ''} — click to view all divisions`}
+                                    className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full font-medium bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-100 transition-colors"
+                                  >
+                                    🎯 {m.has_targets}
+                                  </Link>
+                                ) : (
+                                  <Link
+                                    to={`/operator-targets/${m.id}?year=${year}${quarter ? `&quarter=${quarter}` : ''}`}
+                                    title="No initiatives yet — click to add"
+                                    className="text-xs px-1.5 py-0.5 rounded-full text-gray-300 ring-1 ring-dashed ring-gray-200 hover:ring-indigo-300 hover:text-indigo-400 transition-colors"
+                                  >
+                                    + Add
+                                  </Link>
+                                )}
                               </td>
                               <td className="px-3 py-3">
                                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_STYLE[m.tier] || TIER_STYLE['3']}`}>
@@ -495,7 +515,7 @@ export default function CeoDashboard() {
                       </tbody>
                       <tfoot>
                         <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold text-sm">
-                          <td className="px-4 py-3 text-gray-700" colSpan={2}>Totals ({manufacturerActivity.length} manufacturers)</td>
+                          <td className="px-4 py-3 text-gray-700" colSpan={3}>Totals ({manufacturerActivity.length} manufacturers)</td>
                           <td className="px-3 py-3 text-right tabular-nums text-gray-700">
                             {fmt(manufacturerActivity.reduce((s, m) => s + m.goal_sales_calls, 0))}
                           </td>
