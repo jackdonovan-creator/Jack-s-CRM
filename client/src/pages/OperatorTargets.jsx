@@ -887,6 +887,92 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
   );
 }
 
+// ── Distributor initiative group card (for combined Initiatives view) ─────────
+function DistInitGroup({ initiative, onDelete }) {
+  const [showDraftEmail, setShowDraftEmail] = useState(false);
+  const products = initiative.products || [];
+
+  return (
+    <>
+      {showDraftEmail && (
+        <DraftEmailModal
+          target={{
+            operator_name: initiative.distributor_name,
+            manufacturer_name: initiative.manufacturer_name,
+            rep_name: initiative.rep_name,
+          }}
+          contact={initiative.contact_name ? {
+            first_name: initiative.contact_name.split(' ')[0],
+            last_name: initiative.contact_name.split(' ').slice(1).join(' '),
+            email: null,
+          } : null}
+          clients={[{ opp_products: products.map(p => ({ product_name: p.product_name })) }]}
+          onClose={() => setShowDraftEmail(false)}
+        />
+      )}
+      <div className="rounded-xl border border-blue-100 shadow-sm overflow-hidden">
+        <div className="px-5 py-3 border-b bg-blue-50 border-blue-100">
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-gray-900">{initiative.distributor_name}</span>
+            <span className="text-xs font-medium text-blue-600 bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full">
+              Distributor
+            </span>
+          </div>
+          {initiative.contact_name && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-4 text-xs text-gray-500">
+              <span className="font-medium text-gray-700">
+                {initiative.contact_name}
+                {initiative.contact_title && <span className="font-normal text-gray-400"> · {initiative.contact_title}</span>}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="p-4 bg-white">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <span className="text-sm font-semibold text-gray-900">{initiative.manufacturer_name}</span>
+              {initiative.due_date && (
+                <span className="ml-2 text-xs text-gray-400">
+                  Due {new Date(initiative.due_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </span>
+              )}
+              {initiative.notes && <p className="text-xs text-gray-400 mt-0.5">{initiative.notes}</p>}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button onClick={() => setShowDraftEmail(true)}
+                className="text-xs px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 font-medium transition-colors">
+                ✉ Draft Email
+              </button>
+              <button onClick={() => onDelete(initiative.id)}
+                className="text-gray-300 hover:text-red-400 text-xl leading-none">×</button>
+            </div>
+          </div>
+          {products.length > 0 && (
+            <div className="border border-gray-100 rounded-xl overflow-hidden">
+              <div className="grid grid-cols-[1fr_80px_120px] text-xs font-medium text-gray-400 bg-gray-50 px-3 py-2 gap-2">
+                <span>Product</span>
+                <span className="text-right">Target Vol.</span>
+                <span className="text-center">Stage</span>
+              </div>
+              {products.map(p => (
+                <div key={p.id} className="grid grid-cols-[1fr_80px_120px] items-center px-3 py-1.5 gap-2 border-t border-gray-50">
+                  <span className="text-xs text-gray-700">{p.product_name}</span>
+                  <span className="text-xs text-gray-400 text-right">{p.target_volume ?? '—'}</span>
+                  <div className="flex justify-center">
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STAGE_COLORS[p.stage] || STAGE_COLORS.planning}`}>
+                      {STAGES.find(s => s.value === p.stage)?.label || p.stage}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function OperatorTargets() {
   const { manufacturerId } = useParams();
@@ -906,6 +992,7 @@ export default function OperatorTargets() {
   const [distributors, setDistributors]   = useState([]);
   const [allProducts, setAllProducts]     = useState([]);
   const [targets, setTargets]             = useState([]);
+  const [distInitiatives, setDistInitiatives] = useState([]);
   const [loading, setLoading]             = useState(true);
   const [showNewForm, setShowNewForm]     = useState(false);
 
@@ -937,8 +1024,13 @@ export default function OperatorTargets() {
     if (manufacturerId) params.manufacturer_id = manufacturerId;
     if (!isManager) params.user_id = currentUser.id;
     else if (selectedUserId) params.user_id = selectedUserId;
-    api.getOperatorTargets(params)
-      .then(setTargets)
+    const fetches = [api.getOperatorTargets(params)];
+    if (!manufacturerId) fetches.push(api.getDistributorInitiatives(params));
+    Promise.all(fetches)
+      .then(([opTargets, distInits = []]) => {
+        setTargets(opTargets);
+        setDistInitiatives(distInits);
+      })
       .finally(() => setLoading(false));
   }, [year, quarter, selectedUserId, currentUser, isManager, manufacturerId]);
 
@@ -1010,10 +1102,10 @@ export default function OperatorTargets() {
         />
       )}
 
-      {/* Operator groups */}
+      {/* All initiatives (operator groups + distributor initiatives) */}
       {loading ? (
         <div className="text-center text-gray-400 text-sm py-12">Loading…</div>
-      ) : groups.length === 0 ? (
+      ) : groups.length === 0 && distInitiatives.length === 0 ? (
         <div className="text-center py-12 text-gray-400 border-2 border-dashed border-gray-100 rounded-xl">
           <p className="font-medium text-gray-500">No initiatives for this period</p>
           <p className="text-sm mt-1">Click "Add Initiative" above to create the first one.</p>
@@ -1033,6 +1125,17 @@ export default function OperatorTargets() {
               onRefresh={loadTargets}
               accounts={accounts}
               contacts={contacts}
+            />
+          ))}
+          {distInitiatives.map(di => (
+            <DistInitGroup
+              key={`dist-${di.id}`}
+              initiative={di}
+              onDelete={async (id) => {
+                if (!confirm('Delete this distributor initiative?')) return;
+                await api.deleteDistributorInitiative(id);
+                loadTargets();
+              }}
             />
           ))}
         </div>
