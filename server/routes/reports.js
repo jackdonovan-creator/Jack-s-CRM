@@ -574,4 +574,343 @@ Be concrete and specific. Use the account name, product names, and real data fro
   res.send(buffer);
 });
 
+// ── Manufacturer PPTX Report ─────────────────────────────────────────────────
+
+function sampleMfrInsights(mfr, opps, campaigns, tradeShows) {
+  const wonOpps    = opps.filter(o => o.stage === 'won');
+  const activeOpps = opps.filter(o => o.stage === 'in_process');
+  const totalCases = opps.reduce((s, o) => s + (Number(o.annual_cases) || 0), 0);
+  return {
+    executive_summary: `${mfr.name} has ${opps.length} pipeline opportunit${opps.length !== 1 ? 'ies' : 'y'}${wonOpps.length ? `, including ${wonOpps.length} won` : ''}. ${campaigns.length} email campaign${campaigns.length !== 1 ? 's' : ''} and ${tradeShows.length} trade show${tradeShows.length !== 1 ? 's' : ''} were executed. Add ANTHROPIC_API_KEY for AI-generated insights.`,
+    pipeline_health: wonOpps.length > activeOpps.length ? 'Strong' : activeOpps.length > 0 ? 'Growing' : 'Needs Attention',
+    recent_highlights: [
+      wonOpps.length ? `${wonOpps.length} won deal${wonOpps.length > 1 ? 's' : ''} — ${totalCases.toLocaleString()} total cases/yr` : 'No won deals yet in this period',
+      campaigns.length ? `${campaigns.length} email campaign${campaigns.length > 1 ? 's' : ''} executed` : 'No campaigns in this period',
+      tradeShows.length ? `${tradeShows.length} trade show${tradeShows.length > 1 ? 's' : ''} participated` : 'No trade shows in this period',
+      activeOpps.length ? `${activeOpps.length} in-process opportunit${activeOpps.length > 1 ? 'ies' : 'y'} in pipeline` : 'No active opportunities',
+    ],
+    pipeline_analysis: `${opps.length} total opportunities representing ~${totalCases.toLocaleString()} annual cases. ${wonOpps.length ? `${wonOpps.length} won.` : ''} ${activeOpps.length ? `${activeOpps.length} in progress.` : ''} ⚠ Sample data — add ANTHROPIC_API_KEY for real analysis.`,
+    recommended_next_steps: [
+      'Review in-process opportunities and set follow-up dates',
+      'Schedule distributor presentations for key product lines',
+      'Plan next operator-focused campaign',
+      'Update pipeline forecasts with latest close date estimates',
+    ],
+    talking_points: [
+      'Q2 product line updates and new SKUs',
+      'Operator success stories and case studies',
+      'Pricing and promotional calendar review',
+    ],
+  };
+}
+
+function buildManufacturerPptx(mfr, summary, products, opps, campaigns, tradeShows, ins, period, preparedBy) {
+  const prs = new PptxGenJS();
+  const NAVY = '1E3A5F', BLUE = '2563EB', WHITE = 'FFFFFF', DARK = '111827',
+        MID   = '374151', GRAY = '6B7280', LGRAY = 'F3F4F6',
+        GREEN = '059669', AMBER = 'D97706';
+
+  const HEALTH_COLOR = { Strong: GREEN, Growing: BLUE, 'Needs Attention': AMBER, 'At Risk': 'DC2626' };
+  const STAGE_COLOR  = { won: GREEN, in_process: BLUE, planning: AMBER, lost: 'DC2626' };
+
+  // ── Slide 1: Cover ──────────────────────────────────────────────────────────
+  const cover = prs.addSlide();
+  cover.background = { color: NAVY };
+  cover.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 0.12, h: '100%', fill: { color: BLUE } });
+  cover.addText('MANUFACTURER CLIENT REPORT', {
+    x: 0.5, y: 1.8, w: 9, h: 0.45, fontSize: 11, bold: true, color: '93C5FD', charSpacing: 3,
+  });
+  cover.addText(mfr.name, {
+    x: 0.5, y: 2.3, w: 9, h: 1.4, fontSize: 46, bold: true, color: WHITE, fontFace: 'Calibri',
+  });
+  const periodLabel = period && period !== 'all' ? period : 'All Time';
+  cover.addText(`Activity Report — ${periodLabel}`, {
+    x: 0.5, y: 3.75, w: 9, h: 0.45, fontSize: 16, color: '93C5FD',
+  });
+  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  cover.addText(`${today}${preparedBy ? '  ·  Prepared by ' + preparedBy : ''}`, {
+    x: 0.5, y: 6.85, w: 9, h: 0.35, fontSize: 9.5, color: '93C5FD',
+  });
+
+  // ── Slide 2: Summary Overview ───────────────────────────────────────────────
+  const ov = prs.addSlide();
+  ov.background = { color: WHITE };
+  ov.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.78, fill: { color: BLUE } });
+  ov.addText('ACTIVITY OVERVIEW', { x: 0.4, y: 0.15, w: 9.2, h: 0.48, fontSize: 15, bold: true, color: WHITE });
+
+  const stats = [
+    { label: 'Opportunities', value: opps.length, sub: `${opps.filter(o => o.stage === 'won').length} won` },
+    { label: 'Email Campaigns', value: summary.total_campaigns, sub: `${summary.total_campaign_recipients} recipients` },
+    { label: 'Trade Shows', value: summary.total_trade_shows, sub: `${summary.total_trade_show_attendees} attendees` },
+    { label: 'Operators Reached', value: summary.unique_operators_reached, sub: '' },
+    { label: 'Products in Line', value: summary.products_in_line, sub: '' },
+  ];
+  stats.forEach((s, i) => {
+    const x = 0.4 + i * 1.88;
+    ov.addShape(prs.ShapeType.roundRect, { x, y: 1.0, w: 1.78, h: 1.2, fill: { color: LGRAY }, line: { type: 'none' }, rectRadius: 0.1 });
+    ov.addText(String(s.value), { x, y: 1.1, w: 1.78, h: 0.55, fontSize: 28, bold: true, color: NAVY, align: 'center' });
+    ov.addText(s.label, { x, y: 1.65, w: 1.78, h: 0.3, fontSize: 8, color: GRAY, align: 'center' });
+    if (s.sub) ov.addText(s.sub, { x, y: 1.95, w: 1.78, h: 0.2, fontSize: 7.5, color: BLUE, align: 'center' });
+  });
+
+  const health = ins.pipeline_health || 'Growing';
+  ov.addShape(prs.ShapeType.roundRect, {
+    x: 0.4, y: 2.45, w: 2.2, h: 0.38, fill: { color: HEALTH_COLOR[health] || BLUE }, line: { type: 'none' }, rectRadius: 0.07,
+  });
+  ov.addText(`● ${health}`, {
+    x: 0.4, y: 2.45, w: 2.2, h: 0.38, fontSize: 11, bold: true, color: WHITE, align: 'center', valign: 'middle',
+  });
+  ov.addText('Pipeline Health', { x: 2.75, y: 2.5, w: 2.5, h: 0.3, fontSize: 8, color: GRAY });
+
+  ov.addText('Executive Summary', { x: 0.4, y: 3.1, w: 9.2, h: 0.35, fontSize: 11, bold: true, color: NAVY });
+  ov.addText(ins.executive_summary || '', {
+    x: 0.4, y: 3.5, w: 9.2, h: 1.6, fontSize: 10, color: MID, wrap: true, valign: 'top',
+  });
+
+  if (products.length > 0) {
+    ov.addText('Product Line', { x: 0.4, y: 5.2, w: 9.2, h: 0.3, fontSize: 9.5, bold: true, color: NAVY });
+    ov.addText(products.slice(0, 12).map(p => p.name).join('  ·  '), {
+      x: 0.4, y: 5.55, w: 9.2, h: 1.1, fontSize: 8.5, color: GRAY, wrap: true,
+    });
+  }
+
+  // ── Slide 3: Pipeline ───────────────────────────────────────────────────────
+  const pip = prs.addSlide();
+  pip.background = { color: WHITE };
+  pip.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.78, fill: { color: BLUE } });
+  pip.addText('PIPELINE OPPORTUNITIES', { x: 0.4, y: 0.15, w: 9.2, h: 0.48, fontSize: 15, bold: true, color: WHITE });
+
+  if (opps.length === 0) {
+    pip.addText('No opportunities on record.', { x: 0.4, y: 1.5, w: 9, h: 0.5, fontSize: 12, color: GRAY });
+  } else {
+    const hdr = [[
+      { text: 'Title',      options: { bold: true, fontSize: 8.5, color: WHITE, fill: MID } },
+      { text: 'Account',    options: { bold: true, fontSize: 8.5, color: WHITE, fill: MID } },
+      { text: 'Stage',      options: { bold: true, fontSize: 8.5, color: WHITE, fill: MID } },
+      { text: 'Cases / yr', options: { bold: true, fontSize: 8.5, color: WHITE, fill: MID, align: 'right' } },
+      { text: 'Close Date', options: { bold: true, fontSize: 8.5, color: WHITE, fill: MID } },
+    ]];
+    const rows = opps.slice(0, 8).map(o => [
+      { text: o.title || '—',                          options: { fontSize: 8, color: DARK } },
+      { text: o.account_name || '—',                   options: { fontSize: 8, color: MID } },
+      { text: (o.stage || '').replace(/_/g, ' '),       options: { fontSize: 8, bold: true, color: STAGE_COLOR[o.stage] || GRAY } },
+      { text: o.annual_cases ? Number(o.annual_cases).toLocaleString() : '—', options: { fontSize: 8, color: MID, align: 'right' } },
+      { text: o.expected_close_date || '—',             options: { fontSize: 8, color: MID } },
+    ]);
+    pip.addTable([...hdr, ...rows], {
+      x: 0.4, y: 1.0, w: 9.2, colW: [2.8, 2.2, 1.15, 1.1, 1.95],
+      rowH: 0.38, border: { color: 'E5E7EB', pt: 0.5 }, valign: 'middle',
+    });
+    if (ins.pipeline_analysis) {
+      const yNote = 1.0 + 0.42 + Math.min(opps.length, 8) * 0.38 + 0.25;
+      pip.addShape(prs.ShapeType.rect, { x: 0.4, y: yNote, w: 0.06, h: 0.75, fill: { color: BLUE } });
+      pip.addText(ins.pipeline_analysis, {
+        x: 0.62, y: yNote, w: 9.0, h: 0.75, fontSize: 9, color: MID, italic: true, wrap: true, valign: 'top',
+      });
+    }
+  }
+
+  // ── Slide 4: Campaigns & Trade Shows ───────────────────────────────────────
+  const actSlide = prs.addSlide();
+  actSlide.background = { color: WHITE };
+  actSlide.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.78, fill: { color: NAVY } });
+  actSlide.addText('CAMPAIGNS & TRADE SHOWS', { x: 0.4, y: 0.15, w: 9.2, h: 0.48, fontSize: 15, bold: true, color: WHITE });
+
+  let yPos = 1.0;
+  if (campaigns.length > 0) {
+    actSlide.addText('Email Campaigns', { x: 0.4, y: yPos, w: 9.2, h: 0.3, fontSize: 10, bold: true, color: NAVY });
+    yPos += 0.35;
+    const campHdr = [[
+      { text: 'Campaign Name', options: { bold: true, fontSize: 8, color: WHITE, fill: MID } },
+      { text: 'Status',        options: { bold: true, fontSize: 8, color: WHITE, fill: MID } },
+      { text: 'Recipients',    options: { bold: true, fontSize: 8, color: WHITE, fill: MID, align: 'right' } },
+      { text: 'Sent Date',     options: { bold: true, fontSize: 8, color: WHITE, fill: MID } },
+    ]];
+    const campRows = campaigns.slice(0, 4).map(c => [
+      { text: c.name || '—', options: { fontSize: 8, color: DARK } },
+      { text: c.status || '—', options: { fontSize: 8, color: c.status === 'sent' ? GREEN : GRAY } },
+      { text: String(c.recipient_count || 0), options: { fontSize: 8, color: MID, align: 'right' } },
+      { text: c.sent_date || '—', options: { fontSize: 8, color: MID } },
+    ]);
+    actSlide.addTable([...campHdr, ...campRows], {
+      x: 0.4, y: yPos, w: 9.2, colW: [4.0, 1.5, 1.5, 2.2],
+      rowH: 0.36, border: { color: 'E5E7EB', pt: 0.5 }, valign: 'middle',
+    });
+    yPos += 0.4 + campRows.length * 0.36 + 0.4;
+  }
+
+  if (tradeShows.length > 0) {
+    actSlide.addText('Trade Shows', { x: 0.4, y: yPos, w: 9.2, h: 0.3, fontSize: 10, bold: true, color: NAVY });
+    yPos += 0.35;
+    const tsHdr = [[
+      { text: 'Show Name',   options: { bold: true, fontSize: 8, color: WHITE, fill: MID } },
+      { text: 'Date',        options: { bold: true, fontSize: 8, color: WHITE, fill: MID } },
+      { text: 'Distributor', options: { bold: true, fontSize: 8, color: WHITE, fill: MID } },
+      { text: 'Attendees',   options: { bold: true, fontSize: 8, color: WHITE, fill: MID, align: 'right' } },
+    ]];
+    const tsRows = tradeShows.slice(0, 4).map(ts => [
+      { text: ts.name || '—', options: { fontSize: 8, color: DARK } },
+      { text: ts.show_date || '—', options: { fontSize: 8, color: MID } },
+      { text: ts.distributor_name || '—', options: { fontSize: 8, color: MID } },
+      { text: String(ts.attendee_count || 0), options: { fontSize: 8, color: MID, align: 'right' } },
+    ]);
+    actSlide.addTable([...tsHdr, ...tsRows], {
+      x: 0.4, y: yPos, w: 9.2, colW: [3.5, 1.5, 2.5, 1.7],
+      rowH: 0.36, border: { color: 'E5E7EB', pt: 0.5 }, valign: 'middle',
+    });
+  }
+
+  if (campaigns.length === 0 && tradeShows.length === 0) {
+    actSlide.addText('No campaigns or trade shows on record.', { x: 0.4, y: 1.5, w: 9, h: 0.5, fontSize: 12, color: GRAY });
+  }
+
+  // ── Slide 5: Insights & Next Steps ─────────────────────────────────────────
+  const ins5 = prs.addSlide();
+  ins5.background = { color: WHITE };
+  ins5.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.78, fill: { color: NAVY } });
+  ins5.addText('INSIGHTS & NEXT STEPS', { x: 0.4, y: 0.15, w: 9.2, h: 0.48, fontSize: 15, bold: true, color: WHITE });
+
+  ins5.addText('Key Highlights', { x: 0.4, y: 1.0, w: 4.5, h: 0.4, fontSize: 11, bold: true, color: NAVY });
+  (ins.recent_highlights || []).slice(0, 4).forEach((hl, i) => {
+    ins5.addShape(prs.ShapeType.ellipse, { x: 0.4, y: 1.56 + i * 0.85, w: 0.16, h: 0.16, fill: { color: BLUE } });
+    ins5.addText(hl, { x: 0.7, y: 1.5 + i * 0.85, w: 4.1, h: 0.5, fontSize: 9.5, color: MID, wrap: true });
+  });
+
+  ins5.addText('Recommended Next Steps', { x: 5.3, y: 1.0, w: 4.3, h: 0.4, fontSize: 11, bold: true, color: NAVY });
+  (ins.recommended_next_steps || []).slice(0, 4).forEach((step, i) => {
+    ins5.addShape(prs.ShapeType.ellipse, { x: 5.3, y: 1.56 + i * 0.85, w: 0.3, h: 0.3, fill: { color: NAVY } });
+    ins5.addText(String(i + 1), { x: 5.3, y: 1.56 + i * 0.85, w: 0.3, h: 0.3, fontSize: 9, bold: true, color: WHITE, align: 'center', valign: 'middle' });
+    ins5.addText(step, { x: 5.72, y: 1.5 + i * 0.85, w: 3.88, h: 0.5, fontSize: 9.5, color: MID, wrap: true });
+  });
+
+  if (ins.talking_points?.length) {
+    ins5.addShape(prs.ShapeType.rect, { x: 0, y: 6.2, w: 10, h: 1.3, fill: { color: LGRAY } });
+    ins5.addText('Talking Points for Next Meeting', { x: 0.4, y: 6.3, w: 9.2, h: 0.35, fontSize: 9, bold: true, color: NAVY });
+    ins5.addText(ins.talking_points.join('  ·  '), { x: 0.4, y: 6.65, w: 9.2, h: 0.65, fontSize: 8.5, color: MID, wrap: true });
+  }
+
+  return prs;
+}
+
+// POST /api/reports/manufacturer/:id/pptx
+router.post('/manufacturer/:id/pptx', async (req, res) => {
+  const { prepared_by, period } = req.body;
+  const mfrId = req.params.id;
+
+  const manufacturer = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(mfrId);
+  if (!manufacturer) return res.status(404).json({ error: 'Manufacturer not found' });
+
+  const products = db.prepare(
+    'SELECT * FROM products WHERE manufacturer_id = ? AND active = 1 ORDER BY category, name'
+  ).all(mfrId);
+
+  let oppQuery = `
+    SELECT DISTINCT o.*, a.name as account_name, GROUP_CONCAT(DISTINCT p.name) as products
+    FROM opportunities o
+    JOIN opportunity_products op ON op.opportunity_id = o.id
+    JOIN products p ON p.id = op.product_id AND p.manufacturer_id = ?
+    LEFT JOIN accounts a ON a.id = o.account_id
+    WHERE 1=1
+  `;
+  const oppParams = [mfrId];
+  if (period) {
+    if (/^\d{4}$/.test(period)) { oppQuery += ` AND (o.stage = 'planning' OR strftime('%Y', o.expected_close_date) = ?)`; oppParams.push(period); }
+    else if (/^\d{4}-\d{2}$/.test(period)) { oppQuery += ` AND (o.stage = 'planning' OR strftime('%Y-%m', o.expected_close_date) = ?)`; oppParams.push(period); }
+  }
+  oppQuery += ` GROUP BY o.id ORDER BY CASE o.stage WHEN 'planning' THEN 1 WHEN 'in_process' THEN 2 WHEN 'won' THEN 3 WHEN 'lost' THEN 4 END, o.expected_close_date ASC`;
+  const opps = db.prepare(oppQuery).all(...oppParams);
+
+  let campQuery = `SELECT c.*, COUNT(cr.id) as recipient_count FROM campaigns c LEFT JOIN campaign_recipients cr ON cr.campaign_id = c.id WHERE c.manufacturer_id = ?`;
+  const campParams = [mfrId];
+  if (period) {
+    if (/^\d{4}$/.test(period)) { campQuery += ` AND (c.sent_date IS NULL OR strftime('%Y', c.sent_date) = ?)`; campParams.push(period); }
+    else if (/^\d{4}-\d{2}$/.test(period)) { campQuery += ` AND (c.sent_date IS NULL OR strftime('%Y-%m', c.sent_date) = ?)`; campParams.push(period); }
+  }
+  campQuery += ` GROUP BY c.id ORDER BY c.created_at DESC`;
+  const campaigns = db.prepare(campQuery).all(...campParams);
+
+  let tsQuery = `
+    SELECT DISTINCT ts.*, d.name as distributor_name,
+      COUNT(DISTINCT tsa.id) as attendee_count,
+      GROUP_CONCAT(DISTINCT p.name) as products_shown
+    FROM trade_shows ts
+    JOIN trade_show_products tsp ON tsp.trade_show_id = ts.id
+    LEFT JOIN products p ON p.id = tsp.product_id
+    LEFT JOIN distributors d ON d.id = ts.distributor_id
+    LEFT JOIN trade_show_attendees tsa ON tsa.trade_show_id = ts.id
+    WHERE (tsp.manufacturer_id = ? OR p.manufacturer_id = ?)
+  `;
+  const tsParams = [mfrId, mfrId];
+  if (period) {
+    if (/^\d{4}$/.test(period)) { tsQuery += ` AND strftime('%Y', ts.show_date) = ?`; tsParams.push(period); }
+    else if (/^\d{4}-\d{2}$/.test(period)) { tsQuery += ` AND strftime('%Y-%m', ts.show_date) = ?`; tsParams.push(period); }
+  }
+  tsQuery += ` GROUP BY ts.id ORDER BY ts.show_date DESC`;
+  const tradeShows = db.prepare(tsQuery).all(...tsParams);
+
+  const summary = {
+    total_campaigns: campaigns.length,
+    total_campaign_recipients: campaigns.reduce((s, c) => s + (c.recipient_count || 0), 0),
+    total_trade_shows: tradeShows.length,
+    total_trade_show_attendees: tradeShows.reduce((s, ts) => s + (ts.attendee_count || 0), 0),
+    unique_operators_reached: [...new Set(opps.filter(o => o.account_name).map(o => o.account_name))].length,
+    products_in_line: products.length,
+  };
+
+  const lines = [
+    `MANUFACTURER: ${manufacturer.name}`,
+    `PERIOD: ${period || 'All Time'}`,
+    `PRODUCTS (${products.length}): ${products.map(p => p.name).join(', ')}`,
+    '',
+    `OPPORTUNITIES (${opps.length}):`,
+    ...opps.map(o => `• ${o.title} | Account: ${o.account_name || '?'} | Stage: ${o.stage} | ${o.annual_cases ? o.annual_cases + ' cs/yr' : ''} | Close: ${o.expected_close_date || '?'}`),
+    '',
+    `EMAIL CAMPAIGNS (${campaigns.length}):`,
+    ...campaigns.map(c => `• ${c.name} | Status: ${c.status} | ${c.recipient_count} recipients${c.sent_date ? ' | Sent: ' + c.sent_date : ''}`),
+    '',
+    `TRADE SHOWS (${tradeShows.length}):`,
+    ...tradeShows.map(ts => `• ${ts.name} | ${ts.show_date || '?'} | ${ts.distributor_name || ''} | ${ts.attendee_count} attendees`),
+  ];
+
+  let insights;
+  if (!process.env.ANTHROPIC_API_KEY) {
+    insights = sampleMfrInsights(manufacturer, opps, campaigns, tradeShows);
+  } else {
+    try {
+      const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+      const stream = anthropic.messages.stream({
+        model: 'claude-opus-4-6',
+        max_tokens: 4000,
+        thinking: { type: 'adaptive' },
+        system: `You are a senior foodservice sales analyst preparing a manufacturer activity brief for a PowerPoint presentation. Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
+{
+  "executive_summary": "2-3 sentence overview of the manufacturer's activity and pipeline status",
+  "pipeline_health": "Strong|Growing|Needs Attention|At Risk",
+  "recent_highlights": ["3-4 concise bullet strings about wins, campaigns, trade shows, or key facts"],
+  "pipeline_analysis": "2-3 sentences analyzing the opportunity pipeline",
+  "recommended_next_steps": ["4 actionable next steps as strings"],
+  "talking_points": ["3 specific talking points for the next manufacturer review meeting"]
+}
+Be concrete and specific. Use the manufacturer name, product names, and real data from the context.`,
+        messages: [{ role: 'user', content: lines.join('\n') }],
+      });
+      const msg = await stream.finalMessage();
+      const raw = msg.content.find(b => b.type === 'text')?.text || '{}';
+      insights = JSON.parse(raw.replace(/```json\s*|\s*```/g, '').trim());
+    } catch (err) {
+      console.error('Claude API error for manufacturer report:', err.message);
+      insights = sampleMfrInsights(manufacturer, opps, campaigns, tradeShows);
+    }
+  }
+
+  const pptx = buildManufacturerPptx(manufacturer, summary, products, opps, campaigns, tradeShows, insights, period || 'all', prepared_by);
+  const buffer = await pptx.write({ outputType: 'nodebuffer' });
+  const safeName = manufacturer.name.replace(/[^a-z0-9]/gi, '_').replace(/_+/g, '_');
+  const filename = `${safeName}_Client_Report_${new Date().toISOString().slice(0, 10)}.pptx`;
+
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(buffer);
+});
+
 module.exports = router;

@@ -29,6 +29,8 @@ export default function Reports() {
   const [period, setPeriod] = useState('2026');
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [reportError, setReportError] = useState('');
 
   // Simple inline edit state for campaigns & trade shows
   const [editKey, setEditKey] = useState(null);
@@ -53,6 +55,26 @@ export default function Reports() {
   }, []);
 
   useEffect(() => { if (selectedMfr) loadReport(); }, [selectedMfr, period]);
+
+  async function handleGenerateReport() {
+    if (!selectedMfr) return;
+    setGeneratingReport(true);
+    setReportError('');
+    try {
+      const blob = await api.generateManufacturerReport(selectedMfr, period || undefined, '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const mfrName = manufacturers.find(m => String(m.id) === selectedMfr)?.name || 'Report';
+      a.href = url;
+      a.download = `${mfrName.replace(/[^a-z0-9]/gi, '_')}_Client_Report_${new Date().toISOString().slice(0, 10)}.pptx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setReportError(e.message);
+    } finally {
+      setGeneratingReport(false);
+    }
+  }
 
   async function loadReport() {
     setLoading(true);
@@ -165,9 +187,22 @@ export default function Reports() {
           <h1 className="text-2xl font-bold text-gray-900">Client Reports</h1>
           <p className="text-sm text-gray-500 mt-1">Pipeline, campaign & trade show summary by manufacturer</p>
         </div>
-        {report && (
-          <button onClick={() => window.print()} className="btn-secondary">🖨️ Print / Export</button>
-        )}
+        <div className="flex items-center gap-2">
+          {report && (
+            <button
+              onClick={handleGenerateReport}
+              disabled={generatingReport}
+              className="btn-primary disabled:opacity-60"
+              title="Generate PowerPoint client report using Claude AI"
+            >
+              {generatingReport ? '⏳ Generating…' : '📊 Claude Report'}
+            </button>
+          )}
+          {report && (
+            <button onClick={() => window.print()} className="btn-secondary">🖨️ Print / Export</button>
+          )}
+        </div>
+        {reportError && <p className="text-sm text-red-500 mt-1">{reportError}</p>}
       </div>
 
       <div className="flex gap-3 mb-6">

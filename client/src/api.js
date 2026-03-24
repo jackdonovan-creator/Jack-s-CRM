@@ -119,6 +119,15 @@ export const api = {
 
   // Reports
   getManufacturerReport: (id, params = {}) => request(`/reports/manufacturer/${id}?${new URLSearchParams(params)}`),
+  generateManufacturerReport: async (id, period, preparedBy) => {
+    const res = await fetch(`${BASE}/reports/manufacturer/${id}/pptx`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ period, prepared_by: preparedBy }),
+    });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || 'Report generation failed'); }
+    return res.blob();
+  },
 
   // Users
   getUsers: () => request('/users'),
