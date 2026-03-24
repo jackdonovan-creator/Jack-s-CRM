@@ -560,12 +560,10 @@ router.get('/ceo/detail', (req, res) => {
           a.id, a.activity_date, a.type, a.notes,
           acc.name  AS account_name,
           c.first_name || ' ' || c.last_name AS contact_name,
-          u.name    AS rep_name,
-          GROUP_CONCAT(m.name, ', ') AS manufacturers
+          GROUP_CONCAT(DISTINCT m.name) AS manufacturers
         FROM activities a
         LEFT JOIN accounts      acc ON acc.id = a.account_id
         LEFT JOIN contacts      c   ON c.id   = a.contact_id
-        LEFT JOIN users         u   ON u.id   = a.user_id
         LEFT JOIN activity_products ap ON ap.activity_id = a.id
         LEFT JOIN products      p   ON p.id   = ap.product_id
         LEFT JOIN manufacturers m   ON m.id   = p.manufacturer_id
@@ -577,23 +575,27 @@ router.get('/ceo/detail', (req, res) => {
     }
 
     if (type === 'cases_sold') {
+      // One row per SKU (opportunity_product), only won deals with quantity > 0
       const rows = db.prepare(`
         SELECT
-          o.id, o.title, o.expected_close_date,
-          o.annual_cases,
-          acc.name AS account_name,
-          c.first_name || ' ' || c.last_name AS contact_name,
-          GROUP_CONCAT(p.name, ', ') AS products,
-          GROUP_CONCAT(oc.client_name, ', ') AS clients
-        FROM opportunities o
-        LEFT JOIN accounts  acc ON acc.id = o.account_id
-        LEFT JOIN contacts  c   ON c.id   = o.contact_id
-        LEFT JOIN opportunity_products op ON op.opportunity_id = o.id
-        LEFT JOIN products  p   ON p.id   = op.product_id
-        LEFT JOIN opportunity_clients oc ON oc.opportunity_id = o.id
-        WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
-        GROUP BY o.id
-        ORDER BY o.expected_close_date DESC
+          op.id,
+          acc.name  AS account_name,
+          (
+            SELECT u.name FROM operator_call_target_clients octc
+            JOIN operator_call_targets oct ON oct.id = octc.target_id
+            JOIN users u ON u.id = oct.user_id
+            WHERE octc.opportunity_id = o.id LIMIT 1
+          ) AS rep_name,
+          m.name    AS client_name,
+          p.name    AS sku,
+          op.quantity AS annual_volume
+        FROM opportunity_products op
+        JOIN opportunities o  ON o.id  = op.opportunity_id
+        JOIN products p       ON p.id  = op.product_id
+        LEFT JOIN manufacturers m   ON m.id  = p.manufacturer_id
+        LEFT JOIN accounts      acc ON acc.id = o.account_id
+        WHERE o.stage = 'won' AND op.quantity > 0 AND ${dateCond('o.expected_close_date')}
+        ORDER BY o.expected_close_date DESC, acc.name, m.name, p.name
       `).all();
       return res.json({ type, rows });
     }
