@@ -878,8 +878,9 @@ const insertUser = db.prepare(`
 `);
 // [name, role, email, title]
 const userData = [
-  ['Bill Henry',       'ceo',     'bill.henry@jackscrm.com',       'Chief Executive Officer'],
-  ['Bob Henderson',    'manager', 'bob.henderson@jackscrm.com',    'General Manager'],
+  ['Bill Henry',       'ceo',            'bill.henry@jackscrm.com',        'Chief Executive Officer'],
+  ['Sarah Mitchell',   'client_manager', 'sarah.mitchell.cm@jackscrm.com', 'Client Manager - KH & Tier 1'],
+  ['Bob Henderson',    'manager',        'bob.henderson@jackscrm.com',     'General Manager'],
   ['Mattie Johnson',   'rep',     'mattie.johnson@jackscrm.com',   'Sales Representative'],
   ['Carlos Rivera',    'rep',     'carlos.rivera@jackscrm.com',    'Sales Representative'],
   ['Priya Patel',      'rep',     'priya.patel@jackscrm.com',      'Sales Representative'],
@@ -896,7 +897,7 @@ const U = userData.map(([name, role, email, title]) => {
   return db.prepare('SELECT last_insert_rowid() as id').get().id;
 });
 const reps = U.slice(2); // exclude Bill (index 0) and Bob (index 1)
-console.log(`✓ ${U.length} users (1 ceo + 1 manager + 10 reps)`);
+console.log(`✓ ${U.length} users (1 ceo + 1 client_manager + 1 manager + 10 reps)`);
 
 // Assign manager + reps to Chicago Division
 const chicagoDivision = db.prepare("SELECT id FROM divisions WHERE name = 'Chicago Division' LIMIT 1").get();
