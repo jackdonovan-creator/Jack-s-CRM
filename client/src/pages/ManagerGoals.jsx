@@ -33,6 +33,18 @@ function buildGrid(rows) {
   return grid;
 }
 
+// Build CM targets lookup: { [mfr_id]: { name, tier, q1: N, q2: N, q3: N, q4: N } }
+function buildCmGrid(rows) {
+  const map = {};
+  for (const r of rows) {
+    if (!map[r.manufacturer_id]) {
+      map[r.manufacturer_id] = { name: r.manufacturer_name, tier: r.manufacturer_tier };
+    }
+    map[r.manufacturer_id][`q${r.quarter}`] = r.target_calls || 0;
+  }
+  return map;
+}
+
 // Sorted list of mfr ids from a grid (KH first, then tier asc, then alpha)
 function sortedMfrs(grid) {
   const tierOrder = { KH: 0, '1': 1, '2': 2, '3': 3 };
@@ -87,6 +99,8 @@ export default function ManagerGoals() {
   const [savedFlash, setSavedFlash] = useState(false);
   // initiative counts: { [mfr_id]: count }
   const [initiativeCounts, setInitiativeCounts] = useState({});
+  // CM targets: { [mfr_id]: { name, tier, q1: N, q2: N, q3: N, q4: N } }
+  const [cmGrid, setCmGrid] = useState({});
 
   const isTeamView = selectedRepId === TOTALS_TAB;
 
@@ -98,6 +112,13 @@ export default function ManagerGoals() {
       if (repList.length > 0) setSelectedRepId(repList[0].id);
     });
   }, []);
+
+  // Load CM targets whenever year changes
+  useEffect(() => {
+    api.getClientManagerTargets({ year }).then(rows => {
+      setCmGrid(buildCmGrid(rows));
+    }).catch(() => setCmGrid({}));
+  }, [year]);
 
   // Load targets + initiative counts when rep or year changes
   useEffect(() => {
@@ -164,6 +185,16 @@ export default function ManagerGoals() {
   const annualTotal = (field) =>
     QUARTERS.reduce((sum, q) => sum + colTotal(q, field), 0);
 
+  // CM target helpers
+  const cmAnnual = (mfrId) =>
+    QUARTERS.reduce((sum, q) => sum + (cmGrid[mfrId]?.[`q${q}`] ?? 0), 0);
+  const cmTotalForQ = (q) =>
+    Object.keys(cmGrid).reduce((sum, id) => sum + (cmGrid[id]?.[`q${q}`] ?? 0), 0);
+  const cmGrandTotal = () =>
+    QUARTERS.reduce((sum, q) => sum + cmTotalForQ(q), 0);
+
+  const cmMfrIds = Object.keys(cmGrid).map(Number).filter(id => cmGrid[id]);
+
   const selectedRep = reps.find(r => r.id === selectedRepId);
 
   return (
@@ -195,6 +226,91 @@ export default function ManagerGoals() {
           </select>
         </div>
       </div>
+
+      {/* ── Client Manager Goals Reference ────────────────────────────── */}
+      {cmMfrIds.length > 0 && (
+        <div className="mb-5 bg-indigo-50 border border-indigo-200 rounded-xl overflow-hidden shadow-sm">
+          <div className="px-4 py-3 border-b border-indigo-200 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-indigo-900">📌 Client Manager Goals — {year}</h2>
+              <p className="text-xs text-indigo-600 mt-0.5">
+                These targets flow down from the Client Manager. Distribute each quarterly goal across your reps below.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-auto text-sm border-collapse">
+              <thead>
+                <tr className="bg-indigo-100 border-b border-indigo-200">
+                  <th className="text-left px-4 py-2 text-xs font-semibold text-indigo-700 w-44">Manufacturer</th>
+                  <th className="px-3 py-2 text-xs font-semibold text-indigo-600 w-16 text-center">Tier</th>
+                  {QUARTERS.map(q => (
+                    <th key={q} className="px-4 py-2 text-center text-xs font-semibold text-indigo-700 border-l border-indigo-200">
+                      Q{q} Goal
+                    </th>
+                  ))}
+                  <th className="px-4 py-2 text-center text-xs font-semibold text-indigo-800 border-l border-indigo-300">
+                    Annual Goal
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {cmMfrIds
+                  .sort((a, b) => {
+                    const to = { KH: 0, '1': 1, '2': 2, '3': 3 };
+                    return (to[cmGrid[a]?.tier] ?? 9) - (to[cmGrid[b]?.tier] ?? 9);
+                  })
+                  .map(id => {
+                    const cm = cmGrid[id];
+                    const annual = cmAnnual(id);
+                    const assigned = annualCalls(id);
+                    const pct = annual > 0 ? Math.round((assigned / annual) * 100) : null;
+                    return (
+                      <tr key={id} className="border-b border-indigo-100 hover:bg-indigo-100/40">
+                        <td className="px-4 py-2 font-medium text-gray-900">
+                          {cm.tier === 'KH' && <span className="text-amber-500 mr-1">★</span>}
+                          {cm.name}
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${cm.tier === 'KH' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-green-100 text-green-800'}`}>
+                            {TIER_LABEL[cm.tier] || cm.tier}
+                          </span>
+                        </td>
+                        {QUARTERS.map(q => (
+                          <td key={q} className="px-4 py-2 text-center font-semibold text-indigo-700 tabular-nums border-l border-indigo-100">
+                            {cm[`q${q}`] > 0 ? cm[`q${q}`] : <span className="text-gray-300">—</span>}
+                          </td>
+                        ))}
+                        <td className="px-4 py-2 text-center border-l border-indigo-200">
+                          <div className="font-bold text-indigo-800 tabular-nums">{annual > 0 ? annual : '—'}</div>
+                          {annual > 0 && pct !== null && (
+                            <div className={`text-xs font-medium mt-0.5 ${pct >= 100 ? 'text-green-600' : pct >= 70 ? 'text-amber-600' : 'text-red-500'}`}>
+                              {pct}% assigned
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+              <tfoot>
+                <tr className="bg-indigo-100 border-t-2 border-indigo-300 font-semibold">
+                  <td className="px-4 py-2 text-indigo-800 text-xs uppercase tracking-wide">Total</td>
+                  <td></td>
+                  {QUARTERS.map(q => (
+                    <td key={q} className="px-4 py-2 text-center text-indigo-800 tabular-nums border-l border-indigo-200">
+                      {cmTotalForQ(q) > 0 ? cmTotalForQ(q) : '—'}
+                    </td>
+                  ))}
+                  <td className="px-4 py-2 text-center text-indigo-900 font-bold tabular-nums border-l border-indigo-300">
+                    {cmGrandTotal() > 0 ? cmGrandTotal() : '—'}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Rep Tabs */}
       <div className="flex items-center gap-1 mb-4 flex-wrap">
@@ -337,8 +453,19 @@ export default function ManagerGoals() {
                       </td>
                     ))}
                     {/* Annual totals (read-only) */}
-                    <td className="px-3 py-2 text-center border-l border-gray-200 font-semibold text-gray-700">
-                      {annualCalls(mfrId)}
+                    <td className="px-3 py-2 text-center border-l border-gray-200">
+                      <div className={`font-semibold tabular-nums ${
+                        cmGrid[mfrId] && cmAnnual(mfrId) > 0
+                          ? annualCalls(mfrId) >= cmAnnual(mfrId) ? 'text-green-700' : 'text-gray-700'
+                          : 'text-gray-700'
+                      }`}>
+                        {annualCalls(mfrId)}
+                      </div>
+                      {cmGrid[mfrId] && cmAnnual(mfrId) > 0 && (
+                        <div className="text-xs text-indigo-500 mt-0.5 tabular-nums">
+                          / {cmAnnual(mfrId)} goal
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -358,7 +485,14 @@ export default function ManagerGoals() {
                   </td>
                 ))}
                 <td className={`px-3 py-2 text-center border-l border-gray-300 ${isTeamView ? 'text-indigo-900 font-bold' : 'text-brand-800'}`}>
-                  {annualTotal('sales_calls')}
+                  <div>{annualTotal('sales_calls')}</div>
+                  {cmGrandTotal() > 0 && (
+                    <div className={`text-xs font-medium mt-0.5 ${
+                      annualTotal('sales_calls') >= cmGrandTotal() ? 'text-green-600' : 'text-indigo-500'
+                    }`}>
+                      / {cmGrandTotal()} goal
+                    </div>
+                  )}
                 </td>
               </tr>
             </tfoot>
