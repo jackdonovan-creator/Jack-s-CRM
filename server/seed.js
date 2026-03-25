@@ -891,6 +891,7 @@ const userData = [
   ['Derek Foster',     'rep',     'derek.foster@jackscrm.com',     'Sales Representative'],
   ['Tanya Nguyen',     'rep',     'tanya.nguyen@jackscrm.com',     'Sales Representative'],
   ['Ryan Kowalski',    'rep',     'ryan.kowalski@jackscrm.com',    'Sales Representative'],
+  ['Jack Donovan',     'rep',     'jack.donovan@gmail.com',         'Sales Representative'],
 ];
 const U = userData.map(([name, role, email, title]) => {
   insertUser.run(name, role, email, title);
