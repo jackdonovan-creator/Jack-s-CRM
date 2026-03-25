@@ -71,7 +71,8 @@ Your job is to extract opportunity information from this email and return ONLY v
   "products": [
     {
       "product_id": <numeric id from known products or null>,
-      "product_name": "product name as mentioned in the email"
+      "product_name": "product name as mentioned in the email",
+      "cases_per_week": <number of cases per week as an integer, or null if not mentioned>
     }
   ],
   "expected_close_date": "YYYY-MM-DD or null",
@@ -83,7 +84,8 @@ Rules:
 - For stage: use 'planning' if this is early interest or an intro; 'in_process' if they are evaluating or trialing; 'won' if a deal was closed; 'lost' if they declined.
 - Match account and contact names to known CRM records using fuzzy/partial matching. If the account appears in the known list, use its id.
 - If no products are mentioned, return an empty array.
-- title should be concise and descriptive.
+- For cases_per_week: extract any quantity mentioned (e.g. "25 cases/week", "10 cases a week", "5 cs/wk"). Convert to a weekly number if given differently (e.g. "100 cases/month" = 23).
+- title should be concise and descriptive. If cases/week is known, include it (e.g. 'Cream cheese at Acme Bistro – 25 cs/wk').
 - notes should capture the full context a rep would want to know.
 - Return only the JSON object, nothing else.`;
 
@@ -150,18 +152,28 @@ Rules:
       }
     }
 
+    // Compute annual_cases from products' cases_per_week
+    let totalCasesPerWeek = 0;
+    if (Array.isArray(parsed.products)) {
+      for (const p of parsed.products) {
+        if (p.cases_per_week) totalCasesPerWeek += parseInt(p.cases_per_week) || 0;
+      }
+    }
+    const annualCases = totalCasesPerWeek > 0 ? totalCasesPerWeek * 52 : null;
+
     // Create the opportunity
     const title = parsed.title || `Opportunity from forwarded email: ${subject}`;
     const oppResult = db.prepare(`
-      INSERT INTO opportunities (account_id, contact_id, title, stage, notes, expected_close_date, opening_date)
-      VALUES (?, ?, ?, ?, ?, ?, date('now'))
+      INSERT INTO opportunities (account_id, contact_id, title, stage, notes, expected_close_date, opening_date, annual_cases)
+      VALUES (?, ?, ?, ?, ?, ?, date('now'), ?)
     `).run(
       accountId,
       contactId || null,
       title,
       parsed.stage || 'planning',
       parsed.notes || '',
-      parsed.expected_close_date || null
+      parsed.expected_close_date || null,
+      annualCases
     );
 
     const opportunityId = oppResult.lastInsertRowid;
@@ -172,9 +184,10 @@ Rules:
       for (const p of parsed.products) {
         if (p.product_id) {
           try {
+            const qty = p.cases_per_week ? parseInt(p.cases_per_week) || 0 : 0;
             db.prepare(
-              'INSERT OR IGNORE INTO opportunity_products (opportunity_id, product_id) VALUES (?, ?)'
-            ).run(opportunityId, p.product_id);
+              'INSERT OR IGNORE INTO opportunity_products (opportunity_id, product_id, quantity) VALUES (?, ?, ?)'
+            ).run(opportunityId, p.product_id, qty);
           } catch (e) {
             console.warn(`[inbound-email] Could not link product ${p.product_id}:`, e.message);
           }
