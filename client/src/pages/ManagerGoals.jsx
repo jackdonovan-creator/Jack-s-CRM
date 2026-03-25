@@ -227,91 +227,6 @@ export default function ManagerGoals() {
         </div>
       </div>
 
-      {/* ── Client Manager Goals Reference ────────────────────────────── */}
-      {cmMfrIds.length > 0 && (
-        <div className="mb-5 bg-indigo-50 border border-indigo-200 rounded-xl overflow-hidden shadow-sm">
-          <div className="px-4 py-3 border-b border-indigo-200 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-indigo-900">📌 Client Manager Goals — {year}</h2>
-              <p className="text-xs text-indigo-600 mt-0.5">
-                These targets flow down from the Client Manager. Distribute each quarterly goal across your reps below.
-              </p>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-auto text-sm border-collapse">
-              <thead>
-                <tr className="bg-indigo-100 border-b border-indigo-200">
-                  <th className="text-left px-4 py-2 text-xs font-semibold text-indigo-700 w-44">Manufacturer</th>
-                  <th className="px-3 py-2 text-xs font-semibold text-indigo-600 w-16 text-center">Tier</th>
-                  {QUARTERS.map(q => (
-                    <th key={q} className="px-4 py-2 text-center text-xs font-semibold text-indigo-700 border-l border-indigo-200">
-                      Q{q} Goal
-                    </th>
-                  ))}
-                  <th className="px-4 py-2 text-center text-xs font-semibold text-indigo-800 border-l border-indigo-300">
-                    Annual Goal
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {cmMfrIds
-                  .sort((a, b) => {
-                    const to = { KH: 0, '1': 1, '2': 2, '3': 3 };
-                    return (to[cmGrid[a]?.tier] ?? 9) - (to[cmGrid[b]?.tier] ?? 9);
-                  })
-                  .map(id => {
-                    const cm = cmGrid[id];
-                    const annual = cmAnnual(id);
-                    const assigned = annualCalls(id);
-                    const pct = annual > 0 ? Math.round((assigned / annual) * 100) : null;
-                    return (
-                      <tr key={id} className="border-b border-indigo-100 hover:bg-indigo-100/40">
-                        <td className="px-4 py-2 font-medium text-gray-900">
-                          {cm.tier === 'KH' && <span className="text-amber-500 mr-1">★</span>}
-                          {cm.name}
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${cm.tier === 'KH' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-green-100 text-green-800'}`}>
-                            {TIER_LABEL[cm.tier] || cm.tier}
-                          </span>
-                        </td>
-                        {QUARTERS.map(q => (
-                          <td key={q} className="px-4 py-2 text-center font-semibold text-indigo-700 tabular-nums border-l border-indigo-100">
-                            {cm[`q${q}`] > 0 ? cm[`q${q}`] : <span className="text-gray-300">—</span>}
-                          </td>
-                        ))}
-                        <td className="px-4 py-2 text-center border-l border-indigo-200">
-                          <div className="font-bold text-indigo-800 tabular-nums">{annual > 0 ? annual : '—'}</div>
-                          {annual > 0 && pct !== null && (
-                            <div className={`text-xs font-medium mt-0.5 ${pct >= 100 ? 'text-green-600' : pct >= 70 ? 'text-amber-600' : 'text-red-500'}`}>
-                              {pct}% assigned
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-              <tfoot>
-                <tr className="bg-indigo-100 border-t-2 border-indigo-300 font-semibold">
-                  <td className="px-4 py-2 text-indigo-800 text-xs uppercase tracking-wide">Total</td>
-                  <td></td>
-                  {QUARTERS.map(q => (
-                    <td key={q} className="px-4 py-2 text-center text-indigo-800 tabular-nums border-l border-indigo-200">
-                      {cmTotalForQ(q) > 0 ? cmTotalForQ(q) : '—'}
-                    </td>
-                  ))}
-                  <td className="px-4 py-2 text-center text-indigo-900 font-bold tabular-nums border-l border-indigo-300">
-                    {cmGrandTotal() > 0 ? cmGrandTotal() : '—'}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      )}
-
       {/* Rep Tabs */}
       <div className="flex items-center gap-1 mb-4 flex-wrap">
         <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide mr-2">Rep:</span>
@@ -375,6 +290,15 @@ export default function ManagerGoals() {
                 <th colSpan={1} className="px-2 py-2 text-center font-semibold text-gray-500 border-l border-gray-300 bg-gray-200 text-xs">
                   Annual Total
                 </th>
+                {/* CM Goal columns */}
+                {QUARTERS.map(q => (
+                  <th key={`cm-q${q}-hdr`} className="px-2 py-2 text-center font-semibold text-indigo-700 border-l border-indigo-200 bg-indigo-50 text-xs">
+                    Q{q} Goal
+                  </th>
+                ))}
+                <th className="px-2 py-2 text-center font-semibold text-indigo-800 border-l border-indigo-300 bg-indigo-100 text-xs">
+                  Annual Goal
+                </th>
               </tr>
               {/* Sub-headers: Calls */}
               <tr className="bg-gray-50 border-b-2 border-gray-300">
@@ -387,6 +311,12 @@ export default function ManagerGoals() {
                   </th>
                 ))}
                 <th className="px-1 py-1.5 text-center text-xs font-medium text-gray-400 border-l border-gray-300 w-16">Calls</th>
+                {QUARTERS.map(q => (
+                  <th key={`cm-q${q}-sub`} className="px-1 py-1.5 text-center text-xs font-medium text-indigo-400 border-l border-indigo-100 bg-indigo-50 w-16">
+                    📌 CM
+                  </th>
+                ))}
+                <th className="px-1 py-1.5 text-center text-xs font-medium text-indigo-500 border-l border-indigo-200 bg-indigo-50 w-16">CM</th>
               </tr>
             </thead>
             <tbody>
@@ -453,18 +383,33 @@ export default function ManagerGoals() {
                       </td>
                     ))}
                     {/* Annual totals (read-only) */}
-                    <td className="px-3 py-2 text-center border-l border-gray-200">
-                      <div className={`font-semibold tabular-nums ${
-                        cmGrid[mfrId] && cmAnnual(mfrId) > 0
-                          ? annualCalls(mfrId) >= cmAnnual(mfrId) ? 'text-green-700' : 'text-gray-700'
-                          : 'text-gray-700'
-                      }`}>
-                        {annualCalls(mfrId)}
-                      </div>
-                      {cmGrid[mfrId] && cmAnnual(mfrId) > 0 && (
-                        <div className="text-xs text-indigo-500 mt-0.5 tabular-nums">
-                          / {cmAnnual(mfrId)} goal
+                    <td className="px-3 py-2 text-center border-l border-gray-200 font-semibold text-gray-700 tabular-nums">
+                      {annualCalls(mfrId)}
+                    </td>
+                    {/* CM Goal columns */}
+                    {QUARTERS.map(q => {
+                      const cmVal = cmGrid[mfrId]?.[`q${q}`] ?? 0;
+                      return (
+                        <td key={`cm-q${q}`} className="px-3 py-2 text-center border-l border-indigo-100 bg-indigo-50 tabular-nums">
+                          {cmVal > 0
+                            ? <span className="font-semibold text-indigo-700">{cmVal}</span>
+                            : <span className="text-gray-300">—</span>
+                          }
+                        </td>
+                      );
+                    })}
+                    <td className="px-3 py-2 text-center border-l border-indigo-200 bg-indigo-50">
+                      {cmAnnual(mfrId) > 0 ? (
+                        <div>
+                          <div className="font-bold text-indigo-800 tabular-nums">{cmAnnual(mfrId)}</div>
+                          <div className={`text-xs mt-0.5 font-medium ${
+                            annualCalls(mfrId) >= cmAnnual(mfrId) ? 'text-green-600' : 'text-amber-600'
+                          }`}>
+                            {Math.round((annualCalls(mfrId) / cmAnnual(mfrId)) * 100)}% assigned
+                          </div>
                         </div>
+                      ) : (
+                        <span className="text-gray-300">—</span>
                       )}
                     </td>
                   </tr>
@@ -484,15 +429,17 @@ export default function ManagerGoals() {
                     {colTotal(q, 'sales_calls')}
                   </td>
                 ))}
-                <td className={`px-3 py-2 text-center border-l border-gray-300 ${isTeamView ? 'text-indigo-900 font-bold' : 'text-brand-800'}`}>
-                  <div>{annualTotal('sales_calls')}</div>
-                  {cmGrandTotal() > 0 && (
-                    <div className={`text-xs font-medium mt-0.5 ${
-                      annualTotal('sales_calls') >= cmGrandTotal() ? 'text-green-600' : 'text-indigo-500'
-                    }`}>
-                      / {cmGrandTotal()} goal
-                    </div>
-                  )}
+                <td className={`px-3 py-2 text-center border-l border-gray-300 font-bold tabular-nums ${isTeamView ? 'text-indigo-900' : 'text-brand-800'}`}>
+                  {annualTotal('sales_calls')}
+                </td>
+                {/* CM Goal footer totals */}
+                {QUARTERS.map(q => (
+                  <td key={`cm-foot-q${q}`} className="px-3 py-2 text-center border-l border-indigo-200 bg-indigo-100 font-semibold text-indigo-800 tabular-nums">
+                    {cmTotalForQ(q) > 0 ? cmTotalForQ(q) : '—'}
+                  </td>
+                ))}
+                <td className="px-3 py-2 text-center border-l border-indigo-300 bg-indigo-100 font-bold text-indigo-900 tabular-nums">
+                  {cmGrandTotal() > 0 ? cmGrandTotal() : '—'}
                 </td>
               </tr>
             </tfoot>
