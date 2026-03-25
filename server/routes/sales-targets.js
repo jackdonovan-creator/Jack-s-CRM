@@ -2,6 +2,15 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
+// GET /api/sales-targets/all?year=&quarter= — all individual rows (not aggregated)
+router.get('/all', (req, res) => {
+  const { year = 2026, quarter } = req.query;
+  const rows = quarter
+    ? db.prepare(`SELECT user_id, manufacturer_id, quarter, sales_calls, campaigns FROM sales_targets WHERE year = ? AND quarter = ?`).all(year, quarter)
+    : db.prepare(`SELECT user_id, manufacturer_id, quarter, sales_calls, campaigns FROM sales_targets WHERE year = ?`).all(year);
+  res.json(rows);
+});
+
 // GET /api/sales-targets?user_id=&year=
 // If user_id omitted, returns team totals (SUM across all reps) for the year
 router.get('/', (req, res) => {

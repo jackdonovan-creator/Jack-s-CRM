@@ -83,6 +83,9 @@ export default function ManagerDashboard() {
   const [loading, setLoading] = useState(true);
   const [showTeamEmail, setShowTeamEmail] = useState(false);
   const [cmTargets, setCmTargets] = useState([]);
+  const [assignments, setAssignments] = useState({}); // key: `${userId}-${mfrId}` -> sales_calls
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState('');
 
   useEffect(() => {
     setLoading(true);
@@ -92,11 +95,49 @@ export default function ManagerDashboard() {
   }, [year, quarter]);
 
   useEffect(() => {
-    // Load Sarah's client-manager targets for this period so Bob can see what to aim for
     const params = { year };
     if (quarter) params.quarter = quarter;
     api.getClientManagerTargets(params).then(setCmTargets).catch(() => setCmTargets([]));
   }, [year, quarter]);
+
+  useEffect(() => {
+    if (!quarter) { setAssignments({}); return; }
+    api.getAllSalesTargets({ year, quarter }).then(rows => {
+      const map = {};
+      rows.forEach(r => { map[`${r.user_id}-${r.manufacturer_id}`] = r.sales_calls; });
+      setAssignments(map);
+    }).catch(() => setAssignments({}));
+  }, [year, quarter]);
+
+  async function saveAssignments() {
+    if (!quarter || !data) return;
+    setSaving(true);
+    setSaveMsg('');
+    try {
+      const reps = data.teamPerformance;
+      await Promise.all(
+        cmTargets.flatMap(t =>
+          reps.map(rep => api.upsertSalesTarget({
+            user_id: rep.user_id,
+            manufacturer_id: t.manufacturer_id,
+            year: parseInt(year),
+            quarter: parseInt(quarter),
+            sales_calls: assignments[`${rep.user_id}-${t.manufacturer_id}`] || 0,
+            campaigns: 0,
+          }))
+        )
+      );
+      setSaveMsg('Saved!');
+      // Refresh dashboard totals
+      const params = { year, quarter };
+      api.getManagerDashboard(params).then(setData);
+      setTimeout(() => setSaveMsg(''), 3000);
+    } catch {
+      setSaveMsg('Error saving');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -266,46 +307,122 @@ export default function ManagerDashboard() {
               </div>
             </div>
 
-            {/* ── Client Manager Targets (from Sarah Mitchell) ─────────────── */}
+            {/* ── Client Manager Targets — Assign to Reps ──────────────────── */}
             {cmTargets.length > 0 && (
               <div className="bg-white rounded-2xl shadow-sm border border-indigo-100 overflow-hidden">
-                <div className="px-5 py-4 border-b border-indigo-100 bg-indigo-50 flex items-center justify-between">
+                <div className="px-5 py-4 border-b border-indigo-100 bg-indigo-50 flex items-center justify-between flex-wrap gap-3">
                   <div>
-                    <h2 className="font-semibold text-gray-900">⭐ Targets from Client Manager</h2>
+                    <h2 className="font-semibold text-gray-900">⭐ Client Manager Targets — Assign to Reps</h2>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Sarah Mitchell has set the following KH &amp; Tier 1 targets for your division.
-                      Distribute these among your reps via Sales Targets.
+                      {quarter
+                        ? `Enter each rep's call allocation below, then click Save — totals will update Goal Calls.`
+                        : 'Select a quarter above to assign targets to individual reps.'}
                     </p>
                   </div>
+                  {quarter && (
+                    <div className="flex items-center gap-3">
+                      {saveMsg && (
+                        <span className={`text-xs font-semibold ${saveMsg === 'Saved!' ? 'text-green-600' : 'text-red-500'}`}>
+                          {saveMsg}
+                        </span>
+                      )}
+                      <button
+                        onClick={saveAssignments}
+                        disabled={saving}
+                        className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 shadow-sm"
+                      >
+                        {saving ? 'Saving…' : 'Save Assignments'}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-gray-50 border-b border-gray-100">
+                    <thead className="bg-gray-50 border-b border-gray-200">
                       <tr>
                         <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Manufacturer</th>
                         <th className="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Tier</th>
-                        <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Call Target</th>
-                        <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Case Target</th>
-                        <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Notes</th>
+                        <th className="px-3 py-2.5 text-right text-xs font-semibold text-indigo-600 uppercase tracking-wide">CM Target</th>
+                        {quarter
+                          ? teamPerformance.map(rep => (
+                              <th key={rep.user_id} className="px-2 py-2.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">
+                                {rep.name.split(' ')[0]}
+                              </th>
+                            ))
+                          : <>
+                              <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Case Target</th>
+                              <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Notes</th>
+                            </>
+                        }
+                        {quarter && <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Assigned</th>}
+                        {quarter && <th className="px-4 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Left</th>}
                       </tr>
                     </thead>
                     <tbody>
-                      {cmTargets.map(t => (
-                        <tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50">
-                          <td className="px-4 py-2.5 font-medium text-gray-900">{t.manufacturer_name}</td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${t.manufacturer_tier === 'KH' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-100 text-blue-700'}`}>
-                              {t.manufacturer_tier === 'KH' ? 'KH' : 'T1'}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-indigo-700">{fmt(t.target_calls)}</td>
-                          <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{t.target_cases > 0 ? fmt(t.target_cases) : '—'}</td>
-                          <td className="px-4 py-2.5 text-gray-500 text-xs">{t.notes || '—'}</td>
-                        </tr>
-                      ))}
+                      {cmTargets.map(t => {
+                        if (!quarter) {
+                          return (
+                            <tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50">
+                              <td className="px-4 py-2.5 font-medium text-gray-900">{t.manufacturer_name}</td>
+                              <td className="px-3 py-2.5 text-center">
+                                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${t.manufacturer_tier === 'KH' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-100 text-blue-700'}`}>
+                                  {t.manufacturer_tier === 'KH' ? 'KH' : 'T1'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-indigo-700">{fmt(t.target_calls)}</td>
+                              <td className="px-3 py-2.5 text-right tabular-nums text-green-700">{t.target_cases > 0 ? fmt(t.target_cases) : '—'}</td>
+                              <td className="px-4 py-2.5 text-gray-500 text-xs">{t.notes || '—'}</td>
+                            </tr>
+                          );
+                        }
+
+                        const totalAssigned = teamPerformance.reduce((sum, rep) =>
+                          sum + (assignments[`${rep.user_id}-${t.manufacturer_id}`] || 0), 0);
+                        const remaining = t.target_calls - totalAssigned;
+                        return (
+                          <tr key={t.id} className="border-b border-gray-100 hover:bg-indigo-50/20">
+                            <td className="px-4 py-2.5">
+                              <div className="font-medium text-gray-900">{t.manufacturer_name}</div>
+                              {t.notes && <div className="text-xs text-gray-400 mt-0.5">{t.notes}</div>}
+                            </td>
+                            <td className="px-3 py-2.5 text-center">
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${t.manufacturer_tier === 'KH' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-100 text-blue-700'}`}>
+                                {t.manufacturer_tier === 'KH' ? 'KH' : 'T1'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-bold text-indigo-700 tabular-nums">{fmt(t.target_calls)}</td>
+                            {teamPerformance.map(rep => (
+                              <td key={rep.user_id} className="px-2 py-2">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={assignments[`${rep.user_id}-${t.manufacturer_id}`] ?? ''}
+                                  placeholder="0"
+                                  onChange={e => {
+                                    const val = e.target.value === '' ? 0 : parseInt(e.target.value) || 0;
+                                    setAssignments(prev => ({ ...prev, [`${rep.user_id}-${t.manufacturer_id}`]: val }));
+                                  }}
+                                  className="w-14 text-center text-sm border border-gray-200 rounded px-1 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 tabular-nums"
+                                />
+                              </td>
+                            ))}
+                            <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${totalAssigned === t.target_calls ? 'text-green-600' : totalAssigned > t.target_calls ? 'text-red-500' : 'text-gray-700'}`}>
+                              {fmt(totalAssigned)}
+                            </td>
+                            <td className={`px-4 py-2.5 text-right font-medium tabular-nums text-sm ${remaining < 0 ? 'text-red-500' : remaining === 0 ? 'text-green-600' : 'text-amber-600'}`}>
+                              {remaining === 0 ? '✓ Done' : remaining > 0 ? `${fmt(remaining)} left` : `${fmt(Math.abs(remaining))} over`}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
+                {!quarter && (
+                  <div className="px-5 py-3 bg-amber-50 border-t border-amber-100 text-xs text-amber-700 font-medium">
+                    ↑ Select a quarter in the filter above to distribute these targets to your reps.
+                  </div>
+                )}
               </div>
             )}
 

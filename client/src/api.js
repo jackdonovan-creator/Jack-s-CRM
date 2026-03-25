@@ -138,6 +138,7 @@ export const api = {
 
   // Sales Targets
   getSalesTargets: (params = {}) => request(`/sales-targets?${new URLSearchParams(params)}`),
+  getAllSalesTargets: (params = {}) => request(`/sales-targets/all?${new URLSearchParams(params)}`),
   upsertSalesTarget: (data) => request('/sales-targets', { method: 'PUT', body: data }),
 
   // Operator Call Targets
