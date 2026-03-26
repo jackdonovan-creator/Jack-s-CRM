@@ -801,30 +801,32 @@ export default function CeoDashboard() {
               <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
                 Enterprise Totals — All Divisions
               </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+              {/* Top row: Sales activity */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
                 <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(enterprise.goal_calls)}    accent="blue"
                   onClick={() => openDrill('goal_calls', 'Goal Sales Calls')} />
-                <KpiCard icon="🤝" label="Actual Calls"       value={fmt(enterprise.actual_calls)}
+                <KpiCard icon="🤝" label="Actual Sales Calls" value={fmt(enterprise.actual_calls)}
                   sub={enterprise.goal_calls ? `${pct(enterprise.actual_calls, enterprise.goal_calls) ?? 0}% of goal` : undefined}
                   accent="green" onClick={() => openDrill('actual_calls', 'Actual Sales Calls')} />
-                <KpiCard icon="📦" label="Cases Sold (Won)"   value={fmt(enterprise.cases_sold)}    accent="orange"
-                  onClick={() => openDrill('cases_sold', 'Cases Sold (Won)')} />
                 <KpiCard icon="📈" label="Pipeline Cases"     value={fmt(enterprise.pipeline_cases)}
                   sub={`${fmt(enterprise.pipeline_count)} deals`} accent="teal"
                   onClick={() => openDrill('pipeline', 'Pipeline Cases')} />
-                <KpiCard icon="💰" label="Revenue (Won)"      value={fmtCur(enterprise.revenue)}    accent="green"
-                  onClick={() => openDrill('cases_sold', 'Revenue (Won)')} />
-                <KpiCard icon="📊" label="EBITDA"             value={fmtCur(enterprise.ebitda)}     accent="teal"
-                  sub={enterprise.ebitda > 0 && enterprise.revenue > 0
-                    ? `${Math.round((enterprise.ebitda / enterprise.revenue) * 100)}% margin`
-                    : undefined} />
+                <KpiCard icon="📦" label="Actual Cases Sold"  value={fmt(enterprise.cases_sold)}    accent="orange"
+                  onClick={() => openDrill('cases_sold', 'Actual Cases Sold')} />
+              </div>
+              {/* Bottom row: Financial */}
+              <div className="grid grid-cols-2 gap-3">
+                <KpiCard icon="📊" label="EBITDA"
+                  value={fmtCur(divisions.reduce((s, d) => s + (d.ebitda || 0), 0))}
+                  sub={enterprise.revenue > 0
+                    ? `${Math.round((divisions.reduce((s, d) => s + (d.ebitda || 0), 0) / enterprise.revenue) * 100)}% margin`
+                    : undefined}
+                  accent="teal" />
                 <KpiCard icon={enterprise.ebitda_growth_pct >= 0 ? '📈' : '📉'} label="EBITDA Growth"
                   value={enterprise.ebitda_growth_pct != null
                     ? `${enterprise.ebitda_growth_pct >= 0 ? '+' : ''}${enterprise.ebitda_growth_pct}%`
                     : '—'}
                   sub="vs prior year" accent={enterprise.ebitda_growth_pct >= 0 ? 'green' : 'red'} />
-                <KpiCard icon="🎪" label="Trade Shows"        value={fmt(enterprise.trade_shows)}   accent="amber"
-                  onClick={() => openDrill('trade_shows', 'Trade Shows')} />
               </div>
             </div>
 
