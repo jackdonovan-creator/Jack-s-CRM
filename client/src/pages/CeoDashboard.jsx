@@ -776,7 +776,13 @@ export default function CeoDashboard() {
       {!loading && data && (() => {
         const { enterprise, divisions: rawDivisions, pipeline, manufacturerActivity = [] } = data;
         // Quarterly waterfall: annual EBITDA × fraction of year elapsed
-        const qMultiplier = quarter === '1' ? 0.25 : quarter === '2' ? 0.50 : quarter === '3' ? 0.75 : 1.0;
+        // For "All Year" on the current year, cap at the current quarter (YTD)
+        const _now = new Date();
+        const _currentYear = _now.getFullYear();
+        const _currentQtr = Math.ceil((_now.getMonth() + 1) / 3);
+        const _ytdMultiplier = _currentQtr === 1 ? 0.25 : _currentQtr === 2 ? 0.50 : _currentQtr === 3 ? 0.75 : 1.0;
+        const qMultiplier = quarter === '1' ? 0.25 : quarter === '2' ? 0.50 : quarter === '3' ? 0.75
+          : parseInt(year) === _currentYear ? _ytdMultiplier : 1.0;
 
         // Merge dummy data into non-active divisions so the table shows populated rows
         const divisions = rawDivisions.map(div => {
