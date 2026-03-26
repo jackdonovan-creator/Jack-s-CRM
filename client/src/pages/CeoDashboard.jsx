@@ -775,6 +775,9 @@ export default function CeoDashboard() {
 
       {!loading && data && (() => {
         const { enterprise, divisions: rawDivisions, pipeline, manufacturerActivity = [] } = data;
+        // Quarterly waterfall: annual EBITDA × fraction of year elapsed
+        const qMultiplier = quarter === '1' ? 0.25 : quarter === '2' ? 0.50 : quarter === '3' ? 0.75 : 1.0;
+
         // Merge dummy data into non-active divisions so the table shows populated rows
         const divisions = rawDivisions.map(div => {
           if (div.rep_count > 0) return div;
@@ -786,7 +789,7 @@ export default function CeoDashboard() {
             goal_calls:       dummy.summary.goal_calls,
             actual_calls:     dummy.summary.actual_calls,
             sales_made:       dummy.summary.cases_sold,
-            ebitda:           dummy.ebitda,
+            ebitda:           Math.round(dummy.ebitda * qMultiplier),
             ebitda_growth_pct: dummy.ebitda_growth_pct,
           };
         });

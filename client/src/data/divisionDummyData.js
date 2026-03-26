@@ -10,7 +10,7 @@ const DIV_MFR = [
 
 export const DIVISION_DUMMY_DATA = {
   'New York Division': {
-    ebitda: 284000, ebitda_growth_pct: 14,
+    ebitda: 2200000, ebitda_growth_pct: 14,
     summary: { goal_calls: 2250, actual_calls: 1987, cases_sold: 8640, campaigns: 14, trade_shows: 6 },
     khStats:  { goal_calls: 520,  actual_calls: 471,  cases_sold: 2180, campaigns: 5,  trade_shows: 2 },
     manufacturerActivity: [
@@ -30,7 +30,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Los Angeles Division': {
-    ebitda: 198000, ebitda_growth_pct: 7,
+    ebitda: 2050000, ebitda_growth_pct: 7,
     summary: { goal_calls: 1980, actual_calls: 1624, cases_sold: 7120, campaigns: 11, trade_shows: 5 },
     khStats:  { goal_calls: 450, actual_calls: 381, cases_sold: 1820, campaigns: 4, trade_shows: 2 },
     manufacturerActivity: [
@@ -50,7 +50,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Dallas Division': {
-    ebitda: 189000, ebitda_growth_pct: 9,
+    ebitda: 1950000, ebitda_growth_pct: 9,
     summary: { goal_calls: 1750, actual_calls: 1521, cases_sold: 6890, campaigns: 9, trade_shows: 4 },
     khStats:  { goal_calls: 400, actual_calls: 362, cases_sold: 1740, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -70,7 +70,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Atlanta Division': {
-    ebitda: 132000, ebitda_growth_pct: -3,
+    ebitda: 1650000, ebitda_growth_pct: -3,
     summary: { goal_calls: 1620, actual_calls: 1189, cases_sold: 5740, campaigns: 8, trade_shows: 3 },
     khStats:  { goal_calls: 380, actual_calls: 291, cases_sold: 1480, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -90,7 +90,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Seattle Division': {
-    ebitda: 221000, ebitda_growth_pct: 18,
+    ebitda: 2100000, ebitda_growth_pct: 18,
     summary: { goal_calls: 1840, actual_calls: 1702, cases_sold: 7420, campaigns: 10, trade_shows: 5 },
     khStats:  { goal_calls: 430, actual_calls: 408, cases_sold: 1910, campaigns: 4, trade_shows: 2 },
     manufacturerActivity: [
@@ -110,7 +110,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Miami Division': {
-    ebitda: 119000, ebitda_growth_pct: 2,
+    ebitda: 1750000, ebitda_growth_pct: 2,
     summary: { goal_calls: 1560, actual_calls: 1134, cases_sold: 5280, campaigns: 7, trade_shows: 3 },
     khStats:  { goal_calls: 360, actual_calls: 274, cases_sold: 1360, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -130,7 +130,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Denver Division': {
-    ebitda: 168000, ebitda_growth_pct: 12,
+    ebitda: 1850000, ebitda_growth_pct: 12,
     summary: { goal_calls: 1440, actual_calls: 1298, cases_sold: 5620, campaigns: 8, trade_shows: 4 },
     khStats:  { goal_calls: 330, actual_calls: 301, cases_sold: 1420, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -150,7 +150,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Boston Division': {
-    ebitda: 203000, ebitda_growth_pct: 8,
+    ebitda: 2000000, ebitda_growth_pct: 8,
     summary: { goal_calls: 1680, actual_calls: 1512, cases_sold: 6580, campaigns: 9, trade_shows: 4 },
     khStats:  { goal_calls: 390, actual_calls: 354, cases_sold: 1680, campaigns: 3, trade_shows: 1 },
     manufacturerActivity: [
@@ -170,7 +170,7 @@ export const DIVISION_DUMMY_DATA = {
     ],
   },
   'Chicago Division': {
-    ebitda: 312000, ebitda_growth_pct: 16,
+    ebitda: 2450000, ebitda_growth_pct: 16,
     summary: { goal_calls: 2400, actual_calls: 2218, cases_sold: 9240, campaigns: 15, trade_shows: 7 },
     khStats:  { goal_calls: 560,  actual_calls: 524,  cases_sold: 2460, campaigns: 6,  trade_shows: 3 },
     manufacturerActivity: [
