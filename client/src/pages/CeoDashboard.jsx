@@ -477,13 +477,17 @@ export default function CeoDashboard() {
                   {/* Team Totals KPIs */}
                   <div>
                     <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Team Totals — All Manufacturers</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                       <KpiCard icon="🎯" label="Goal Sales Calls"    value={fmt(summary.goal_calls)}   accent="blue" />
                       <KpiCard icon="🤝" label="Actual Sales Calls"  value={fmt(summary.actual_calls)}
                         sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls) ?? 0}% of goal` : undefined} accent="green" />
                       <KpiCard icon="📦" label="Total Cases Sold"    value={fmt(summary.cases_sold)}   accent="orange" />
                       <KpiCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)}    accent="purple" />
                       <KpiCard icon="🎪" label="Trade Shows"         value={fmt(summary.trade_shows)}  accent="amber" />
+                      <KpiCard icon="📊" label="EBITDA"
+                        value={selectedDiv?.ebitda > 0 ? fmtCur(selectedDiv.ebitda) : '—'}
+                        sub={selectedDiv?.ebitda_growth_pct != null ? `${selectedDiv.ebitda_growth_pct >= 0 ? '+' : ''}${selectedDiv.ebitda_growth_pct}% vs prior yr` : undefined}
+                        accent="teal" />
                     </div>
                   </div>
 
@@ -784,10 +788,15 @@ export default function CeoDashboard() {
         const qMultiplier = quarter === '1' ? 0.25 : quarter === '2' ? 0.50 : quarter === '3' ? 0.75
           : parseInt(year) === _currentYear ? _ytdMultiplier : 1.0;
 
-        // Merge dummy data into non-active divisions so the table shows populated rows
+        // Merge dummy data into divisions; always use dummy EBITDA (real DB won-opp data is sparse)
         const divisions = rawDivisions.map(div => {
-          if (div.rep_count > 0) return div;
           const dummy = DIVISION_DUMMY_DATA[div.name];
+          if (div.rep_count > 0) {
+            // Active division: keep real call/sales data but apply dummy EBITDA so numbers are consistent
+            return dummy
+              ? { ...div, ebitda: Math.round(dummy.ebitda * qMultiplier), ebitda_growth_pct: dummy.ebitda_growth_pct }
+              : div;
+          }
           if (!dummy) return div;
           return {
             ...div,
