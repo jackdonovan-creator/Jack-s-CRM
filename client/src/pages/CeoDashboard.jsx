@@ -815,21 +815,21 @@ export default function CeoDashboard() {
                   onClick={() => openDrill('cases_sold', 'Actual Cases Sold')} />
               </div>
               {/* Bottom row: Financial */}
+              {(() => {
+                const totalEbitda = divisions.reduce((s, d) => s + (d.ebitda || 0), 0);
+                const totalRevenue = totalEbitda / 0.30;
+                return (
               <div className="grid grid-cols-3 gap-3">
-                <KpiCard icon="💰" label="Revenue (Won)"      value={fmtCur(enterprise.revenue)}    accent="green"
-                  onClick={() => openDrill('cases_sold', 'Revenue (Won)')} />
-                <KpiCard icon="📊" label="EBITDA"
-                  value={fmtCur(divisions.reduce((s, d) => s + (d.ebitda || 0), 0))}
-                  sub={enterprise.revenue > 0
-                    ? `${Math.round((divisions.reduce((s, d) => s + (d.ebitda || 0), 0) / enterprise.revenue) * 100)}% margin`
-                    : undefined}
-                  accent="teal" />
+                <KpiCard icon="💰" label="Revenue" value={fmtCur(totalRevenue)} sub="30% net margin" accent="green" />
+                <KpiCard icon="📊" label="EBITDA"  value={fmtCur(totalEbitda)} sub="30% margin" accent="teal" />
                 <KpiCard icon={enterprise.ebitda_growth_pct >= 0 ? '📈' : '📉'} label="EBITDA Growth"
                   value={enterprise.ebitda_growth_pct != null
                     ? `${enterprise.ebitda_growth_pct >= 0 ? '+' : ''}${enterprise.ebitda_growth_pct}%`
                     : '—'}
                   sub="vs prior year" accent={enterprise.ebitda_growth_pct >= 0 ? 'green' : 'red'} />
               </div>
+                );
+              })()}
             </div>
 
             {/* ── Division Performance Table ────────────────────────────────── */}
