@@ -137,7 +137,7 @@ export default function Contacts() {
               {contacts.map(c => (
                 <tr key={c.id} className="table-row">
                   <td className="px-4 py-3">
-                    <span className="font-medium text-gray-900">{c.first_name} {c.last_name}</span>
+                    <Link to={`/contacts/${c.id}`} className="font-medium text-gray-900 hover:text-brand-600">{c.first_name} {c.last_name}</Link>
                     {c.is_primary ? <span className="ml-2 text-xs bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded">Primary</span> : null}
                   </td>
                   <td className="px-4 py-3 text-gray-600">{c.title || '—'}</td>

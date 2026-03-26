@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { AccountStatusBadge, AccountTypeBadge, StageBadge, ActivityTypeBadge } from '../components/StatusBadge';
 import Modal from '../components/Modal';
+import CalendarView from '../components/CalendarView';
 
 const fmt = (n) => n != null ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n) : '—';
 
@@ -186,7 +187,7 @@ export default function AccountDetail() {
     }
   };
 
-  const tabs = ['overview', 'contacts', 'opportunities', 'activities'];
+  const tabs = ['overview', 'contacts', 'opportunities', 'activities', 'calendar'];
 
   return (
     <div className="p-6">
@@ -300,7 +301,7 @@ export default function AccountDetail() {
                   {account.contacts.map(c => (
                     <tr key={c.id} className="table-row">
                       <td className="px-4 py-3">
-                        <span className="font-medium">{c.first_name} {c.last_name}</span>
+                        <Link to={`/contacts/${c.id}`} className="font-medium hover:text-brand-600">{c.first_name} {c.last_name}</Link>
                         {c.is_primary ? <span className="ml-2 text-xs bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded">Primary</span> : null}
                       </td>
                       <td className="px-4 py-3 text-gray-600">{c.title || '—'}</td>
@@ -431,6 +432,38 @@ export default function AccountDetail() {
           </div>
         </div>
       )}
+
+      {/* Calendar Tab */}
+      {activeTab === 'calendar' && (() => {
+        const calendarEvents = [
+          ...(account.activities || []).map(a => ({
+            date: a.activity_date,
+            type: a.type,
+            label: a.subject,
+            sublabel: a.contact_name ? `with ${a.contact_name}` : undefined,
+            id: `act-${a.id}`,
+          })),
+          ...(account.opportunities || [])
+            .filter(o => o.expected_close_date)
+            .map(o => ({
+              date: o.expected_close_date,
+              type: 'opportunity',
+              label: o.title,
+              sublabel: `Close date · ${o.stage}`,
+              id: `opp-${o.id}`,
+            })),
+        ];
+        return (
+          <div>
+            <div className="flex justify-end mb-4">
+              <button className="btn-primary" onClick={() => setShowActivityForm(true)}>+ Log Activity</button>
+            </div>
+            <div className="card p-5">
+              <CalendarView events={calendarEvents} />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modals */}
       {showContactForm && (
