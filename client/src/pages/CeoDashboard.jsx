@@ -67,17 +67,17 @@ function KpiCard({ label, value, sub, icon, accent, onClick }) {
   return (
     <div
       onClick={onClick}
-      className={`rounded-xl border-l-4 p-4 shadow-sm ${accents[accent] || accents.blue} ${onClick ? 'cursor-pointer hover:brightness-95 hover:shadow-md transition-all' : ''}`}
+      className={`rounded-xl border-l-4 px-3 py-2.5 shadow-sm ${accents[accent] || accents.blue} ${onClick ? 'cursor-pointer hover:brightness-95 hover:shadow-md transition-all' : ''}`}
     >
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-lg">{icon}</span>
+      <div className="flex items-center justify-between mb-0.5">
+        <span className="text-base">{icon}</span>
         <div className="flex items-center gap-1">
           {sub && <span className="text-xs text-gray-500">{sub}</span>}
           {onClick && <span className="text-gray-300 text-xs">↗</span>}
         </div>
       </div>
-      <div className="text-2xl font-bold text-gray-900">{value}</div>
-      <div className="text-xs text-gray-600 mt-0.5">{label}</div>
+      <div className="text-xl font-bold text-gray-900">{value}</div>
+      <div className="text-xs text-gray-600">{label}</div>
     </div>
   );
 }
@@ -815,7 +815,9 @@ export default function CeoDashboard() {
                   onClick={() => openDrill('cases_sold', 'Actual Cases Sold')} />
               </div>
               {/* Bottom row: Financial */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                <KpiCard icon="💰" label="Revenue (Won)"      value={fmtCur(enterprise.revenue)}    accent="green"
+                  onClick={() => openDrill('cases_sold', 'Revenue (Won)')} />
                 <KpiCard icon="📊" label="EBITDA"
                   value={fmtCur(divisions.reduce((s, d) => s + (d.ebitda || 0), 0))}
                   sub={enterprise.revenue > 0
