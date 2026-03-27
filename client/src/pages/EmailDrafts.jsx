@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 
@@ -241,9 +241,10 @@ export default function EmailDrafts() {
 
   // Generate form
   const [showForm, setShowForm] = useState(false);
+  const [selectedMfrIds, setSelectedMfrIds] = useState([]);
+  const [mfrDropdownOpen, setMfrDropdownOpen] = useState(false);
+  const mfrDropdownRef = useRef(null);
   const [genForm, setGenForm] = useState({
-    manufacturer_id: '',
-    user_id: String(currentUser?.id || ''),
     period: 'last_week',
     custom_from: '',
     custom_to: '',
@@ -266,6 +267,17 @@ export default function EmailDrafts() {
     if (isManager) api.getEmailDraftStats().then(setStatsRows);
   }, []);
 
+  // Close manufacturer dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (mfrDropdownRef.current && !mfrDropdownRef.current.contains(e.target)) {
+        setMfrDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   async function load() {
     setLoading(true);
     try {
@@ -279,25 +291,38 @@ export default function EmailDrafts() {
   // Re-fetch when filters change
   useEffect(() => { load(); }, [filterStatus, filterMfr]);
 
+  function toggleMfr(id) {
+    setSelectedMfrIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  }
+
   async function generate() {
-    if (!genForm.manufacturer_id) return;
+    if (selectedMfrIds.length === 0) return;
     const range = genForm.period === 'custom'
       ? { date_from: genForm.custom_from, date_to: genForm.custom_to, label: `${genForm.custom_from} – ${genForm.custom_to}` }
       : getPeriodRange(genForm.period);
     if (!range?.date_from || !range?.date_to) return alert('Please select a valid period');
     setGenerating(true);
     try {
-      const draft = await api.generateEmailDraft({
-        manufacturer_id: genForm.manufacturer_id,
-        user_id: genForm.user_id,
-        date_from: range.date_from,
-        date_to: range.date_to,
-        period_label: range.label,
-      });
-      setDrafts(d => [draft, ...d]);
-      setExpandedId(draft.id);
-      setEditBody({ subject: draft.subject, body: draft.body, to_email: draft.to_email, to_name: draft.to_name });
+      const newDrafts = [];
+      for (const mfrId of selectedMfrIds) {
+        const draft = await api.generateEmailDraft({
+          manufacturer_id: mfrId,
+          user_id: String(currentUser.id),
+          date_from: range.date_from,
+          date_to: range.date_to,
+          period_label: range.label,
+        });
+        newDrafts.push(draft);
+      }
+      setDrafts(d => [...newDrafts, ...d]);
+      if (newDrafts.length > 0) {
+        setExpandedId(newDrafts[0].id);
+        setEditBody({ subject: newDrafts[0].subject, body: newDrafts[0].body, to_email: newDrafts[0].to_email, to_name: newDrafts[0].to_name });
+      }
       setShowForm(false);
+      setSelectedMfrIds([]);
     } catch (e) { alert(e.message); }
     finally { setGenerating(false); }
   }
@@ -386,26 +411,46 @@ export default function EmailDrafts() {
       {showForm && (
         <div className="bg-white rounded-xl border border-brand-200 shadow-sm p-5 mb-6 space-y-4">
           <h2 className="font-semibold text-gray-800">Generate New Email Draft</h2>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            {/* Multi-select manufacturer dropdown */}
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-gray-500">Manufacturer (Client)</label>
-              <select className="input text-sm py-1.5"
-                value={genForm.manufacturer_id}
-                onChange={e => setGenForm(f => ({ ...f, manufacturer_id: e.target.value }))}>
-                <option value="">— Select —</option>
-                {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+              <div className="relative" ref={mfrDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setMfrDropdownOpen(o => !o)}
+                  className="input text-sm py-1.5 w-full text-left flex items-center justify-between"
+                >
+                  <span className={selectedMfrIds.length === 0 ? 'text-gray-400' : 'text-gray-800'}>
+                    {selectedMfrIds.length === 0
+                      ? '— Select clients —'
+                      : selectedMfrIds.length === 1
+                        ? manufacturers.find(m => String(m.id) === selectedMfrIds[0])?.name
+                        : `${selectedMfrIds.length} clients selected`}
+                  </span>
+                  <span className="text-gray-400 ml-2">{mfrDropdownOpen ? '▲' : '▼'}</span>
+                </button>
+                {mfrDropdownOpen && (
+                  <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                    {manufacturers.map(m => (
+                      <label key={m.id} className="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedMfrIds.includes(String(m.id))}
+                          onChange={() => toggleMfr(String(m.id))}
+                          className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                        />
+                        <span className="text-sm text-gray-700">{m.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {selectedMfrIds.length > 1 && (
+                <p className="text-xs text-gray-400">Will generate one draft per client ({selectedMfrIds.length} total)</p>
+              )}
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500">Salesperson (From)</label>
-              <select className="input text-sm py-1.5"
-                value={genForm.user_id}
-                onChange={e => setGenForm(f => ({ ...f, user_id: e.target.value }))}>
-                <option value="">— Select —</option>
-                {users.filter(u => u.role === 'rep' || u.id === currentUser?.id).map(u =>
-                  <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
-            </div>
+
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-gray-500">Period</label>
               <select className="input text-sm py-1.5"
@@ -432,7 +477,7 @@ export default function EmailDrafts() {
             </div>
           )}
           <div className="flex justify-end">
-            <button onClick={generate} disabled={!genForm.manufacturer_id || generating}
+            <button onClick={generate} disabled={selectedMfrIds.length === 0 || generating}
               className="btn-primary disabled:opacity-50 flex items-center gap-2">
               {generating ? (
                 <><span className="animate-spin">⟳</span> Claude is writing…</>

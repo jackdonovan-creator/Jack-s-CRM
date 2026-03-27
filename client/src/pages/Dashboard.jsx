@@ -72,7 +72,7 @@ function SummaryCard({ label, value, sub, icon, accent, rank }) {
 
 export default function Dashboard() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [quarter, setQuarter] = useState('');
+  const [quarter, setQuarter] = useState(String(Math.ceil((new Date().getMonth() + 1) / 3)));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const { currentUser } = useUser();

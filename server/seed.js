@@ -1130,117 +1130,108 @@ const insertOCTC = db.prepare(`
   VALUES (?, ?, ?, ?, ?)
 `);
 
-// ── Won pipeline opportunities (Q1 2026) — linked to existing main opps ──────
-const O17 = createInitOpp(A[6], 'Lakeshore Grill — Heartland Protein Switch', 'won', '2026-02-28',
-  [[P[5][0], 50], [P[5][5], 40]]); // Ribeye + Brisket
-const O18 = createInitOpp(A[4], 'Holy Smokes BBQ — KH Sauce Program', 'won', '2026-01-31',
-  [[P[0][6], 30], [P[0][0], 20]]); // BBQ Sauce Hickory + Ketchup
-const O19 = createInitOpp(A[1], 'Antler & Oak — Heartland Beef Upgrade', 'in_process', '2026-03-25',
-  [[P[5][0], 24], [P[5][6], 12]]); // Ribeye + Filet
+// ── Operator Call Targets — systematic generation ─────────────────────────────
+// Each Chicago rep gets: 4 KH initiatives + 2 per Tier 1 manufacturer (7 mfrs = 14)
+// = 18 initiatives per rep. reps[0] = Bob (manager), actual reps start at reps[1].
 
-// ── Ashley (reps[6]) — Q1 2026 Operator Initiatives ─────────────────────────
-// Focus: Kraft Heinz condiments at breakfast/casual accounts, Heartland at Stadium Grill
-const AO1 = createInitOpp(A[4], 'Holy Smokes BBQ — KH Sauce Program', 'won', '2026-02-15',
-  [[P[0][6], 30], [P[0][0], 20]]); // BBQ Sauce + Ketchup — won ✓
-const AO2 = createInitOpp(A[0], 'The Golden Fork — KH Condiments', 'in_process', '2026-03-31',
-  [[P[0][0], 15], [P[0][2], 8]]); // Ketchup + Ranch Dressing
-const AO3 = createInitOpp(A[2], 'Stadium Grill — Heartland Game-Day Proteins', 'planning', '2026-04-30',
-  [[P[5][8], 24], [P[5][3], 12]]); // Burger Patty + Baby Back Ribs
-const AO4 = createInitOpp(A[16], 'Chicago Corp Catering — Summit Ridge Proteins', 'planning', '2026-04-15',
-  [[P[1][0], 30], [P[1][4], 20]]); // Chicken Breast IQF + Chicken Wings
-const AO5 = createInitOpp(A[3], 'Café Lumière — Blue Harbor Seafood', 'planning', '2026-04-30',
-  [[P[2][0], 8], [P[2][1], 6]]); // Atlantic Salmon + Shrimp
-
-const ashleyTargets = [
-  // [mfrIdx, operatorName, dueDate, notes, oppId]
-  [0, 'Holy Smokes BBQ',         '2026-02-15', 'Ketchup + BBQ Sauce Hickory — flagship sauce program, all locations.', AO1],
-  [0, 'The Golden Fork',         '2026-03-31', 'Heinz Ketchup + Kraft Ranch — table condiment program refresh.',        AO2],
-  [5, 'Stadium Grill & Bar',     '2026-04-30', 'Heartland Burger Patty + Baby Back Ribs — game-day menu.',             AO3],
-  [1, 'Chicago Corporate Catering','2026-04-15','Summit Ridge IQF Chicken Breast + Wings — catering event proteins.',   AO4],
-  [2, 'Café Lumière',            '2026-04-30', 'Blue Harbor Atlantic Salmon + Shrimp — bistro seafood intro.',          AO5],
-];
-
-for (const [mi, opName, due, notes, oppId] of ashleyTargets) {
-  const tid = insertOCT.run(reps[6], M[mi], 2026, 1, opName, due, notes, U[0]).lastInsertRowid;
-  insertOCTC.run(tid, null, opName, 1, oppId);
-}
-
-// ── Other reps — Q1 2026 Operator Initiatives (1-2 products each) ─────────────
-// [repIdx, mfrIdx, yr, qtr, operatorName, dueDate, notes, [[prodId, qty], ...]]
-const otherTargets = [
-  // Mattie (reps[0])
-  [0, 0, 'The Golden Fork',         '2026-01-15', 'Heinz Ketchup + Ranch — condiment renewal.',         [[P[0][0],20],[P[0][2],10]], 'won'],
-  [0, 1, 'Stadium Grill & Bar',     '2026-02-01', 'Summit Ridge Chicken Wings — opening order.',         [[P[1][4],60]],              'won'],
-  [0, 5, 'Antler & Oak Steakhouse', '2026-03-15', 'Heartland Ribeye + NY Strip — steak menu focus.',    [[P[5][0],24],[P[5][1],20]], 'planning'],
-  [0, 0, 'Riverside Hotel & Suites','2026-03-31', 'Heinz Ketchup + Oscar Mayer Bacon — breakfast set.', [[P[0][0],15],[P[0][8],12]], 'in_process'],
-
-  // Carlos (reps[1])
-  [1, 4, 'Sunrise Senior Living',   '2026-04-15', 'American Dairy Butter + Heavy Cream — senior dining.',[[P[4][2],20],[P[4][0],15]], 'in_process'],
-  [1, 5, 'Holy Smokes BBQ',         '2026-03-28', 'Heartland Baby Back Ribs + Pork Belly — BBQ lineup.',[[P[5][3],18],[P[5][2],12]], 'planning'],
-  [1, 0, 'Antler & Oak Steakhouse', '2026-03-10', 'Heinz 57 + Demi-Glace — steak sauce program.',       [[P[0][1],12],[P[0][9],8]],  'planning'],
-
-  // Priya (reps[2])
-  [2, 5, 'Café Lumière',            '2026-04-30', 'Heartland Filet Mignon + Veal Chop — French bistro.', [[P[5][6],8],[P[5][9],6]],   'in_process'],
-  [2, 4, 'Lincoln Elementary',      '2026-03-15', 'American Dairy Mozzarella + Cheddar — school lunch.',  [[P[4][1],30],[P[4][4],25]], 'planning'],
-  [2, 2, 'Sunrise Senior Living',   '2026-03-20', 'Blue Harbor Tilapia + Cod — senior nutrition program.',[[P[2][4],20],[P[2][2],15]], 'planning'],
-
-  // Jake (reps[3])
-  [3, 0, 'Lake Shore CC',           '2026-01-20', 'Heinz Ketchup + Yellow Mustard — college dining.',    [[P[0][0],25],[P[0][7],20]], 'won'],
-  [3, 0, 'Chicago Corp Catering',   '2026-01-10', 'Heinz BBQ Sauce + Ranch — corporate catering set.',   [[P[0][6],40],[P[0][2],25]], 'won'],
-  [3, 9, 'Lincoln Elementary',      '2026-04-30', 'Golden Fields Pasta + Rice — school lunch staples.',  [[P[9][0],50],[P[9][2],40]], 'in_process'],
-
-  // Sarah (reps[4])
-  [4, 0, 'Noodle House Chicago',    '2026-02-15', 'Heinz Ketchup + Soy-style sauce — Asian casual.',    [[P[0][0],10],[P[0][7],8]],  'lost'],
-  [4, 4, 'Schaumburg Conf Ctr',     '2026-02-28', 'American Dairy Butter + Heavy Cream — breakfast.',   [[P[4][2],30],[P[4][0],20]], 'lost'],
-  [4, 0, 'The Grant Park Inn',      '2026-05-15', 'Heinz Ketchup + Oscar Mayer Bacon — hotel breakfast.',[[P[0][0],18],[P[0][8],15]], 'in_process'],
-
-  // Marcus (reps[5])
-  [5, 5, 'Holy Smokes BBQ',         '2026-06-15', 'Heartland Brisket + Pork Shoulder — Q3 new location.',[[P[5][5],20],[P[5][4],18]], 'planning'],
-  [5, 4, 'Elmhurst Rehabilitation', '2026-06-30', 'American Dairy Greek Yogurt + Sour Cream — dietary.',[[P[4][6],20],[P[4][3],15]], 'planning'],
-  [5, 2, 'Riverside Hotel & Suites','2026-03-20', 'Blue Harbor Salmon + Shrimp — hotel seafood feature.',[[P[2][0],12],[P[2][1],10]], 'planning'],
-
-  // Derek (reps[7])
-  [7, 5, 'The Lakeshore Grill',     '2026-02-10', 'Heartland Ribeye + NY Strip — full protein switch.',  [[P[5][0],50],[P[5][1],45]], 'won'],
-  [7, 5, 'Antler & Oak Steakhouse', '2026-03-25', 'Heartland Ribeye + Filet — USDA Prime program.',      [[P[5][0],24],[P[5][6],12]], 'in_process'],
-  [7, 4, 'Schaumburg Conf Ctr',     '2026-02-25', 'American Dairy Butter + Parmesan — breakfast/banquet.',[[P[4][2],25],[P[4][5],15]],'planning'],
-
-  // Tanya (reps[8])
-  [8, 4, 'Sunrise Senior Living',   '2026-01-20', 'American Dairy Heavy Cream + Sour Cream — senior dining.',[[P[4][0],25],[P[4][3],20]],'planning'],
-  [8, 2, 'Rush Medical Center',     '2026-02-10', 'Blue Harbor Tilapia + Cod — hospital cafeteria.',     [[P[2][4],30],[P[2][2],25]], 'planning'],
-  [8, 5, 'Taste of Elegance Events','2026-03-28', 'Heartland Filet + Rack of Lamb — premium events.',    [[P[5][6],10],[P[5][7],6]],  'planning'],
-
-  // Ryan (reps[9])
-  [9, 1, 'The Grant Park Inn',      '2026-01-30', 'Summit Ridge Chicken Breast + Tenders — hotel dining.',[[P[1][0],30],[P[1][8],20]], 'planning'],
-  [9, 4, 'Lincoln Elementary',      '2026-02-15', 'American Dairy Cheddar + Mozzarella — school lunch.',  [[P[4][4],30],[P[4][1],25]], 'planning'],
-  [9, 0, 'Lake Shore CC',           '2026-02-28', 'Heinz Ketchup + Blue Cheese — college condiment program.',[[P[0][0],20],[P[0][4],12]],'planning'],
-  [9, 5, 'Holy Smokes BBQ',         '2026-03-28', 'Heartland Brisket + Baby Back Ribs — BBQ protein focus.',[[P[5][5],18],[P[5][3],15]],'planning'],
-];
-
-const acctByName = {
-  'The Golden Fork': A[0], 'Antler & Oak Steakhouse': A[1], 'Stadium Grill & Bar': A[2],
-  'Café Lumière': A[3], 'Holy Smokes BBQ': A[4], 'Noodle House Chicago': A[5],
-  'The Lakeshore Grill': A[6], 'Riverside Hotel & Suites': A[7], 'The Grant Park Inn': A[8],
-  'Schaumburg Conf Ctr': A[9], 'Schaumburg Conference Ctr': A[9],
-  'Lincoln Elementary': A[10], 'Lincoln Elementary School': A[10],
-  'Northshore Unified District': A[11],
-  'Lake Shore CC': A[12], 'Lake Shore Community College': A[12],
-  'Sunrise Senior Living': A[13], 'Rush Medical Center': A[14],
-  'Elmhurst Rehabilitation': A[15], 'Chicago Corp Catering': A[16],
-  'Chicago Corporate Catering': A[16], 'Taste of Elegance Events': A[17],
-};
 const mfrNames = ['Kraft Heinz','Summit Ridge','Blue Harbor','Verde Valley','American Dairy',
   'Heartland Meat','Pacific Coast','Alpine Foods','Clearwater','Golden Fields'];
 
-let octTotal = ashleyTargets.length;
-for (const [ri, mi, opName, due, notes, prodPairs, stage] of otherTargets) {
-  const acctId = acctByName[opName] || A[0];
-  const oppId = createInitOpp(acctId,
-    `${opName} — ${mfrNames[mi] || 'Initiative'}`, stage, due, prodPairs);
-  const tid = insertOCT.run(reps[ri], M[mi], 2026, 1, opName, due, notes, U[0]).lastInsertRowid;
-  insertOCTC.run(tid, null, opName, 1, oppId);
-  octTotal++;
+const allAccounts = [
+  { id: A[0],  name: 'The Golden Fork' },
+  { id: A[1],  name: 'Antler & Oak Steakhouse' },
+  { id: A[2],  name: 'Stadium Grill & Bar' },
+  { id: A[3],  name: 'Café Lumière' },
+  { id: A[4],  name: 'Holy Smokes BBQ' },
+  { id: A[5],  name: 'Noodle House Chicago' },
+  { id: A[6],  name: 'The Lakeshore Grill' },
+  { id: A[7],  name: 'Riverside Hotel & Suites' },
+  { id: A[8],  name: 'The Grant Park Inn' },
+  { id: A[9],  name: 'Schaumburg Conf Ctr' },
+  { id: A[10], name: 'Lincoln Elementary' },
+  { id: A[11], name: 'Northshore Unified District' },
+  { id: A[12], name: 'Lake Shore CC' },
+  { id: A[13], name: 'Sunrise Senior Living' },
+  { id: A[14], name: 'Rush Medical Center' },
+  { id: A[15], name: 'Elmhurst Rehabilitation' },
+  { id: A[16], name: 'Chicago Corporate Catering' },
+  { id: A[17], name: 'Taste of Elegance Events' },
+];
+
+// Product pairs per manufacturer (rotated across initiatives)
+const initProducts = {
+  0: [ // Kraft Heinz — 4 initiatives, 4 unique pairs
+    [[P[0][0], 20], [P[0][2], 10]],   // Ketchup + Ranch
+    [[P[0][6], 15], [P[0][7], 12]],   // BBQ Sauce + Yellow Mustard
+    [[P[0][1],  8], [P[0][8], 12]],   // 57 Sauce + Oscar Mayer Bacon
+    [[P[0][0], 25], [P[0][4], 10]],   // Ketchup + Blue Cheese
+  ],
+  1: [ // Summit Ridge — 2 initiatives
+    [[P[1][0], 30], [P[1][4], 60]],   // Chicken Breast + Wings
+    [[P[1][2], 40], [P[1][8], 20]],   // Ground Beef + Chicken Tender
+  ],
+  2: [ // Blue Harbor — 2 initiatives
+    [[P[2][0], 12], [P[2][1], 10]],   // Salmon + Shrimp
+    [[P[2][4], 20], [P[2][2], 15]],   // Tilapia + Cod
+  ],
+  3: [ // Verde Valley — 2 initiatives
+    [[P[3][0], 24], [P[3][1], 50]],   // Romaine + Russet Potatoes
+    [[P[3][3], 12], [P[3][4], 10]],   // Spring Greens + Cherry Tomatoes
+  ],
+  4: [ // American Dairy — 2 initiatives
+    [[P[4][2], 25], [P[4][0], 20]],   // Butter + Heavy Cream
+    [[P[4][1], 30], [P[4][4], 25]],   // Mozzarella + Cheddar
+  ],
+  5: [ // Heartland Meat — 2 initiatives
+    [[P[5][0], 24], [P[5][3], 12]],   // Ribeye + Baby Back Ribs
+    [[P[5][5], 15], [P[5][6],  8]],   // Brisket + Filet Mignon
+  ],
+  6: [ // Pacific Coast — 2 initiatives
+    [[P[6][0], 20], [P[6][1], 48]],   // Sourdough Boule + Pretzel Bun
+    [[P[6][3], 36], [P[6][6], 40]],   // Brioche Bun + Croissant
+  ],
+  7: [ // Alpine Foods — 2 initiatives
+    [[P[7][0], 48], [P[7][4], 100]],  // Mac & Cheese + Potato Wedge
+    [[P[7][1], 36], [P[7][7],  72]],  // Chicken Alfredo + Chicken Nugget
+  ],
+};
+
+const STAGES   = ['planning', 'in_process', 'won', 'lost'];
+const DUE_DATES = ['2026-01-31','2026-02-15','2026-02-28','2026-03-15','2026-03-31','2026-04-15','2026-04-30'];
+const tier1Mfrs = [1, 2, 3, 4, 5, 6, 7];
+const repUsers  = reps.slice(1); // skip reps[0] = Bob (manager)
+
+let octTotal = 0;
+for (let ri = 0; ri < repUsers.length; ri++) {
+  const repId = repUsers[ri];
+
+  // 4 KH initiatives per rep
+  for (let k = 0; k < 4; k++) {
+    const acct    = allAccounts[(ri * 4 + k) % allAccounts.length];
+    const prodPair = initProducts[0][k];
+    const stage   = STAGES[(ri + k) % STAGES.length];
+    const due     = DUE_DATES[(ri * 2 + k) % DUE_DATES.length];
+    const oppId   = createInitOpp(acct.id, `${acct.name} — Kraft Heinz Initiative`, stage, due, prodPair);
+    const tid     = insertOCT.run(repId, M[0], 2026, 1, acct.name, due, 'KH condiment & sauce program.', U[0]).lastInsertRowid;
+    insertOCTC.run(tid, acct.id, acct.name, 1, oppId);
+    octTotal++;
+  }
+
+  // 2 initiatives per Tier 1 manufacturer
+  for (const mfrIdx of tier1Mfrs) {
+    for (let k = 0; k < 2; k++) {
+      const acct    = allAccounts[(ri * 2 + k + mfrIdx * 3) % allAccounts.length];
+      const prodPair = initProducts[mfrIdx][k];
+      const stage   = STAGES[(ri + k + mfrIdx) % STAGES.length];
+      const due     = DUE_DATES[(ri + k + mfrIdx) % DUE_DATES.length];
+      const oppId   = createInitOpp(acct.id, `${acct.name} — ${mfrNames[mfrIdx]} Initiative`, stage, due, prodPair);
+      const tid     = insertOCT.run(repId, M[mfrIdx], 2026, 1, acct.name, due, '', U[0]).lastInsertRowid;
+      insertOCTC.run(tid, acct.id, acct.name, 1, oppId);
+      octTotal++;
+    }
+  }
 }
-console.log(`✓ ${octTotal} operator call targets (1-2 focused products each, linked to pipeline)`);
+console.log(`✓ ${octTotal} operator call targets (4 KH + 2 per Tier 1 per rep)`);
 
 // ── Distributor Initiatives — 1-2 products per initiative ─────────────────────
 // Each = 1 rep targeting 1 distributor to present 1-2 products from 1 manufacturer
