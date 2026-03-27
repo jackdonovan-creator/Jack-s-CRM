@@ -20,6 +20,7 @@ const baseNavGroups = [
   },
   {
     label: 'Information',
+    collapsible: true,
     items: [
       { to: '/accounts', label: 'Operators', icon: '▦' },
       { to: '/contacts', label: 'Contacts', icon: '◉' },
@@ -109,6 +110,7 @@ export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
   const activityRef = useRef(null);
   const switcherRef = useRef(null);
 
@@ -200,12 +202,31 @@ export default function Layout() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-2">
-          {navGroups.map(({ label, items }) => (
+          {navGroups.map(({ label, items, collapsible }) => {
+            const isCollapsed = collapsible && collapsedGroups[label];
+            return (
             <div key={label} className="mb-1">
-              <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider" style={{ color: '#5BA3D9' }}>
-                {label}
-              </p>
-              <div>
+              {collapsible ? (
+                <button
+                  onClick={() => setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }))}
+                  className="w-full flex items-center justify-between px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider hover:opacity-80 transition-opacity"
+                  style={{ color: '#5BA3D9' }}
+                >
+                  <span>{label}</span>
+                  <svg
+                    className="w-3 h-3 flex-shrink-0 transition-transform duration-200"
+                    style={{ transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)' }}
+                    fill="currentColor" viewBox="0 0 20 20"
+                  >
+                    <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              ) : (
+                <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider" style={{ color: '#5BA3D9' }}>
+                  {label}
+                </p>
+              )}
+              {!isCollapsed && <div>
                 {items.map(({ to, label: itemLabel, end }) => (
                   <NavLink
                     key={to}
@@ -231,9 +252,10 @@ export default function Layout() {
                     )}
                   </NavLink>
                 ))}
-              </div>
+              </div>}
             </div>
-          ))}
+            );
+          })}
         </nav>
 
         <div className="px-4 py-2.5 border-t border-white/10 text-xs" style={{ color: '#5BA3D9' }}>
