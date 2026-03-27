@@ -1,6 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import Modal from '../components/Modal';
+
+function formatDateParts(iso) {
+  if (!iso) return null;
+  // Handle plain date strings like "2026-04-15" without timezone shift
+  const d = iso.includes('T') ? new Date(iso) : new Date(iso + 'T00:00:00');
+  return {
+    mon: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+    day: d.getDate(),
+    year: d.getFullYear(),
+  };
+}
 
 export default function TradeShows() {
   const [shows, setShows] = useState([]);
@@ -12,6 +23,9 @@ export default function TradeShows() {
   const [addAttendeeForm, setAddAttendeeForm] = useState({ account_id: '', contact_id: '' });
   const [addProductForm, setAddProductForm] = useState({ product_id: '', manufacturer_id: '', notes: '' });
   const [contacts, setContacts] = useState([]);
+  const [editingField, setEditingField] = useState(null); // { id, field }
+  const [fieldDraft, setFieldDraft] = useState('');
+  const editRef = useRef(null);
 
   useEffect(() => {
     load();
@@ -80,6 +94,25 @@ export default function TradeShows() {
     }
   }, [addAttendeeForm.account_id]);
 
+  function startEdit(show, field) {
+    setEditingField({ id: show.id, field });
+    setFieldDraft(show[field] || '');
+    setTimeout(() => editRef.current?.focus(), 0);
+  }
+
+  async function saveField(show) {
+    if (!editingField) return;
+    await api.updateTradeShow(show.id, { [editingField.field]: fieldDraft });
+    setEditingField(null);
+    load();
+  }
+
+  function cancelEdit() { setEditingField(null); }
+
+  function isEditing(show, field) {
+    return editingField?.id === show.id && editingField?.field === field;
+  }
+
   return (
     <div className="p-6">
       <div className="mb-6">
@@ -90,36 +123,129 @@ export default function TradeShows() {
       {loading ? (
         <div className="text-center py-12 text-gray-400">Loading...</div>
       ) : (
-        <div className="space-y-4">
-          {shows.map(show => (
-            <div key={show.id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-1">
-                    <h3 className="font-semibold text-gray-900 text-lg">🎪 {show.name}</h3>
-                    {show.show_date && (
-                      <span className="text-sm bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full">{show.show_date}</span>
+        <div className="relative">
+          {shows.length > 0 && (
+            <div className="absolute left-[3.25rem] top-0 bottom-0 w-px bg-gray-200 z-0" />
+          )}
+          <div className="space-y-2">
+            {shows.map(show => {
+              const dp = formatDateParts(show.show_date);
+              return (
+                <div key={show.id} className="relative flex gap-4 items-stretch">
+                  {/* Date block */}
+                  <div className="flex-shrink-0 w-[3.75rem] flex flex-col items-center justify-start pt-3 z-10">
+                    {dp ? (
+                      <div className="bg-white border border-gray-200 rounded-lg shadow-sm text-center w-full py-1 px-1">
+                        <div className="text-[9px] font-bold text-brand-600 tracking-widest leading-none">{dp.mon}</div>
+                        <div className="text-xl font-bold text-gray-900 leading-tight">{dp.day}</div>
+                        <div className="text-[9px] text-gray-400 leading-none">{dp.year}</div>
+                      </div>
+                    ) : (
+                      <div
+                        className="w-full h-12 border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center cursor-pointer hover:border-brand-300 transition-colors"
+                        title="Click to set date"
+                        onClick={() => startEdit(show, 'show_date')}
+                      >
+                        <span className="text-gray-300 text-xs">date</span>
+                      </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-4 text-sm text-gray-600 mt-1">
-                    {show.distributor_name && <span>🚚 {show.distributor_name}</span>}
-                    {show.location && <span>📍 {show.location}</span>}
-                    <span>👥 {show.attendee_count} operators</span>
-                    <span>📦 {show.product_count} products shown</span>
+
+                  {/* Card */}
+                  <div className="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow py-3 px-4 z-10">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-1 min-w-0">
+                        {/* Row 1: name (inline editable) + distributor + location */}
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          {isEditing(show, 'name') ? (
+                            <input
+                              ref={editRef}
+                              className="input text-sm font-semibold py-0.5 flex-1"
+                              value={fieldDraft}
+                              onChange={e => setFieldDraft(e.target.value)}
+                              onBlur={() => saveField(show)}
+                              onKeyDown={e => { if (e.key === 'Enter') saveField(show); if (e.key === 'Escape') cancelEdit(); }}
+                            />
+                          ) : (
+                            <h3
+                              className="font-semibold text-gray-900 text-sm cursor-pointer hover:text-brand-700 transition-colors"
+                              title="Click to edit"
+                              onClick={() => startEdit(show, 'name')}
+                            >
+                              🎪 {show.name}
+                            </h3>
+                          )}
+                          {show.distributor_name && (
+                            <span className="text-xs text-gray-400">🚚 {show.distributor_name}</span>
+                          )}
+                          {show.location && !isEditing(show, 'location') && (
+                            <span
+                              className="text-xs text-gray-400 cursor-pointer hover:text-gray-600"
+                              title="Click to edit location"
+                              onClick={() => startEdit(show, 'location')}
+                            >
+                              📍 {show.location}
+                            </span>
+                          )}
+                          {isEditing(show, 'location') && (
+                            <input
+                              ref={editRef}
+                              className="input text-xs py-0.5 w-48"
+                              value={fieldDraft}
+                              onChange={e => setFieldDraft(e.target.value)}
+                              onBlur={() => saveField(show)}
+                              onKeyDown={e => { if (e.key === 'Enter') saveField(show); if (e.key === 'Escape') cancelEdit(); }}
+                            />
+                          )}
+                        </div>
+
+                        {/* Row 2: stats chips */}
+                        <div className="flex gap-3 mt-1 text-xs text-gray-500">
+                          <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">👥 {show.attendee_count} operators</span>
+                          <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">📦 {show.product_count} products</span>
+                        </div>
+
+                        {/* Row 3: description (inline editable) */}
+                        {isEditing(show, 'description') ? (
+                          <div className="mt-1.5 flex gap-2 items-start">
+                            <textarea
+                              ref={editRef}
+                              className="input text-xs flex-1 min-h-[2.5rem] py-1"
+                              value={fieldDraft}
+                              onChange={e => setFieldDraft(e.target.value)}
+                              onKeyDown={e => { if (e.key === 'Escape') cancelEdit(); }}
+                            />
+                            <div className="flex flex-col gap-1">
+                              <button onClick={() => saveField(show)} className="btn-primary text-xs px-2 py-0.5">Save</button>
+                              <button onClick={cancelEdit} className="btn-secondary text-xs px-2 py-0.5">Cancel</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p
+                            className="text-xs text-gray-400 mt-1 line-clamp-1 cursor-pointer hover:text-gray-600 hover:line-clamp-none transition-all italic"
+                            title="Click to edit description"
+                            onClick={() => startEdit(show, 'description')}
+                          >
+                            {show.description || <span className="text-gray-300 not-italic">+ Add description…</span>}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => openDetail(show)}
+                        className="flex-shrink-0 text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium"
+                      >
+                        Details
+                      </button>
+                    </div>
                   </div>
-                  {show.description && (
-                    <p className="text-sm text-gray-500 mt-2 line-clamp-2">{show.description}</p>
-                  )}
                 </div>
-                <div className="flex gap-2 flex-shrink-0 ml-4">
-                  <button onClick={() => openDetail(show)} className="text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium">Details</button>
-                </div>
-              </div>
-            </div>
-          ))}
-          {shows.length === 0 && (
-            <div className="text-center py-12 text-gray-400">No trade shows found</div>
-          )}
+              );
+            })}
+            {shows.length === 0 && (
+              <div className="text-center py-12 text-gray-400">No trade shows found</div>
+            )}
+          </div>
         </div>
       )}
 

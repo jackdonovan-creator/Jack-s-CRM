@@ -186,6 +186,8 @@ export default function Campaigns() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [generateTarget, setGenerateTarget] = useState(null); // campaign to generate for
   const [emailStats, setEmailStats] = useState([]);
+  const [editingGoal, setEditingGoal] = useState(null);
+  const [goalDraft, setGoalDraft] = useState('');
 
   useEffect(() => {
     load();
@@ -215,6 +217,28 @@ export default function Campaigns() {
   // Build email stats lookup: campaign_id → { total, pending, sent }
   const statsById = Object.fromEntries(emailStats.map(s => [s.campaign_id, s]));
 
+  async function cycleStatus(c) {
+    const next = { draft: 'sent', sent: 'scheduled', scheduled: 'draft' };
+    await api.updateCampaign(c.id, { status: next[c.status] || 'draft' });
+    load();
+  }
+
+  async function saveGoal(c) {
+    await api.updateCampaign(c.id, { goal: goalDraft });
+    setEditingGoal(null);
+    load();
+  }
+
+  function formatDateParts(iso) {
+    if (!iso) return null;
+    const d = new Date(iso);
+    return {
+      mon: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+      day: d.getDate(),
+      year: d.getFullYear(),
+    };
+  }
+
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
@@ -235,53 +259,111 @@ export default function Campaigns() {
           <option value="">All Statuses</option>
           <option value="draft">Draft</option>
           <option value="sent">Sent</option>
+          <option value="scheduled">Scheduled</option>
         </select>
       </div>
 
       {loading ? (
         <div className="text-center py-12 text-gray-400">Loading...</div>
       ) : (
-        <div className="space-y-3">
-          {filtered.map(c => {
-            const stats = statsById[c.id];
-            return (
-              <div key={c.id} className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="flex items-start gap-4">
-                  <div className="text-3xl">📧</div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-1 flex-wrap">
-                      <h3 className="font-semibold text-gray-900">{c.name}</h3>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${STATUS_COLORS[c.status] || STATUS_COLORS.draft}`}>{c.status}</span>
-                      {c.manufacturer_name && <span className="text-xs text-gray-500">🏭 {c.manufacturer_name}</span>}
-                    </div>
-                    {c.goal && (
-                      <p className="text-sm text-gray-600 mb-2 italic line-clamp-2">"{c.goal}"</p>
-                    )}
-                    {stats && (
-                      <div className="flex gap-3 text-xs text-gray-500">
-                        <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{stats.total} emails generated</span>
-                        {stats.pending > 0 && <span className="bg-yellow-50 text-yellow-700 px-2 py-0.5 rounded-full">{stats.pending} pending</span>}
-                        {stats.sent > 0 && <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full">{stats.sent} sent</span>}
+        <div className="relative">
+          {/* Timeline spine */}
+          {filtered.length > 0 && (
+            <div className="absolute left-[3.25rem] top-0 bottom-0 w-px bg-gray-200 z-0" />
+          )}
+          <div className="space-y-2">
+            {filtered.map(c => {
+              const stats = statsById[c.id];
+              const dp = formatDateParts(c.created_at);
+              const isEditingGoal = editingGoal === c.id;
+              return (
+                <div key={c.id} className="relative flex gap-4 items-stretch">
+                  {/* Date block */}
+                  <div className="flex-shrink-0 w-[3.75rem] flex flex-col items-center justify-start pt-3 z-10">
+                    {dp ? (
+                      <div className="bg-white border border-gray-200 rounded-lg shadow-sm text-center w-full py-1 px-1">
+                        <div className="text-[9px] font-bold text-brand-600 tracking-widest leading-none">{dp.mon}</div>
+                        <div className="text-xl font-bold text-gray-900 leading-tight">{dp.day}</div>
+                        <div className="text-[9px] text-gray-400 leading-none">{dp.year}</div>
                       </div>
+                    ) : (
+                      <div className="w-full h-12 bg-gray-100 rounded-lg" />
                     )}
                   </div>
-                  <button
-                    onClick={() => setGenerateTarget(c)}
-                    className="flex-shrink-0 text-sm bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium"
-                  >
-                    ✨ Generate Emails
-                  </button>
+
+                  {/* Card */}
+                  <div className="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow py-3 px-4 z-10">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-1 min-w-0">
+                        {/* Row 1: name + status + manufacturer */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-semibold text-gray-900 text-sm leading-snug">{c.name}</h3>
+                          <button
+                            title="Click to cycle status"
+                            onClick={() => cycleStatus(c)}
+                            className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize cursor-pointer hover:opacity-80 transition-opacity ${STATUS_COLORS[c.status] || STATUS_COLORS.draft}`}
+                          >
+                            {c.status}
+                          </button>
+                          {c.manufacturer_name && (
+                            <span className="text-xs text-gray-400">🏭 {c.manufacturer_name}</span>
+                          )}
+                        </div>
+
+                        {/* Row 2: goal — inline editable */}
+                        {isEditingGoal ? (
+                          <div className="mt-1.5 flex gap-2 items-start">
+                            <textarea
+                              autoFocus
+                              className="input text-sm flex-1 min-h-[3rem] py-1"
+                              value={goalDraft}
+                              onChange={e => setGoalDraft(e.target.value)}
+                              onKeyDown={e => { if (e.key === 'Escape') setEditingGoal(null); }}
+                            />
+                            <div className="flex flex-col gap-1">
+                              <button onClick={() => saveGoal(c)} className="btn-primary text-xs px-2 py-1">Save</button>
+                              <button onClick={() => setEditingGoal(null)} className="btn-secondary text-xs px-2 py-1">Cancel</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p
+                            className="text-xs text-gray-500 mt-1 italic line-clamp-1 cursor-pointer hover:text-gray-700 hover:line-clamp-none transition-all"
+                            title="Click to edit"
+                            onClick={() => { setEditingGoal(c.id); setGoalDraft(c.goal || ''); }}
+                          >
+                            {c.goal ? `"${c.goal}"` : <span className="text-gray-300 not-italic">+ Add goal…</span>}
+                          </p>
+                        )}
+
+                        {/* Row 3: email stats */}
+                        {stats && (
+                          <div className="flex gap-2 mt-1.5 text-xs">
+                            <span className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{stats.total} generated</span>
+                            {stats.pending > 0 && <span className="bg-yellow-50 text-yellow-700 px-2 py-0.5 rounded-full">{stats.pending} pending</span>}
+                            {stats.sent > 0 && <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full">{stats.sent} sent</span>}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => setGenerateTarget(c)}
+                        className="flex-shrink-0 text-xs bg-brand-50 text-brand-700 hover:bg-brand-100 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap"
+                      >
+                        ✨ Generate Emails
+                      </button>
+                    </div>
+                  </div>
                 </div>
+              );
+            })}
+            {filtered.length === 0 && (
+              <div className="text-center py-12 text-gray-400">
+                <p className="text-4xl mb-3">📧</p>
+                <p className="font-medium">No campaigns yet</p>
+                <p className="text-sm mt-1">Click "New Campaign" to create one and start generating personalized outreach emails.</p>
               </div>
-            );
-          })}
-          {filtered.length === 0 && (
-            <div className="text-center py-12 text-gray-400">
-              <p className="text-4xl mb-3">📧</p>
-              <p className="font-medium">No campaigns yet</p>
-              <p className="text-sm mt-1">Click "New Campaign" to create one and start generating personalized outreach emails.</p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 
