@@ -873,7 +873,7 @@ export default function CeoDashboard() {
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Reps</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
-                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Sales Made</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Annual Cases</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Attainment</th>
                       <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-40">Progress</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">EBITDA</th>
