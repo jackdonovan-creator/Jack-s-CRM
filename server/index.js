@@ -43,6 +43,9 @@ app.use('/api/campaign-emails', require('./routes/campaign-emails'));
 app.use('/api/ai', require('./routes/ai-parse'));
 app.use('/api/inbound-email', require('./routes/inbound-email'));
 
+// Serve avatar images
+app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));
+
 // Serve static frontend in production
 if (process.env.NODE_ENV === 'production') {
   const clientBuild = path.join(__dirname, '..', 'client', 'dist');
