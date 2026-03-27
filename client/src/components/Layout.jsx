@@ -81,21 +81,24 @@ const roleInitials = (name) => {
   return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
 };
 
+const AVATAR_COLORS = [
+  '#0176D3', '#059669', '#7C3AED', '#D97706',
+  '#B91C1C', '#0891B2', '#BE185D', '#65A30D',
+  '#9333EA', '#0369A1', '#B45309', '#166534',
+];
+
+function avatarColor(name) {
+  if (!name) return AVATAR_COLORS[0];
+  const hash = [...name].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
 function UserAvatar({ user, size = 'md' }) {
-  const dim = size === 'sm' ? 'w-6 h-6 text-xs' : 'w-7 h-7 text-xs';
-  if (user?.photo) {
-    return (
-      <img
-        src={`/avatars/${user.photo}`}
-        alt={user.name}
-        className={`${dim} rounded-full object-cover flex-shrink-0`}
-      />
-    );
-  }
+  const dim = size === 'sm' ? 'w-6 h-6 text-[10px]' : 'w-7 h-7 text-xs';
   return (
     <div
       className={`${dim} rounded-full flex items-center justify-center font-bold text-white flex-shrink-0`}
-      style={{ background: '#0176D3' }}
+      style={{ background: avatarColor(user?.name) }}
     >
       {roleInitials(user?.name)}
     </div>
