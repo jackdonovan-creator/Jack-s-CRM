@@ -81,6 +81,27 @@ const roleInitials = (name) => {
   return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
 };
 
+function UserAvatar({ user, size = 'md' }) {
+  const dim = size === 'sm' ? 'w-6 h-6 text-xs' : 'w-7 h-7 text-xs';
+  if (user?.photo) {
+    return (
+      <img
+        src={`/avatars/${user.photo}`}
+        alt={user.name}
+        className={`${dim} rounded-full object-cover flex-shrink-0`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`${dim} rounded-full flex items-center justify-center font-bold text-white flex-shrink-0`}
+      style={{ background: '#0176D3' }}
+    >
+      {roleInitials(user?.name)}
+    </div>
+  );
+}
+
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -132,12 +153,7 @@ export default function Layout() {
               onClick={() => setSwitcherOpen(o => !o)}
               className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-left transition-colors hover:bg-white/10"
             >
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                style={{ background: '#0176D3' }}
-              >
-                {roleInitials(currentUser?.name)}
-              </div>
+              <UserAvatar user={currentUser} size="md" />
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold text-white truncate">{currentUser?.name ?? '…'}</div>
                 <div className="text-xs text-blue-300 opacity-80">{roleLabel(currentUser?.role)}</div>
@@ -161,12 +177,7 @@ export default function Layout() {
                         u.id === currentUser?.id ? 'bg-white/10' : ''
                       }`}
                     >
-                      <div
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                        style={{ background: '#0176D3' }}
-                      >
-                        {roleInitials(u.name)}
-                      </div>
+                      <UserAvatar user={u} size="sm" />
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-medium text-white truncate">{u.name}</div>
                         <div className="text-xs opacity-60" style={{ color: '#9DC8F0' }}>{roleLabel(u.role)}</div>
