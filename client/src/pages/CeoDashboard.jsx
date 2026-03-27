@@ -838,8 +838,8 @@ export default function CeoDashboard() {
                 const totalRevenue = totalEbitda / 0.30;
                 return (
               <div className="grid grid-cols-3 gap-3">
-                <KpiCard icon="💰" label="Revenue" value={fmtCur(totalRevenue)} sub="30% net margin" accent="green" />
-                <KpiCard icon="📊" label="EBITDA"  value={fmtCur(totalEbitda)} sub="30% margin" accent="teal" />
+                <KpiCard icon="💰" label="Revenue" value={fmtCur(totalRevenue)} accent="green" />
+                <KpiCard icon="📊" label="EBITDA"  value={fmtCur(totalEbitda)} accent="teal" />
                 <KpiCard icon={enterprise.ebitda_growth_pct >= 0 ? '📈' : '📉'} label="EBITDA Growth"
                   value={enterprise.ebitda_growth_pct != null
                     ? `${enterprise.ebitda_growth_pct >= 0 ? '+' : ''}${enterprise.ebitda_growth_pct}%`
