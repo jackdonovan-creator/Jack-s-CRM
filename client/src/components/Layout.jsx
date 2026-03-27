@@ -6,7 +6,6 @@ const ACTIVITY_TYPES = [
   { to: '/sales-logs/new?type=operator_call',            icon: '🍽️', label: 'Sales Call – Operator' },
   { to: '/sales-logs/new?type=distributor_call',         icon: '🚚', label: 'Sales Call – Distributor' },
   { to: '/sales-logs/new?type=trade_show',               icon: '🎪', label: 'Trade Show' },
-  { to: '/sales-logs/new?type=distributor_presentation', icon: '📊', label: 'Distributor Presentation' },
 ];
 
 const baseNavGroups = [
