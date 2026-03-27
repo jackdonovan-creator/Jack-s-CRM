@@ -229,9 +229,21 @@ export default function Campaigns() {
     load();
   }
 
-  function formatDateParts(iso) {
-    if (!iso) return null;
-    const d = new Date(iso);
+  // Compute the Monday deployment date for a campaign at position `index`
+  // (3 campaigns per Monday, starting from the next Monday after today)
+  function deployDateForIndex(index) {
+    const today = new Date();
+    const dow = today.getDay(); // 0=Sun … 6=Sat
+    const daysUntilMonday = dow === 1 ? 7 : ((8 - dow) % 7 || 7);
+    const base = new Date(today);
+    base.setDate(today.getDate() + daysUntilMonday);
+    base.setHours(0, 0, 0, 0);
+    const weekOffset = Math.floor(index / 3);
+    base.setDate(base.getDate() + weekOffset * 7);
+    return base;
+  }
+
+  function formatDateParts(d) {
     return {
       mon: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
       day: d.getDate(),
@@ -272,22 +284,24 @@ export default function Campaigns() {
             <div className="absolute left-[3.25rem] top-0 bottom-0 w-px bg-gray-200 z-0" />
           )}
           <div className="space-y-2">
-            {filtered.map(c => {
+            {filtered.map((c, i) => {
               const stats = statsById[c.id];
-              const dp = formatDateParts(c.created_at);
+              const deployDate = deployDateForIndex(i);
+              const dp = formatDateParts(deployDate);
+              const isFirstOfGroup = i % 3 === 0; // show date block only for first in each Monday group
               const isEditingGoal = editingGoal === c.id;
               return (
                 <div key={c.id} className="relative flex gap-4 items-stretch">
-                  {/* Date block */}
+                  {/* Date block — shown only for the first of each Monday group */}
                   <div className="flex-shrink-0 w-[3.75rem] flex flex-col items-center justify-start pt-3 z-10">
-                    {dp ? (
+                    {isFirstOfGroup ? (
                       <div className="bg-white border border-gray-200 rounded-lg shadow-sm text-center w-full py-1 px-1">
                         <div className="text-[9px] font-bold text-brand-600 tracking-widest leading-none">{dp.mon}</div>
                         <div className="text-xl font-bold text-gray-900 leading-tight">{dp.day}</div>
                         <div className="text-[9px] text-gray-400 leading-none">{dp.year}</div>
                       </div>
                     ) : (
-                      <div className="w-full h-12 bg-gray-100 rounded-lg" />
+                      <div className="w-full" /> // spacer keeps alignment
                     )}
                   </div>
 
