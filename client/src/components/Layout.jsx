@@ -38,8 +38,7 @@ const baseNavGroups = [
   {
     label: 'Reporting',
     items: [
-      { to: '/client-dashboard', label: 'Client Dashboard', icon: '◆' },
-      { to: '/reports', label: 'Client Reports', icon: '◧' },
+{ to: '/reports', label: 'Client Reports', icon: '◧' },
       { to: '/email-drafts', label: 'Email Drafts', icon: '◉' },
     ],
   },
