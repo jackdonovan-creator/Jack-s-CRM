@@ -13,34 +13,34 @@ const baseNavGroups = [
   {
     label: 'Overview',
     items: [
-      { to: '/', label: 'Dashboard', icon: '📊', end: true },
-      { to: '/initiatives', label: 'Initiatives', icon: '🎯' },
-      { to: '/opportunities', label: 'Pipeline', icon: '📈' },
+      { to: '/', label: 'Dashboard', icon: '◈', end: true },
+      { to: '/initiatives', label: 'Initiatives', icon: '◎' },
+      { to: '/opportunities', label: 'Pipeline', icon: '◆' },
     ],
   },
   {
     label: 'Information',
     items: [
-      { to: '/accounts', label: 'Operators', icon: '🏢' },
-      { to: '/contacts', label: 'Contacts', icon: '👤' },
-      { to: '/manufacturers', label: 'Manufacturers', icon: '🏭' },
-      { to: '/products', label: 'Products', icon: '📦' },
-      { to: '/distributors', label: 'Distributors', icon: '🚚' },
+      { to: '/accounts', label: 'Operators', icon: '▦' },
+      { to: '/contacts', label: 'Contacts', icon: '◉' },
+      { to: '/manufacturers', label: 'Manufacturers', icon: '◧' },
+      { to: '/products', label: 'Products', icon: '◫' },
+      { to: '/distributors', label: 'Distributors', icon: '▣' },
     ],
   },
   {
     label: 'Marketing',
     items: [
-      { to: '/campaigns', label: 'Campaigns', icon: '📧' },
-      { to: '/trade-shows', label: 'Trade Shows', icon: '🎪' },
+      { to: '/campaigns', label: 'Campaigns', icon: '◈' },
+      { to: '/trade-shows', label: 'Trade Shows', icon: '◎' },
     ],
   },
   {
     label: 'Reporting',
     items: [
-      { to: '/client-dashboard', label: 'Client Dashboard', icon: '📊' },
-      { to: '/reports', label: 'Client Reports', icon: '📋' },
-      { to: '/email-drafts', label: 'Email Drafts', icon: '✉️' },
+      { to: '/client-dashboard', label: 'Client Dashboard', icon: '◆' },
+      { to: '/reports', label: 'Client Reports', icon: '◧' },
+      { to: '/email-drafts', label: 'Email Drafts', icon: '◉' },
     ],
   },
 ];
@@ -48,40 +48,38 @@ const baseNavGroups = [
 const managerGroup = {
   label: 'Management',
   items: [
-    { to: '/manager-dashboard', label: 'Team Dashboard', icon: '📊' },
-    { to: '/manager-goals', label: 'Sales Targets', icon: '📐' },
+    { to: '/manager-dashboard', label: 'Team Dashboard', icon: '◈' },
+    { to: '/manager-goals', label: 'Sales Targets', icon: '◎' },
   ],
 };
 
 const ceoGroup = {
   label: 'Executive',
   items: [
-    { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '🏢' },
+    { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '▦' },
   ],
 };
 
 const clientManagerGroup = {
   label: 'Client Management',
   items: [
-    { to: '/client-manager-dashboard', label: 'KH & T1 Dashboard', icon: '⭐' },
-    { to: '/client-manager-targets',   label: 'Set Targets',        icon: '📐' },
-    { to: '/client-manager-reports',   label: 'Revenue Reports',    icon: '📊' },
+    { to: '/client-manager-dashboard', label: 'KH & T1 Dashboard', icon: '◈' },
+    { to: '/client-manager-targets',   label: 'Set Targets',        icon: '◎' },
+    { to: '/client-manager-reports',   label: 'Revenue Reports',    icon: '◆' },
   ],
-};
-
-const roleIcon = (role) => {
-  if (role === 'ceo')            return '🏢';
-  if (role === 'client_manager') return '⭐';
-  if (role === 'manager')        return '👔';
-  return '👤';
 };
 
 const roleLabel = (role) => {
   if (role === 'ceo')            return 'CEO';
   if (role === 'client_manager') return 'Client Manager';
   if (role === 'manager')        return 'Manager';
-  if (role === 'rep')            return 'Rep';
+  if (role === 'rep')            return 'Sales Rep';
   return role;
+};
+
+const roleInitials = (name) => {
+  if (!name) return '?';
+  return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
 };
 
 export default function Layout() {
@@ -89,10 +87,12 @@ export default function Layout() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const activityRef = useRef(null);
+  const switcherRef = useRef(null);
 
   useEffect(() => {
     function close(e) {
       if (activityRef.current && !activityRef.current.contains(e.target)) setActivityOpen(false);
+      if (switcherRef.current && !switcherRef.current.contains(e.target)) setSwitcherOpen(false);
     }
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
@@ -110,30 +110,47 @@ export default function Layout() {
     : baseNavGroups;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
-      {/* Sidebar */}
-      <aside className="w-56 flex-shrink-0 bg-gray-900 flex flex-col overflow-y-auto">
-        <div className="px-4 pt-5 pb-3 border-b border-gray-700">
-          <div className="text-brand-400 text-xl font-bold">🍽️ Jack's CRM</div>
-          <div className="text-gray-400 text-xs mt-0.5">Foodservice Sales Agency</div>
+    <div className="flex h-screen overflow-hidden bg-[#F3F2F2]">
+      {/* Salesforce-style sidebar — dark navy */}
+      <aside className="w-60 flex-shrink-0 flex flex-col overflow-hidden" style={{ background: '#032D60' }}>
+
+        {/* App header */}
+        <div className="px-4 py-4 border-b border-white/10">
+          <div className="flex items-center gap-2.5 mb-3">
+            {/* App launcher icon */}
+            <div className="w-8 h-8 rounded flex items-center justify-center text-base" style={{ background: '#0176D3' }}>
+              🍽️
+            </div>
+            <div>
+              <div className="text-white text-sm font-bold leading-tight">Jack's CRM</div>
+              <div className="text-blue-300 text-xs leading-tight opacity-80">Foodservice Sales</div>
+            </div>
+          </div>
 
           {/* User switcher */}
-          <div className="mt-3 relative">
+          <div className="relative" ref={switcherRef}>
             <button
               onClick={() => setSwitcherOpen(o => !o)}
-              className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-left transition-colors hover:bg-white/10"
             >
-              <span className="text-base">{roleIcon(currentUser?.role)}</span>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-gray-200 truncate">{currentUser?.name ?? '…'}</div>
-                <div className="text-xs text-gray-500">{roleLabel(currentUser?.role)}</div>
+              <div
+                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
+                style={{ background: '#0176D3' }}
+              >
+                {roleInitials(currentUser?.name)}
               </div>
-              <span className="text-gray-500 text-xs">{switcherOpen ? '▲' : '▼'}</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold text-white truncate">{currentUser?.name ?? '…'}</div>
+                <div className="text-xs text-blue-300 opacity-80">{roleLabel(currentUser?.role)}</div>
+              </div>
+              <svg className="w-3 h-3 text-blue-300 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+              </svg>
             </button>
 
             {switcherOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl overflow-hidden z-50">
-                <div className="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide border-b border-gray-700">
+              <div className="absolute top-full left-0 right-0 mt-1 rounded shadow-2xl overflow-hidden z-50 border border-white/10" style={{ background: '#022049' }}>
+                <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b border-white/10" style={{ color: '#5BA3D9' }}>
                   Switch User
                 </div>
                 <div className="max-h-64 overflow-y-auto">
@@ -141,16 +158,25 @@ export default function Layout() {
                     <button
                       key={u.id}
                       onClick={() => { switchUser(u); setSwitcherOpen(false); }}
-                      className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-700 transition-colors ${
-                        u.id === currentUser?.id ? 'bg-gray-700' : ''
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-white/10 ${
+                        u.id === currentUser?.id ? 'bg-white/10' : ''
                       }`}
                     >
-                      <span className="text-sm">{roleIcon(u.role)}</span>
-                      <div>
-                        <div className="text-xs font-medium text-gray-200">{u.name}</div>
-                        <div className="text-xs text-gray-500">{roleLabel(u.role)}</div>
+                      <div
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
+                        style={{ background: '#0176D3' }}
+                      >
+                        {roleInitials(u.name)}
                       </div>
-                      {u.id === currentUser?.id && <span className="ml-auto text-brand-400 text-xs">✓</span>}
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-medium text-white truncate">{u.name}</div>
+                        <div className="text-xs opacity-60" style={{ color: '#9DC8F0' }}>{roleLabel(u.role)}</div>
+                      </div>
+                      {u.id === currentUser?.id && (
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#1589EE' }} fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                        </svg>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -158,26 +184,38 @@ export default function Layout() {
             )}
           </div>
         </div>
-        <nav className="flex-1 px-3 py-3 space-y-4">
+
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto py-2">
           {navGroups.map(({ label, items }) => (
-            <div key={label}>
-              <p className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{label}</p>
-              <div className="space-y-0.5">
-                {items.map(({ to, label: itemLabel, icon, end }) => (
+            <div key={label} className="mb-1">
+              <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider" style={{ color: '#5BA3D9' }}>
+                {label}
+              </p>
+              <div>
+                {items.map(({ to, label: itemLabel, end }) => (
                   <NavLink
                     key={to}
                     to={to}
                     end={end}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      `flex items-center gap-2.5 pl-4 pr-3 py-2 text-sm font-medium transition-all relative ${
                         isActive
-                          ? 'bg-brand-600 text-white'
-                          : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                          ? 'text-white bg-white/15 border-r-2'
+                          : 'text-blue-200 hover:bg-white/10 hover:text-white'
                       }`
                     }
+                    style={({ isActive }) => isActive ? { borderRightColor: '#1589EE' } : {}}
                   >
-                    <span>{icon}</span>
-                    {itemLabel}
+                    {({ isActive }) => (
+                      <>
+                        <span
+                          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                          style={{ background: isActive ? '#1589EE' : 'rgba(155,195,230,0.4)' }}
+                        />
+                        {itemLabel}
+                      </>
+                    )}
                   </NavLink>
                 ))}
               </div>
@@ -185,39 +223,68 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="px-4 py-2 text-gray-600 text-xs border-t border-gray-700">
+        <div className="px-4 py-2.5 border-t border-white/10 text-xs" style={{ color: '#5BA3D9' }}>
           v2.1.0
         </div>
       </aside>
 
-      {/* Main content */}
-      <main className="flex-1 overflow-auto flex flex-col">
-        {/* Top bar — always visible across all pages */}
-        <div className="sticky top-0 z-20 bg-white border-b border-gray-100 px-6 py-2.5 flex justify-end shadow-sm">
-          <div ref={activityRef} className="relative">
-            <button
-              onClick={() => setActivityOpen(o => !o)}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-colors shadow-sm"
-            >
-              <span className="text-base leading-none">+</span> Log Activity <span className="text-xs opacity-80">▾</span>
-            </button>
-            {activityOpen && (
-              <div className="absolute right-0 top-full mt-1 w-56 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden z-50">
-                {ACTIVITY_TYPES.map(({ to, icon, label }) => (
-                  <Link
-                    key={to}
-                    to={to}
-                    onClick={() => setActivityOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-green-50 hover:text-green-800 transition-colors border-b border-gray-50 last:border-0"
-                  >
-                    <span className="text-base">{icon}</span>
-                    {label}
-                  </Link>
-                ))}
-              </div>
-            )}
+      {/* Main content area */}
+      <main className="flex-1 overflow-auto flex flex-col min-w-0">
+        {/* Salesforce-style top bar */}
+        <header className="sticky top-0 z-20 bg-white border-b flex items-center justify-between px-6 py-0" style={{ borderColor: '#DDDBDA', minHeight: '52px' }}>
+          {/* Left: global search placeholder */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 bg-[#F3F2F2] border rounded px-3 py-1.5 w-64" style={{ borderColor: '#DDDBDA' }}>
+              <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <span className="text-sm text-gray-400">Search...</span>
+            </div>
           </div>
-        </div>
+
+          {/* Right: actions */}
+          <div className="flex items-center gap-2" ref={activityRef}>
+            <div className="relative">
+              <button
+                onClick={() => setActivityOpen(o => !o)}
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded text-sm font-semibold text-white transition-colors shadow-sm"
+                style={{ background: '#0176D3' }}
+                onMouseOver={e => e.currentTarget.style.background = '#0B5CAB'}
+                onMouseOut={e => e.currentTarget.style.background = '#0176D3'}
+              >
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
+                </svg>
+                Log Activity
+                <svg className="w-3 h-3 opacity-70" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
+              </button>
+              {activityOpen && (
+                <div className="absolute right-0 top-full mt-1 w-60 bg-white rounded shadow-xl overflow-hidden z-50 border" style={{ borderColor: '#DDDBDA' }}>
+                  <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b" style={{ color: '#706E6B', borderColor: '#DDDBDA' }}>
+                    Activity Type
+                  </div>
+                  {ACTIVITY_TYPES.map(({ to, icon, label }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      onClick={() => setActivityOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors border-b last:border-0"
+                      style={{ color: '#3E3E3C', borderColor: '#F3F2F2' }}
+                      onMouseOver={e => e.currentTarget.style.background = '#EFF5FB'}
+                      onMouseOut={e => e.currentTarget.style.background = ''}
+                    >
+                      <span className="text-base">{icon}</span>
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
         <div className="flex-1">
           <Outlet />
         </div>
