@@ -917,7 +917,7 @@ export default function Opportunities() {
                             <>
                               <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
                               {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
-                              {o.initiative_id && (
+                              {(o.initiative_id || o.has_initiative > 0) && (
                                 <div className="mt-0.5">
                                   <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
                                     <span>★</span> Initiative

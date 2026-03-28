@@ -24,7 +24,11 @@ router.get('/', (req, res) => {
           WHERE opportunity_id = o.id
           ORDER BY sort_order, id LIMIT 3
         ) c2
-      ) as client_names
+      ) as client_names,
+      (
+        SELECT COUNT(*) FROM operator_call_target_clients octc
+        WHERE octc.account_id = o.account_id
+      ) as has_initiative
     FROM opportunities o
     LEFT JOIN accounts a ON a.id = o.account_id
     LEFT JOIN distributors d ON d.id = a.distributor_id
