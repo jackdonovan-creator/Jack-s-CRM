@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import DayRecapModal from './DayRecapModal';
 
 const ACTIVITY_TYPES = [
   { to: '/sales-logs/new?type=operator_call',            icon: '🍽️', label: 'Sales Call – Operator' },
@@ -150,6 +151,7 @@ export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const activityRef = useRef(null);
   const switcherRef = useRef(null);
@@ -415,9 +417,23 @@ export default function Layout() {
                 </svg>
               </button>
               {activityOpen && (
-                <div className="absolute right-0 top-full mt-1 w-60 bg-white rounded shadow-xl overflow-hidden z-50 border" style={{ borderColor: '#DDDBDA' }}>
+                <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded shadow-xl overflow-hidden z-50 border" style={{ borderColor: '#DDDBDA' }}>
+                  {/* Recap My Day — top of dropdown */}
+                  <button
+                    onClick={() => { setActivityOpen(false); setRecapOpen(true); }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-b text-left"
+                    style={{ color: '#032D60', borderColor: '#DDDBDA', background: '#EFF5FB' }}
+                    onMouseOver={e => e.currentTarget.style.background = '#D9EBF9'}
+                    onMouseOut={e => e.currentTarget.style.background = '#EFF5FB'}
+                  >
+                    <span className="text-base">🎙️</span>
+                    <div>
+                      <div className="font-semibold text-sm">Recap My Day</div>
+                      <div className="text-xs text-gray-500">Log all calls at once with AI</div>
+                    </div>
+                  </button>
                   <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b" style={{ color: '#706E6B', borderColor: '#DDDBDA' }}>
-                    Activity Type
+                    Single Call
                   </div>
                   {ACTIVITY_TYPES.map(({ to, icon, label }) => (
                     <Link
@@ -443,6 +459,10 @@ export default function Layout() {
           <Outlet />
         </div>
       </main>
+
+      {recapOpen && (
+        <DayRecapModal onClose={() => setRecapOpen(false)} />
+      )}
     </div>
   );
 }

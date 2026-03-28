@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
+import DayRecapModal from '../components/DayRecapModal';
 
 const LOG_ACTIONS = [
   {
@@ -66,6 +67,14 @@ export default function MobileHome() {
   const { currentUser } = useUser();
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showRecap, setShowRecap] = useState(false);
+
+  const refreshActivities = () => {
+    api.getActivities({ limit: 10, user_id: currentUser?.id })
+      .then(data => setActivities(Array.isArray(data) ? data.slice(0, 10) : []))
+      .catch(() => setActivities([]))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
     api.getActivities({ limit: 10, user_id: currentUser?.id })
@@ -78,10 +87,38 @@ export default function MobileHome() {
 
   return (
     <div className="flex flex-col min-h-full bg-[#F3F2F2]">
+      {showRecap && (
+        <DayRecapModal
+          onClose={() => setShowRecap(false)}
+          onSaved={refreshActivities}
+        />
+      )}
+
       {/* Greeting */}
       <div className="px-4 pt-5 pb-3">
         <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Hey, {firstName}</p>
         <h1 className="text-xl font-bold text-[#032D60] mt-0.5">What did you log today?</h1>
+      </div>
+
+      {/* Recap My Day — prominent shortcut */}
+      <div className="px-4 mb-3">
+        <button
+          onClick={() => setShowRecap(true)}
+          className="w-full flex items-center gap-3 bg-[#032D60] text-white rounded-xl px-4 py-3.5 active:opacity-80 transition-opacity"
+        >
+          <span className="text-xl">🎙️</span>
+          <div className="flex-1 text-left">
+            <p className="text-sm font-bold">Recap My Day</p>
+            <p className="text-xs text-blue-200">Describe all your calls at once — AI logs them</p>
+          </div>
+          <svg className="w-4 h-4 text-blue-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="px-4 mb-2">
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Or log a single call</p>
       </div>
 
       {/* Log Activity cards */}

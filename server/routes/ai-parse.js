@@ -202,6 +202,105 @@ Rules:
   }
 });
 
+/**
+ * POST /api/ai/parse-sales-day-recap
+ * Parses a free-form day recap into multiple structured sales log entries.
+ * Body:
+ *   recap         string  — stream-of-consciousness recap of the day
+ *   accounts      [{id, name}]
+ *   distributors  [{id, name}]
+ *   manufacturers [{id, name}]
+ *   products      [{name}]
+ *   today         string  — YYYY-MM-DD
+ *
+ * Returns { logs: [ { type, operator_name, activity_date, distributor_id, manufacturer_id,
+ *                     stage, notes, clients: [{client_name, products: [{product_name, result, weekly_volume}]}] } ] }
+ */
+router.post('/parse-sales-day-recap', async (req, res) => {
+  const { recap, accounts = [], distributors = [], manufacturers = [], products = [], today } = req.body;
+
+  if (!recap) return res.status(400).json({ error: 'recap is required' });
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(503).json({ error: 'AI features require ANTHROPIC_API_KEY to be configured.' });
+  }
+
+  const todayStr = today || new Date().toISOString().slice(0, 10);
+
+  const prompt = `You are helping a food-service sales rep log an entire day of calls into a CRM.
+
+The rep has described their day:
+"""
+${recap}
+"""
+
+Reference data:
+Known operator/account names: ${accounts.slice(0, 60).map(a => `${a.name} (id:${a.id})`).join(', ') || 'none'}
+Known distributors: ${distributors.map(d => `${d.name} (id:${d.id})`).join(', ') || 'none'}
+Known manufacturers: ${manufacturers.map(m => `${m.name} (id:${m.id})`).join(', ') || 'none'}
+Known products: ${products.slice(0, 60).map(p => p.name).join(', ') || 'none'}
+Today's date: ${todayStr}
+
+Extract each individual sales call or event and return ONLY valid JSON (no markdown fences):
+{
+  "logs": [
+    {
+      "type": "operator_call" | "distributor_call" | "trade_show",
+      "operator_name": "name of the operator, restaurant, hotel, school, or distributor visited",
+      "activity_date": "YYYY-MM-DD",
+      "distributor_id": <numeric id from known distributors or null>,
+      "manufacturer_id": <numeric id from known manufacturers or null — only for trade shows>,
+      "stage": "planning" | "in_process" | "complete",
+      "notes": "summary of the visit — what was discussed, outcomes, next steps",
+      "clients": [
+        {
+          "client_name": "manufacturer or brand name being represented",
+          "products": [
+            {
+              "product_name": "product name",
+              "result": "pending" | "sale" | "no_sale",
+              "weekly_volume": <number of cases per week or "">
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Rules:
+- Create one log entry per distinct location/operator/distributor visited or event attended.
+- type: use "operator_call" for restaurants, hotels, schools, and other food operators; "distributor_call" for distributor reps/buyers; "trade_show" for events/shows.
+- For operator_call and distributor_call, populate clients[] with any manufacturers/brands and products discussed. If no specific products mentioned, clients can be an empty array.
+- stage: since this is an end-of-day recap, default to "complete" unless the rep says they are planning to visit or it's in progress.
+- If a date is not specified for a particular call, use today (${todayStr}). If relative ("this morning", "yesterday") compute from today.
+- Match names to known lists using fuzzy/partial matching; use exact names and numeric ids from the lists when possible.
+- notes should capture the key details: who was met, what was discussed, any outcomes or follow-ups.
+- Return only the JSON object, nothing else.`;
+
+  try {
+    const message = await client.messages.create({
+      model: 'claude-opus-4-6',
+      max_tokens: 3000,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const raw = message.content[0]?.text?.trim() || '{}';
+    const clean = raw.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(clean);
+    } catch {
+      return res.status(500).json({ error: 'AI returned unparseable JSON', raw });
+    }
+
+    res.json(parsed);
+  } catch (err) {
+    console.error('AI parse-sales-day-recap error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post('/draft-initiative-email', async (req, res) => {
   const { rep_name, operator_name, contact_name, manufacturer_name, clients = [] } = req.body;
   if (!process.env.ANTHROPIC_API_KEY) {

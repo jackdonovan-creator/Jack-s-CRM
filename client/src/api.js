@@ -170,6 +170,7 @@ export const api = {
   // AI utilities
   parseSalesLog: (data) => request('/ai/parse-sales-log', { method: 'POST', body: data }),
   parseDayRecap: (data) => request('/ai/parse-day-recap', { method: 'POST', body: data }),
+  parseSalesDayRecap: (data) => request('/ai/parse-sales-day-recap', { method: 'POST', body: data }),
   draftInitiativeEmail: (data) => request('/ai/draft-initiative-email', { method: 'POST', body: data }),
   draftDistributorEmail: (data) => request('/ai/draft-distributor-email', { method: 'POST', body: data }),
   draftOpportunityEmail: (data) => request('/ai/draft-opportunity-email', { method: 'POST', body: data }),
