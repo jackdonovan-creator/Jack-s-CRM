@@ -638,6 +638,14 @@ function SortIcon({ field, sortField, sortDir }) {
   return <span className="ml-1 text-brand-600 text-xs">{sortDir === 'asc' ? '↑' : '↓'}</span>;
 }
 
+function deriveInitiativeStage(products) {
+  if (!products || products.length === 0) return 'planning';
+  if (products.some(p => p.stage === 'won')) return 'won';
+  if (products.some(p => p.stage === 'in_process')) return 'in_process';
+  if (products.every(p => p.stage === 'lost')) return 'lost';
+  return 'planning';
+}
+
 export default function Opportunities() {
   const [searchParams] = useSearchParams();
   const [opps, setOpps]       = useState([]);
@@ -645,6 +653,7 @@ export default function Opportunities() {
   const [contacts, setContacts] = useState([]);
   const [pipeline, setPipeline] = useState(null);
   const [loading, setLoading]  = useState(true);
+  const [initiatives, setInitiatives] = useState([]);
 
   // Filters
   const [year, setYear]           = useState(String(new Date().getFullYear()));
@@ -673,16 +682,20 @@ export default function Opportunities() {
     const params = { year };
     if (quarter)      params.quarter = quarter;
     if (filterStage)  params.stage   = filterStage;
-    const [o, a, c, p] = await Promise.all([
+    const iniParams = { year };
+    if (quarter) iniParams.quarter = quarter;
+    const [o, a, c, p, ini] = await Promise.all([
       api.getOpportunities(params),
       api.getAccounts(),
       api.getContacts(),
       api.getPipeline(params),
+      api.getDistributorInitiatives(iniParams),
     ]);
     setOpps(o);
     setAccounts(a);
     setContacts(c);
     setPipeline(p);
+    setInitiatives(ini);
     setLoading(false);
   }, [year, quarter, filterStage]);
 
@@ -743,14 +756,38 @@ export default function Opportunities() {
     }
   };
 
-  // Unique client names across all loaded opps (for the filter dropdown)
-  const clientOptions = [...new Set(
-    opps.flatMap(o => o.client_names ? o.client_names.split('||') : [])
-  )].sort();
+  // Normalize initiatives into pipeline-compatible shape
+  const normalizedInitiatives = initiatives.map(ini => ({
+    _type: 'initiative',
+    id: `ini_${ini.id}`,
+    _raw: ini,
+    account_id: null,
+    account_name: ini.distributor_name,
+    contact_name: ini.contact_name || null,
+    distributor_name: ini.distributor_name,
+    stage: deriveInitiativeStage(ini.products),
+    annual_cases: (ini.products || []).reduce((s, p) => s + (Number(p.target_volume) || 0), 0) || null,
+    initiative_id: ini.id,
+    created_at: ini.created_at,
+    client_names: (ini.products || []).slice(0, 3).map(p => p.product_name).join('||'),
+  }));
 
-  const filtered = filterClient
-    ? opps.filter(o => o.client_names && o.client_names.split('||').includes(filterClient))
-    : opps;
+  // Unique client names across all opps and initiative products (for filter dropdown)
+  const clientOptions = [...new Set([
+    ...opps.flatMap(o => o.client_names ? o.client_names.split('||') : []),
+    ...initiatives.flatMap(i => (i.products || []).map(p => p.product_name)),
+  ])].sort();
+
+  const filteredInitiatives = filterStage
+    ? normalizedInitiatives.filter(i => i.stage === filterStage)
+    : normalizedInitiatives;
+
+  const filtered = (() => {
+    const items = [...opps, ...filteredInitiatives];
+    return filterClient
+      ? items.filter(o => o.client_names && o.client_names.split('||').includes(filterClient))
+      : items;
+  })();
 
   const sorted = [...filtered].sort((a, b) => {
     let av = a[sortField], bv = b[sortField];
@@ -761,6 +798,9 @@ export default function Opportunities() {
     const cmp = av < bv ? -1 : av > bv ? 1 : 0;
     return sortDir === 'asc' ? cmp : -cmp;
   });
+
+  const oppRowCount = sorted.filter(o => !o._type).length;
+  const iniRowCount = sorted.filter(o => o._type === 'initiative').length;
 
   const fmt = (n) => n != null ? Number(n).toLocaleString() : '—';
   const periodLabel = quarter
@@ -782,7 +822,9 @@ export default function Opportunities() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Pipeline</h1>
-          <p className="text-gray-500 text-sm">{sorted.length}{filterClient ? ` of ${opps.length}` : ''} opportunities — {loading ? '…' : periodLabel}</p>
+          <p className="text-gray-500 text-sm">
+            {oppRowCount} opportunities{iniRowCount > 0 ? ` + ${iniRowCount} initiative${iniRowCount !== 1 ? 's' : ''}` : ''} — {loading ? '…' : periodLabel}
+          </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {/* Time frame */}
@@ -842,30 +884,47 @@ export default function Opportunities() {
                     <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide text-left">Distributor</th>
                     <Th field="stage"        label="Stage" />
                     <Th field="annual_cases" label="Annual Cases" align="right" />
-                    <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Clients</th>
+                    <th className="px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Clients / Products</th>
                     <th className="px-4 py-3 w-16" />
                   </tr>
                 </thead>
                 <tbody>
                   {sorted.map((o, idx) => {
-                    const rowBg = idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/40 border-b border-gray-50';
+                    const isInitiative = o._type === 'initiative';
+                    const rowBg = isInitiative
+                      ? 'bg-violet-50 border-b border-violet-100'
+                      : (idx % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/40 border-b border-gray-50');
                     const clients = o.client_names ? o.client_names.split('||').slice(0, 3) : [];
                     const createdDate = o.created_at ? new Date(o.created_at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' }) : '—';
                     return (
-                      <tr key={o.id} className={`hover:bg-blue-50/40 transition-colors ${rowBg}`}>
+                      <tr key={o.id} className={`${isInitiative ? 'hover:bg-violet-100/70' : 'hover:bg-blue-50/40'} transition-colors ${rowBg}`}>
                         {/* Date Created */}
                         <td className="px-4 py-3 text-gray-500 text-sm whitespace-nowrap">{createdDate}</td>
 
-                        {/* Account */}
+                        {/* Account / Distributor */}
                         <td className="px-4 py-3">
-                          <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
-                          {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
-                          {o.initiative_id && (
-                            <div className="mt-0.5">
-                              <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
-                                <span>★</span> Initiative
-                              </span>
-                            </div>
+                          {isInitiative ? (
+                            <>
+                              <span className="text-gray-800 font-medium">{o.account_name}</span>
+                              {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
+                              <div className="mt-1">
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-600 text-white">
+                                  ★ Initiative
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
+                              {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
+                              {o.initiative_id && (
+                                <div className="mt-0.5">
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
+                                    <span>★</span> Initiative
+                                  </span>
+                                </div>
+                              )}
+                            </>
                           )}
                         </td>
 
@@ -874,9 +933,9 @@ export default function Opportunities() {
                           {o.distributor_name || <span className="text-gray-300">—</span>}
                         </td>
 
-                        {/* Stage — inline editable */}
+                        {/* Stage — inline editable for opportunities only */}
                         <td className="px-4 py-3">
-                          {editingId === o.id && editField === 'stage' ? (
+                          {!isInitiative && editingId === o.id && editField === 'stage' ? (
                             <select
                               value={editValue}
                               autoFocus
@@ -889,19 +948,19 @@ export default function Opportunities() {
                             </select>
                           ) : (
                             <div
-                              className="flex items-center gap-1 cursor-pointer group w-fit"
-                              onClick={() => startEdit(o, 'stage')}
-                              title="Click to edit stage"
+                              className={`flex items-center gap-1 w-fit ${!isInitiative ? 'cursor-pointer group' : ''}`}
+                              onClick={!isInitiative ? () => startEdit(o, 'stage') : undefined}
+                              title={!isInitiative ? 'Click to edit stage' : undefined}
                             >
                               <StageBadge stage={o.stage} />
-                              <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>
+                              {!isInitiative && <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>}
                             </div>
                           )}
                         </td>
 
-                        {/* Annual Cases — inline editable */}
+                        {/* Annual Cases — inline editable for opportunities only */}
                         <td className="px-4 py-3 text-right">
-                          {editingId === o.id && editField === 'annual_cases' ? (
+                          {!isInitiative && editingId === o.id && editField === 'annual_cases' ? (
                             <input
                               type="number"
                               min="0"
@@ -918,17 +977,17 @@ export default function Opportunities() {
                             />
                           ) : (
                             <div
-                              className="flex items-center justify-end gap-1 cursor-pointer group"
-                              onClick={() => startEdit(o, 'annual_cases')}
-                              title="Click to edit annual cases"
+                              className={`flex items-center justify-end gap-1 ${!isInitiative ? 'cursor-pointer group' : ''}`}
+                              onClick={!isInitiative ? () => startEdit(o, 'annual_cases') : undefined}
+                              title={!isInitiative ? 'Click to edit annual cases' : undefined}
                             >
                               <span className="font-medium text-gray-900">{fmt(o.annual_cases)}</span>
-                              <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>
+                              {!isInitiative && <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>}
                             </div>
                           )}
                         </td>
 
-                        {/* Clients */}
+                        {/* Clients / Products */}
                         <td className="px-4 py-3">
                           {clients.length > 0 ? (
                             <div className="flex flex-col gap-0.5">
@@ -944,8 +1003,14 @@ export default function Opportunities() {
                         {/* Actions */}
                         <td className="px-4 py-3">
                           <div className="flex gap-2 justify-end">
-                            <button className="text-gray-400 hover:text-brand-600 text-xs" onClick={() => openEdit(o)}>Edit</button>
-                            <button className="text-gray-400 hover:text-red-600 text-xs" onClick={() => handleDelete(o.id)}>Del</button>
+                            {isInitiative ? (
+                              <Link to="/distributor-initiatives" className="text-xs text-violet-600 hover:text-violet-800 font-medium">View</Link>
+                            ) : (
+                              <>
+                                <button className="text-gray-400 hover:text-brand-600 text-xs" onClick={() => openEdit(o)}>Edit</button>
+                                <button className="text-gray-400 hover:text-red-600 text-xs" onClick={() => handleDelete(o.id)}>Del</button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
