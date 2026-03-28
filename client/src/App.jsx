@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
+import MobileHome from './pages/MobileHome';
 import Accounts from './pages/Accounts';
 import AccountDetail from './pages/AccountDetail';
 import Contacts from './pages/Contacts';
@@ -27,13 +28,19 @@ import ClientManagerDashboard from './pages/ClientManagerDashboard';
 import ClientManagerTargets from './pages/ClientManagerTargets';
 import ClientManagerReports from './pages/ClientManagerReports';
 import { UserProvider } from './context/UserContext';
+import { useIsMobile } from './hooks/useIsMobile';
+
+function HomeScreen() {
+  const isMobile = useIsMobile();
+  return isMobile ? <MobileHome /> : <Dashboard />;
+}
 
 export default function App() {
   return (
     <UserProvider>
       <Routes>
         <Route path="/" element={<Layout />}>
-          <Route index element={<Dashboard />} />
+          <Route index element={<HomeScreen />} />
           <Route path="accounts" element={<Accounts />} />
           <Route path="accounts/:id" element={<AccountDetail />} />
           <Route path="contacts" element={<Contacts />} />

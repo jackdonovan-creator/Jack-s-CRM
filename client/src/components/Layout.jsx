@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 const ACTIVITY_TYPES = [
   { to: '/sales-logs/new?type=operator_call',            icon: '🍽️', label: 'Sales Call – Operator' },
@@ -105,6 +106,46 @@ function UserAvatar({ user, size = 'md' }) {
   );
 }
 
+const MOBILE_TABS = [
+  {
+    to: '/',
+    end: true,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+        <path d="M11 20v-7H4l9-13v7h7L11 20z" />
+      </svg>
+    ),
+    label: 'Log',
+  },
+  {
+    to: '/activities',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+      </svg>
+    ),
+    label: 'Activities',
+  },
+  {
+    to: '/accounts',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+      </svg>
+    ),
+    label: 'Accounts',
+  },
+  {
+    to: '/contacts',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    ),
+    label: 'Contacts',
+  },
+];
+
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -112,6 +153,8 @@ export default function Layout() {
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const activityRef = useRef(null);
   const switcherRef = useRef(null);
+  const isMobile = useIsMobile();
+  const location = useLocation();
 
   useEffect(() => {
     function close(e) {
@@ -132,6 +175,83 @@ export default function Layout() {
     : isManager
     ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
     : baseNavGroups;
+
+  if (isMobile) {
+    return (
+      <div className="flex flex-col h-screen bg-[#F3F2F2]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        {/* Mobile top bar */}
+        <header className="flex-shrink-0 flex items-center justify-between px-4 py-3 bg-[#032D60]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded flex items-center justify-center text-sm" style={{ background: '#0176D3' }}>
+              🍽️
+            </div>
+            <span className="text-white text-sm font-bold">Jack's CRM</span>
+          </div>
+          {/* User switcher */}
+          <div className="relative" ref={switcherRef}>
+            <button
+              onClick={() => setSwitcherOpen(o => !o)}
+              className="flex items-center gap-2 px-2 py-1 rounded-full hover:bg-white/10 transition-colors"
+            >
+              <UserAvatar user={currentUser} size="sm" />
+              <span className="text-xs text-blue-200 max-w-[80px] truncate">{currentUser?.name?.split(' ')[0]}</span>
+            </button>
+            {switcherOpen && (
+              <div className="absolute right-0 top-full mt-1 w-52 rounded shadow-2xl overflow-hidden z-50 border border-white/10" style={{ background: '#022049' }}>
+                <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b border-white/10" style={{ color: '#5BA3D9' }}>
+                  Switch User
+                </div>
+                <div className="max-h-64 overflow-y-auto">
+                  {users.map(u => (
+                    <button
+                      key={u.id}
+                      onClick={() => { switchUser(u); setSwitcherOpen(false); }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-white/10 ${u.id === currentUser?.id ? 'bg-white/10' : ''}`}
+                    >
+                      <UserAvatar user={u} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-medium text-white truncate">{u.name}</div>
+                        <div className="text-xs opacity-60" style={{ color: '#9DC8F0' }}>{roleLabel(u.role)}</div>
+                      </div>
+                      {u.id === currentUser?.id && (
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#1589EE' }} fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main className="flex-1 overflow-auto">
+          <Outlet />
+        </main>
+
+        {/* Mobile bottom tab bar */}
+        <nav className="flex-shrink-0 bg-white border-t flex items-stretch" style={{ borderColor: '#DDDBDA', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          {MOBILE_TABS.map(({ to, end, icon, label }) => {
+            const isActive = end ? location.pathname === to : location.pathname.startsWith(to);
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className="flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-semibold transition-colors"
+                style={{ color: isActive ? '#0176D3' : '#706E6B' }}
+              >
+                <span style={{ color: isActive ? '#0176D3' : '#706E6B' }}>{icon}</span>
+                {label}
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#F3F2F2]">
