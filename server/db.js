@@ -791,3 +791,12 @@ try {
     console.log('[seed] Bill Henry (CEO) inserted');
   }
 } catch (e) { console.error('Bill Henry CEO insert:', e.message); }
+
+// Migrate: opportunities — add initiative_id column
+try {
+  const oppCols = db.prepare('PRAGMA table_info(opportunities)').all().map(c => c.name);
+  if (!oppCols.includes('initiative_id')) {
+    db.exec(`ALTER TABLE opportunities ADD COLUMN initiative_id INTEGER REFERENCES distributor_initiatives(id) ON DELETE SET NULL`);
+    console.log('[migration] opportunities.initiative_id added');
+  }
+} catch (e) { console.error('opportunities.initiative_id migration:', e.message); }

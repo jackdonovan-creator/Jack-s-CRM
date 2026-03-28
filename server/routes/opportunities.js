@@ -14,6 +14,9 @@ router.get('/', (req, res) => {
       a.name as account_name,
       d.name as distributor_name,
       c.first_name || ' ' || c.last_name as contact_name,
+      di.distributor_name as initiative_distributor_name,
+      di.year as initiative_year,
+      di.quarter as initiative_quarter,
       (
         SELECT GROUP_CONCAT(c2.client_name, '||')
         FROM (
@@ -26,6 +29,7 @@ router.get('/', (req, res) => {
     LEFT JOIN accounts a ON a.id = o.account_id
     LEFT JOIN distributors d ON d.id = a.distributor_id
     LEFT JOIN contacts c ON c.id = o.contact_id
+    LEFT JOIN distributor_initiatives di ON di.id = o.initiative_id
     WHERE 1=1
   `;
   const params = [];
@@ -173,13 +177,16 @@ router.put('/:id', (req, res) => {
   const opp = db.prepare('SELECT * FROM opportunities WHERE id = ?').get(req.params.id);
   if (!opp) return res.status(404).json({ error: 'Opportunity not found' });
 
-  const { account_id, contact_id, title, stage, annual_cases, expected_close_date, notes } = req.body;
+  const { account_id, contact_id, title, stage, annual_cases, expected_close_date, notes, initiative_id } = req.body;
   const newStage = VALID_STAGES.includes(stage) ? stage : opp.stage;
+  const newInitiativeId = initiative_id !== undefined
+    ? (initiative_id === null || initiative_id === '' ? null : parseInt(initiative_id))
+    : opp.initiative_id;
 
   db.prepare(`
     UPDATE opportunities SET
       account_id = ?, contact_id = ?, title = ?, stage = ?, annual_cases = ?,
-      expected_close_date = ?, notes = ?, updated_at = datetime('now')
+      expected_close_date = ?, notes = ?, initiative_id = ?, updated_at = datetime('now')
     WHERE id = ?
   `).run(
     account_id || opp.account_id,
@@ -189,6 +196,7 @@ router.put('/:id', (req, res) => {
     annual_cases !== undefined ? annual_cases : opp.annual_cases,
     expected_close_date !== undefined ? expected_close_date : opp.expected_close_date,
     notes !== undefined ? notes : opp.notes,
+    newInitiativeId,
     req.params.id
   );
 

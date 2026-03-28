@@ -364,6 +364,7 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
     contact_id:          opp.contact_id           || '',
     notes:               opp.notes                || '',
     expected_close_date: opp.expected_close_date  || '',
+    initiative_id:       opp.initiative_id        || '',
   });
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
   const accountContacts = contacts.filter(c => String(c.account_id) === String(form.account_id));
@@ -378,10 +379,12 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
   const [pickQty, setPickQty] = useState('');
   const [showAddSku, setShowAddSku] = useState(false);
   const [addingProduct, setAddingProduct] = useState(false);
+  const [allInitiatives, setAllInitiatives] = useState([]);
 
   useEffect(() => {
     api.getManufacturers().then(setAllMfrs);
     api.getProducts({ active: 'true' }).then(setAllProducts);
+    api.getDistributorInitiatives().then(setAllInitiatives).catch(() => {});
   }, []);
 
   const products = full?.products || [];
@@ -434,6 +437,7 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
       account_id:   form.account_id || null,
       contact_id:   form.contact_id || null,
       annual_cases: totalCases || null,
+      initiative_id: form.initiative_id || null,
     });
   };
 
@@ -514,6 +518,18 @@ function OppEditModal({ opp, full, accounts, contacts, onSubmit, onCancel, onPro
             <input className="input" value={form.notes} onChange={set('notes')}
               placeholder="Brief note…" />
           </div>
+        </div>
+        {/* Row 3: Initiative link */}
+        <div>
+          <label className="label">Linked Initiative</label>
+          <select className="input" value={form.initiative_id} onChange={set('initiative_id')}>
+            <option value="">— None —</option>
+            {allInitiatives.map(i => (
+              <option key={i.id} value={i.id}>
+                {i.distributor_name} · {i.manufacturer_name} · Q{i.quarter} {i.year}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -844,6 +860,13 @@ export default function Opportunities() {
                         <td className="px-4 py-3">
                           <Link to={`/accounts/${o.account_id}`} className="text-gray-700 hover:text-brand-600">{o.account_name}</Link>
                           {o.contact_name && <div className="text-xs text-gray-400">{o.contact_name}</div>}
+                          {o.initiative_id && (
+                            <div className="mt-0.5">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
+                                <span>★</span> Initiative
+                              </span>
+                            </div>
+                          )}
                         </td>
 
                         {/* Distributor */}
