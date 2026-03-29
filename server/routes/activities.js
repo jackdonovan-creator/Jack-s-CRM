@@ -4,7 +4,7 @@ const db = require('../db');
 
 // GET all activities
 router.get('/', (req, res) => {
-  const { account_id, contact_id, opportunity_id, type, manufacturer_id, limit } = req.query;
+  const { account_id, contact_id, opportunity_id, type, manufacturer_id, limit, user_id } = req.query;
   let query = `
     SELECT a.*,
       acc.name as account_name,
@@ -56,6 +56,45 @@ router.get('/', (req, res) => {
     activities.forEach(a => { a.products_shown = productsByActivity[a.id] || []; });
   } else {
     activities.forEach(a => { a.products_shown = []; });
+  }
+
+  // Merge planned appointments from sales_logs (stage='planning'), filtered by user when provided.
+  // Only include when no narrow filters are active so planned calls don't pollute sub-queries.
+  if (!account_id && !contact_id && !opportunity_id && !manufacturer_id) {
+    let slQuery = `
+      SELECT
+        'sl_' || sl.id  AS id,
+        'planned_call'  AS type,
+        CASE sl.type
+          WHEN 'operator_call'   THEN 'Operator Call — '   || COALESCE(sl.operator_name,    '')
+          WHEN 'distributor_call' THEN 'Distributor Call — ' || COALESCE(sl.distributor_name, '')
+          ELSE 'Scheduled Call'
+        END AS subject,
+        sl.activity_date,
+        NULL  AS account_id,
+        NULL  AS contact_id,
+        NULL  AS opportunity_id,
+        NULL  AS duration_minutes,
+        NULL  AS outcome,
+        m.name AS description,
+        COALESCE(sl.operator_name, sl.distributor_name) AS account_name,
+        NULL  AS contact_name,
+        NULL  AS opportunity_title,
+        sl.id AS sales_log_id,
+        sl.type AS call_type,
+        u.name AS rep_name
+      FROM sales_logs sl
+      LEFT JOIN manufacturers m ON m.id = sl.manufacturer_id
+      LEFT JOIN users u ON u.id = sl.user_id
+      WHERE sl.stage = 'planning'
+    `;
+    const slParams = [];
+    if (user_id) { slQuery += ' AND sl.user_id = ?'; slParams.push(user_id); }
+    slQuery += ' ORDER BY sl.activity_date ASC';
+
+    const plannedCalls = db.prepare(slQuery).all(...slParams);
+    plannedCalls.forEach(p => { p.products_shown = []; });
+    activities.push(...plannedCalls);
   }
 
   res.json(activities);

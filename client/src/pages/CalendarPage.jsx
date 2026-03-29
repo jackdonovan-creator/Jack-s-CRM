@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
 
 const TYPE_CONFIG = {
-  call:        { bg: 'bg-blue-500',   light: 'bg-blue-100 text-blue-800 border-blue-200',   dot: 'bg-blue-500',   icon: '📞', label: 'Call' },
-  visit:       { bg: 'bg-green-500',  light: 'bg-green-100 text-green-800 border-green-200', dot: 'bg-green-500',  icon: '🚗', label: 'Visit' },
-  email:       { bg: 'bg-purple-500', light: 'bg-purple-100 text-purple-800 border-purple-200', dot: 'bg-purple-500', icon: '✉️', label: 'Email' },
-  demo:        { bg: 'bg-orange-500', light: 'bg-orange-100 text-orange-800 border-orange-200', dot: 'bg-orange-500', icon: '🎯', label: 'Demo' },
-  trade_show:  { bg: 'bg-pink-500',   light: 'bg-pink-100 text-pink-800 border-pink-200',   dot: 'bg-pink-500',   icon: '🎪', label: 'Trade Show' },
-  opportunity: { bg: 'bg-yellow-500', light: 'bg-yellow-100 text-yellow-800 border-yellow-200', dot: 'bg-yellow-500', icon: '💼', label: 'Opportunity' },
-  other:       { bg: 'bg-gray-400',   light: 'bg-gray-100 text-gray-700 border-gray-200',   dot: 'bg-gray-400',   icon: '📌', label: 'Other' },
+  call:         { bg: 'bg-blue-500',   light: 'bg-blue-100 text-blue-800 border-blue-200',     dot: 'bg-blue-500',   icon: '📞', label: 'Call' },
+  visit:        { bg: 'bg-green-500',  light: 'bg-green-100 text-green-800 border-green-200',   dot: 'bg-green-500',  icon: '🚗', label: 'Visit' },
+  email:        { bg: 'bg-purple-500', light: 'bg-purple-100 text-purple-800 border-purple-200', dot: 'bg-purple-500', icon: '✉️', label: 'Email' },
+  demo:         { bg: 'bg-orange-500', light: 'bg-orange-100 text-orange-800 border-orange-200', dot: 'bg-orange-500', icon: '🎯', label: 'Demo' },
+  trade_show:   { bg: 'bg-pink-500',   light: 'bg-pink-100 text-pink-800 border-pink-200',       dot: 'bg-pink-500',   icon: '🎪', label: 'Trade Show' },
+  opportunity:  { bg: 'bg-yellow-500', light: 'bg-yellow-100 text-yellow-800 border-yellow-200', dot: 'bg-yellow-500', icon: '💼', label: 'Opportunity' },
+  planned_call: { bg: 'bg-teal-500',   light: 'bg-teal-50 text-teal-800 border-teal-300 border-dashed', dot: 'bg-teal-400', icon: '📅', label: 'Scheduled' },
+  other:        { bg: 'bg-gray-400',   light: 'bg-gray-100 text-gray-700 border-gray-200',       dot: 'bg-gray-400',   icon: '📌', label: 'Other' },
 };
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -56,6 +58,7 @@ function isSameDay(a, b) {
 
 export default function CalendarPage() {
   const today = new Date();
+  const { currentUser } = useUser();
   const [view, setView] = useState('month'); // 'month' | 'week'
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
@@ -65,10 +68,11 @@ export default function CalendarPage() {
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   useEffect(() => {
-    api.getActivities().then(data => {
+    const params = currentUser?.id ? { user_id: currentUser.id } : {};
+    api.getActivities(params).then(data => {
       setEvents(Array.isArray(data) ? data : (data?.activities ?? []));
     }).finally(() => setLoading(false));
-  }, []);
+  }, [currentUser?.id]);
 
   // Index events by date key
   const byDate = {};
@@ -465,12 +469,16 @@ export default function CalendarPage() {
 
       {/* Legend */}
       <div className="flex items-center gap-4 px-5 py-2 border-b border-gray-100 flex-shrink-0 bg-gray-50/50 overflow-x-auto">
-        {Object.entries(TYPE_CONFIG).filter(([k]) => k !== 'other').map(([type, cfg]) => (
+        {Object.entries(TYPE_CONFIG).filter(([k]) => k !== 'other' && k !== 'planned_call').map(([type, cfg]) => (
           <div key={type} className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
             <div className={`w-2.5 h-2.5 rounded-full ${cfg.dot}`} />
             {cfg.label}
           </div>
         ))}
+        <div className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
+          <div className="w-2.5 h-2.5 rounded-full border-2 border-dashed border-teal-400" />
+          Scheduled
+        </div>
       </div>
 
       {/* Calendar body */}
