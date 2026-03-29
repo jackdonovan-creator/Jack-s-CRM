@@ -58,13 +58,17 @@ router.get('/', (req, res) => {
     activities.forEach(a => { a.products_shown = []; });
   }
 
-  // Merge planned appointments from sales_logs (stage='planning'), filtered by user when provided.
+  // Merge all sales_logs (planning/in_process/complete) as calendar events, filtered by user when provided.
   // Only include when no narrow filters are active so planned calls don't pollute sub-queries.
   if (!account_id && !contact_id && !opportunity_id && !manufacturer_id) {
     let slQuery = `
       SELECT
         'sl_' || sl.id  AS id,
-        'planned_call'  AS type,
+        CASE
+          WHEN sl.stage = 'planning' THEN 'planned_call'
+          WHEN sl.type  = 'trade_show' THEN 'trade_show'
+          ELSE 'call'
+        END AS type,
         CASE sl.type
           WHEN 'operator_call'    THEN 'Operator Call — '    || COALESCE(sl.operator_name,    '')
           WHEN 'distributor_call' THEN 'Distributor Call — ' || COALESCE(sl.distributor_name, '')
@@ -108,7 +112,7 @@ router.get('/', (req, res) => {
       LEFT JOIN accounts a        ON LOWER(a.name) = LOWER(sl.operator_name)
       LEFT JOIN contacts con      ON con.account_id = a.id AND con.is_primary = 1
       LEFT JOIN distributors d    ON d.id   = sl.distributor_id
-      WHERE sl.stage = 'planning'
+      WHERE sl.stage IN ('planning', 'in_process', 'complete')
     `;
     const slParams = [];
     if (user_id) { slQuery += ' AND sl.user_id = ?'; slParams.push(user_id); }
