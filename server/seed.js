@@ -1357,3 +1357,81 @@ for (const [userId, callCount, saleCount] of repCallData) {
 }
 const slTotal = db.prepare('SELECT COUNT(*) as n FROM sales_logs').get().n;
 console.log(`✓ ${slTotal} sales_log entries seeded (per-rep activity for rep rankings)`);
+
+// ── Upcoming Appointments: 3/day per rep, Tue–Thu, 4 weeks ───────────────────
+// 80/20 split: 7 operator + 2 distributor per week per rep (≈ 78/22%, closest integer to 80/20)
+// Day layout: Tue(2 op + 1 dist), Wed(3 op), Thu(2 op + 1 dist)
+const insertAppt = db.prepare(`
+  INSERT INTO sales_logs
+    (user_id, type, stage, operator_name, distributor_id, distributor_name, manufacturer_id, activity_date, notes)
+  VALUES (?, ?, 'planning', ?, ?, ?, ?, ?, '')
+`);
+
+const apptOperatorNames = [
+  'The Golden Fork', 'Antler & Oak Steakhouse', 'Stadium Grill & Bar', 'Café Lumière',
+  'Holy Smokes BBQ', 'Noodle House Chicago', 'The Lakeshore Grill',
+  'Riverside Hotel & Suites', 'The Grant Park Inn', 'Schaumburg Conf Ctr',
+  'Lincoln Elementary', 'Northshore Unified District', 'Lake Shore CC',
+  'Sunrise Senior Living', 'Rush Medical Center', 'Elmhurst Rehabilitation',
+  'Chicago Corporate Catering', 'Taste of Elegance Events',
+];
+const apptDistributors = [
+  { id: D[0], name: 'Sysco Chicago' },
+  { id: D[1], name: 'US Foods Midwest' },
+  { id: D[2], name: 'Gordon Food Service' },
+  { id: D[3], name: 'Performance Food Group' },
+];
+// Priority: KH first (M[0]), then Tier 1 (M[1..7])
+const apptMfrs = [...M.slice(0, 8), ...M.slice(8)];
+
+// 4 weeks: Tue 2026-03-31 → Thu 2026-04-23
+const apptWeeks = [];
+const apptAnchor = new Date('2026-03-31T12:00:00Z');
+for (let w = 0; w < 4; w++) {
+  const tue = new Date(apptAnchor); tue.setUTCDate(tue.getUTCDate() + w * 7);
+  const wed = new Date(tue);        wed.setUTCDate(wed.getUTCDate() + 1);
+  const thu = new Date(tue);        thu.setUTCDate(thu.getUTCDate() + 2);
+  apptWeeks.push([
+    tue.toISOString().slice(0, 10),
+    wed.toISOString().slice(0, 10),
+    thu.toISOString().slice(0, 10),
+  ]);
+}
+
+const apptDayLayouts = [
+  ['op', 'op', 'dist'],  // Tuesday
+  ['op', 'op', 'op'],    // Wednesday
+  ['op', 'op', 'dist'],  // Thursday
+];
+
+let apptTotal = 0;
+const apptReps = repUsers; // 11 actual reps (Bob excluded)
+
+for (let ri = 0; ri < apptReps.length; ri++) {
+  const repId   = apptReps[ri];
+  let opIdx     = ri * 5;
+  let distIdx   = ri;
+  let mfrIdx    = ri * 3;
+
+  for (const [tue, wed, thu] of apptWeeks) {
+    const dates = [tue, wed, thu];
+    for (let di = 0; di < 3; di++) {
+      const date = dates[di];
+      for (const callType of apptDayLayouts[di]) {
+        const mfrId = apptMfrs[mfrIdx % apptMfrs.length];
+        if (callType === 'op') {
+          const opName = apptOperatorNames[opIdx % apptOperatorNames.length];
+          insertAppt.run(repId, 'operator_call', opName, null, null, mfrId, date);
+          opIdx++;
+        } else {
+          const dist = apptDistributors[distIdx % apptDistributors.length];
+          insertAppt.run(repId, 'distributor_call', null, dist.id, dist.name, mfrId, date);
+          distIdx++;
+        }
+        mfrIdx++;
+        apptTotal++;
+      }
+    }
+  }
+}
+console.log(`✓ ${apptTotal} upcoming appointments (${apptReps.length} reps × 9/week × 4 weeks, ~78% operator / ~22% distributor)`);
