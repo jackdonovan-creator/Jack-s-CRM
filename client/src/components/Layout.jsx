@@ -17,6 +17,7 @@ const baseNavGroups = [
       { to: '/', label: 'Dashboard', icon: '◈', end: true },
       { to: '/initiatives', label: 'Initiatives', icon: '◎' },
       { to: '/opportunities', label: 'Pipeline', icon: '◆' },
+      { to: '/calendar', label: 'Calendar', icon: '◻' },
     ],
   },
   {

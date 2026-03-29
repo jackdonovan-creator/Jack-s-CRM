@@ -27,6 +27,7 @@ import EmailDrafts from './pages/EmailDrafts';
 import ClientManagerDashboard from './pages/ClientManagerDashboard';
 import ClientManagerTargets from './pages/ClientManagerTargets';
 import ClientManagerReports from './pages/ClientManagerReports';
+import CalendarPage from './pages/CalendarPage';
 import { UserProvider } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="opportunities" element={<Opportunities />} />
           <Route path="opportunities/:id" element={<OpportunityDetail />} />
           <Route path="activities" element={<Activities />} />
+          <Route path="calendar" element={<CalendarPage />} />
           <Route path="products" element={<Products />} />
           <Route path="manufacturers" element={<Manufacturers />} />
           <Route path="distributors" element={<Distributors />} />
