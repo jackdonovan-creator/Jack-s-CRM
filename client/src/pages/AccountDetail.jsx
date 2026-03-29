@@ -187,7 +187,7 @@ export default function AccountDetail() {
     }
   };
 
-  const tabs = ['overview', 'contacts', 'opportunities', 'activities', 'calendar'];
+  const tabs = ['overview', 'contacts', 'opportunities', 'activities'];
 
   return (
     <div className="p-6">
@@ -396,45 +396,7 @@ export default function AccountDetail() {
       )}
 
       {/* Overview Tab */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card p-5">
-            <h3 className="font-semibold text-gray-900 mb-3">Primary Contact</h3>
-            {account.contacts?.find(c => c.is_primary) ? (() => {
-              const c = account.contacts.find(c => c.is_primary);
-              return (
-                <div className="text-sm space-y-1.5">
-                  <div className="font-medium text-lg">{c.first_name} {c.last_name}</div>
-                  {c.title && <div className="text-gray-500">{c.title}</div>}
-                  {c.phone && <div>📞 {c.phone}</div>}
-                  {c.email && <div>✉️ <a href={`mailto:${c.email}`} className="text-brand-600">{c.email}</a></div>}
-                </div>
-              );
-            })() : <p className="text-gray-500 text-sm">No primary contact set.</p>}
-          </div>
-          <div className="card p-5">
-            <h3 className="font-semibold text-gray-900 mb-3">Recent Activity</h3>
-            {account.activities?.length === 0 ? (
-              <p className="text-gray-500 text-sm">No activities yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {account.activities.slice(0, 3).map(a => (
-                  <div key={a.id} className="flex gap-2 text-sm">
-                    <span>{{'call':'📞','visit':'🚗','email':'✉️','demo':'🎯'}[a.type] || '📌'}</span>
-                    <div>
-                      <span className="font-medium">{a.subject}</span>
-                      <span className="text-gray-400 ml-2">{a.activity_date}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Calendar Tab */}
-      {activeTab === 'calendar' && (() => {
+      {activeTab === 'overview' && (() => {
         const calendarEvents = [
           ...(account.activities || []).map(a => ({
             date: a.activity_date,
@@ -454,9 +416,40 @@ export default function AccountDetail() {
             })),
         ];
         return (
-          <div>
-            <div className="flex justify-end mb-4">
-              <button className="btn-primary" onClick={() => setShowActivityForm(true)}>+ Log Activity</button>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="card p-5">
+                <h3 className="font-semibold text-gray-900 mb-3">Primary Contact</h3>
+                {account.contacts?.find(c => c.is_primary) ? (() => {
+                  const c = account.contacts.find(c => c.is_primary);
+                  return (
+                    <div className="text-sm space-y-1.5">
+                      <div className="font-medium text-lg">{c.first_name} {c.last_name}</div>
+                      {c.title && <div className="text-gray-500">{c.title}</div>}
+                      {c.phone && <div>📞 {c.phone}</div>}
+                      {c.email && <div>✉️ <a href={`mailto:${c.email}`} className="text-brand-600">{c.email}</a></div>}
+                    </div>
+                  );
+                })() : <p className="text-gray-500 text-sm">No primary contact set.</p>}
+              </div>
+              <div className="card p-5">
+                <h3 className="font-semibold text-gray-900 mb-3">Recent Activity</h3>
+                {account.activities?.length === 0 ? (
+                  <p className="text-gray-500 text-sm">No activities yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {account.activities.slice(0, 3).map(a => (
+                      <div key={a.id} className="flex gap-2 text-sm">
+                        <span>{{'call':'📞','visit':'🚗','email':'✉️','demo':'🎯'}[a.type] || '📌'}</span>
+                        <div>
+                          <span className="font-medium">{a.subject}</span>
+                          <span className="text-gray-400 ml-2">{a.activity_date}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
             <div className="card p-5">
               <CalendarView events={calendarEvents} />

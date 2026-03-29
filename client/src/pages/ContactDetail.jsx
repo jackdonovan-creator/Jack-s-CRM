@@ -35,7 +35,7 @@ export default function ContactDetail() {
     id: `act-${a.id}`,
   }));
 
-  const tabs = ['overview', 'activities', 'calendar'];
+  const tabs = ['overview', 'activities'];
 
   return (
     <div className="p-6">
@@ -127,46 +127,51 @@ export default function ContactDetail() {
 
       {/* Overview Tab */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card p-5">
-            <h3 className="font-semibold text-gray-900 mb-3">Contact Info</h3>
-            <div className="space-y-2 text-sm">
-              {contact.title && <div><span className="text-gray-500">Title: </span>{contact.title}</div>}
-              {contact.phone && <div><span className="text-gray-500">Phone: </span>{contact.phone}</div>}
-              {contact.mobile && <div><span className="text-gray-500">Mobile: </span>{contact.mobile}</div>}
-              {contact.email && (
-                <div>
-                  <span className="text-gray-500">Email: </span>
-                  <a href={`mailto:${contact.email}`} className="text-brand-600">{contact.email}</a>
-                </div>
-              )}
-              {contact.account_name && (
-                <div>
-                  <span className="text-gray-500">Account: </span>
-                  <Link to={`/accounts/${contact.account_id}`} className="text-brand-600 hover:underline">
-                    {contact.account_name}
-                  </Link>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="card p-5">
+              <h3 className="font-semibold text-gray-900 mb-3">Contact Info</h3>
+              <div className="space-y-2 text-sm">
+                {contact.title && <div><span className="text-gray-500">Title: </span>{contact.title}</div>}
+                {contact.phone && <div><span className="text-gray-500">Phone: </span>{contact.phone}</div>}
+                {contact.mobile && <div><span className="text-gray-500">Mobile: </span>{contact.mobile}</div>}
+                {contact.email && (
+                  <div>
+                    <span className="text-gray-500">Email: </span>
+                    <a href={`mailto:${contact.email}`} className="text-brand-600">{contact.email}</a>
+                  </div>
+                )}
+                {contact.account_name && (
+                  <div>
+                    <span className="text-gray-500">Account: </span>
+                    <Link to={`/accounts/${contact.account_id}`} className="text-brand-600 hover:underline">
+                      {contact.account_name}
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="card p-5">
+              <h3 className="font-semibold text-gray-900 mb-3">Recent Activity</h3>
+              {contact.activities?.length === 0 ? (
+                <p className="text-gray-500 text-sm">No activities yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {contact.activities.slice(0, 4).map(a => (
+                    <div key={a.id} className="flex gap-2 text-sm">
+                      <span>{{'call':'📞','visit':'🚗','email':'✉️','demo':'🎯'}[a.type] || '📌'}</span>
+                      <div>
+                        <span className="font-medium">{a.subject}</span>
+                        <span className="text-gray-400 ml-2">{a.activity_date}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           </div>
           <div className="card p-5">
-            <h3 className="font-semibold text-gray-900 mb-3">Recent Activity</h3>
-            {contact.activities?.length === 0 ? (
-              <p className="text-gray-500 text-sm">No activities yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {contact.activities.slice(0, 4).map(a => (
-                  <div key={a.id} className="flex gap-2 text-sm">
-                    <span>{{'call':'📞','visit':'🚗','email':'✉️','demo':'🎯'}[a.type] || '📌'}</span>
-                    <div>
-                      <span className="font-medium">{a.subject}</span>
-                      <span className="text-gray-400 ml-2">{a.activity_date}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <CalendarView events={calendarEvents} />
           </div>
         </div>
       )}
@@ -198,12 +203,6 @@ export default function ContactDetail() {
         </div>
       )}
 
-      {/* Calendar Tab */}
-      {activeTab === 'calendar' && (
-        <div className="card p-5">
-          <CalendarView events={calendarEvents} />
-        </div>
-      )}
     </div>
   );
 }
