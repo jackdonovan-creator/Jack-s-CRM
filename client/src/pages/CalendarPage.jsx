@@ -332,12 +332,38 @@ export default function CalendarPage() {
       );
     }
 
+    const isPlanned = selectedEvent.type === 'planned_call';
+
+    // Build address string
+    const addrParts = isPlanned && selectedEvent.call_type === 'operator_call'
+      ? [selectedEvent.account_address, selectedEvent.account_city, selectedEvent.account_state].filter(Boolean)
+      : isPlanned && selectedEvent.call_type === 'distributor_call'
+        ? [selectedEvent.dist_address, selectedEvent.dist_city, selectedEvent.dist_state].filter(Boolean)
+        : [];
+    const addressStr = addrParts.join(', ');
+
+    // Contact info
+    const contactName  = isPlanned
+      ? (selectedEvent.call_type === 'operator_call' ? selectedEvent.contact_name : selectedEvent.dist_contact_name)
+      : selectedEvent.contact_name;
+    const contactTitle = isPlanned
+      ? (selectedEvent.call_type === 'operator_call' ? selectedEvent.contact_title : selectedEvent.dist_contact_title)
+      : null;
+    const contactPhone = isPlanned
+      ? (selectedEvent.call_type === 'operator_call'
+          ? (selectedEvent.contact_mobile || selectedEvent.contact_phone)
+          : selectedEvent.dist_contact_phone)
+      : null;
+    const contactEmail = isPlanned
+      ? (selectedEvent.call_type === 'operator_call' ? selectedEvent.contact_email : selectedEvent.dist_contact_email)
+      : null;
+
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setSelectedEvent(null)}>
         <div className="absolute inset-0 bg-black/30" />
-        <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
           {/* Color header */}
-          <div className={`${cfg.bg} px-5 py-4 flex items-start justify-between`}>
+          <div className={`${cfg.bg} px-5 py-4 flex items-start justify-between flex-shrink-0`}>
             <div>
               <div className="text-white/80 text-xs font-semibold uppercase tracking-wider mb-1">{cfg.label}</div>
               <h3 className="text-white text-lg font-bold leading-tight">{selectedEvent.subject}</h3>
@@ -345,14 +371,17 @@ export default function CalendarPage() {
             <button onClick={() => setSelectedEvent(null)} className="text-white/70 hover:text-white ml-4 mt-0.5 text-xl leading-none">✕</button>
           </div>
 
-          <div className="px-5 py-4 space-y-3 text-sm">
+          <div className="px-5 py-4 space-y-3 text-sm overflow-y-auto">
+            {/* Date */}
             <div className="flex items-center gap-3">
-              <span className="text-gray-400 w-20 flex-shrink-0">Date</span>
+              <span className="text-gray-400 w-24 flex-shrink-0">Date</span>
               <span className="font-medium text-gray-800">{selectedEvent.activity_date}</span>
             </div>
+
+            {/* Account / Distributor */}
             {selectedEvent.account_name && (
-              <div className="flex items-center gap-3">
-                <span className="text-gray-400 w-20 flex-shrink-0">Account</span>
+              <div className="flex items-start gap-3">
+                <span className="text-gray-400 w-24 flex-shrink-0">{selectedEvent.call_type === 'distributor_call' ? 'Distributor' : 'Account'}</span>
                 {selectedEvent.account_id ? (
                   <Link
                     to={`/accounts/${selectedEvent.account_id}`}
@@ -366,27 +395,78 @@ export default function CalendarPage() {
                 )}
               </div>
             )}
-            {selectedEvent.contact_name && (
-              <div className="flex items-center gap-3">
-                <span className="text-gray-400 w-20 flex-shrink-0">Contact</span>
-                <span className="font-medium text-gray-800">{selectedEvent.contact_name}</span>
+
+            {/* Address */}
+            {addressStr && (
+              <div className="flex items-start gap-3">
+                <span className="text-gray-400 w-24 flex-shrink-0">Address</span>
+                <span className="text-gray-700">{addressStr}</span>
               </div>
             )}
-            {selectedEvent.duration_minutes && (
+
+            {/* Phone */}
+            {isPlanned && selectedEvent.account_phone && selectedEvent.call_type === 'operator_call' && (
               <div className="flex items-center gap-3">
-                <span className="text-gray-400 w-20 flex-shrink-0">Duration</span>
+                <span className="text-gray-400 w-24 flex-shrink-0">Phone</span>
+                <span className="text-gray-700">{selectedEvent.account_phone}</span>
+              </div>
+            )}
+
+            {/* Contact */}
+            {contactName && (
+              <div className="flex items-start gap-3">
+                <span className="text-gray-400 w-24 flex-shrink-0">Contact</span>
+                <div>
+                  <div className="font-medium text-gray-800">{contactName}</div>
+                  {contactTitle && <div className="text-xs text-gray-500 mt-0.5">{contactTitle}</div>}
+                  {contactPhone && <div className="text-xs text-gray-500 mt-0.5">{contactPhone}</div>}
+                  {contactEmail && <div className="text-xs text-gray-500 mt-0.5">{contactEmail}</div>}
+                </div>
+              </div>
+            )}
+
+            {/* Manufacturer / Notes */}
+            {selectedEvent.manufacturer_name || selectedEvent.description ? (
+              <div className="flex items-center gap-3">
+                <span className="text-gray-400 w-24 flex-shrink-0">Manufacturer</span>
+                <span className="font-medium text-gray-800">{selectedEvent.manufacturer_name || selectedEvent.description}</span>
+              </div>
+            ) : null}
+
+            {/* Products */}
+            {selectedEvent.products_shown?.length > 0 && (
+              <div className="flex items-start gap-3">
+                <span className="text-gray-400 w-24 flex-shrink-0 pt-0.5">Products</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedEvent.products_shown.map((p, i) => (
+                    <span
+                      key={i}
+                      className="inline-block bg-gray-100 text-gray-700 text-xs rounded-full px-2.5 py-0.5 border border-gray-200"
+                      title={p.category}
+                    >
+                      {p.product_name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Standard activity fields (non-planned) */}
+            {!isPlanned && selectedEvent.duration_minutes && (
+              <div className="flex items-center gap-3">
+                <span className="text-gray-400 w-24 flex-shrink-0">Duration</span>
                 <span className="font-medium text-gray-800">{selectedEvent.duration_minutes} min</span>
               </div>
             )}
-            {selectedEvent.outcome && (
+            {!isPlanned && selectedEvent.outcome && (
               <div className="flex items-start gap-3">
-                <span className="text-gray-400 w-20 flex-shrink-0">Outcome</span>
+                <span className="text-gray-400 w-24 flex-shrink-0">Outcome</span>
                 <span className="font-medium text-gray-800">{selectedEvent.outcome}</span>
               </div>
             )}
-            {selectedEvent.description && (
+            {!isPlanned && selectedEvent.description && (
               <div className="flex items-start gap-3">
-                <span className="text-gray-400 w-20 flex-shrink-0">Notes</span>
+                <span className="text-gray-400 w-24 flex-shrink-0">Notes</span>
                 <span className="text-gray-700">{selectedEvent.description}</span>
               </div>
             )}

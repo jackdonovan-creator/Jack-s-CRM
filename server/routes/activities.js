@@ -66,26 +66,48 @@ router.get('/', (req, res) => {
         'sl_' || sl.id  AS id,
         'planned_call'  AS type,
         CASE sl.type
-          WHEN 'operator_call'   THEN 'Operator Call — '   || COALESCE(sl.operator_name,    '')
+          WHEN 'operator_call'    THEN 'Operator Call — '    || COALESCE(sl.operator_name,    '')
           WHEN 'distributor_call' THEN 'Distributor Call — ' || COALESCE(sl.distributor_name, '')
           ELSE 'Scheduled Call'
         END AS subject,
         sl.activity_date,
-        NULL  AS account_id,
-        NULL  AS contact_id,
-        NULL  AS opportunity_id,
-        NULL  AS duration_minutes,
-        NULL  AS outcome,
+        a.id   AS account_id,
+        NULL   AS contact_id,
+        NULL   AS opportunity_id,
+        NULL   AS duration_minutes,
+        NULL   AS outcome,
         m.name AS description,
         COALESCE(sl.operator_name, sl.distributor_name) AS account_name,
-        NULL  AS contact_name,
-        NULL  AS opportunity_title,
-        sl.id AS sales_log_id,
+        NULL   AS opportunity_title,
+        sl.id  AS sales_log_id,
         sl.type AS call_type,
-        u.name AS rep_name
+        u.name  AS rep_name,
+        m.name  AS manufacturer_name,
+        -- Operator / account details
+        a.address AS account_address,
+        a.city    AS account_city,
+        a.state   AS account_state,
+        a.phone   AS account_phone,
+        -- Primary contact for operator
+        con.first_name || ' ' || con.last_name AS contact_name,
+        con.title  AS contact_title,
+        con.phone  AS contact_phone,
+        con.mobile AS contact_mobile,
+        con.email  AS contact_email,
+        -- Distributor details
+        d.contact_name  AS dist_contact_name,
+        d.contact_title AS dist_contact_title,
+        d.contact_phone AS dist_contact_phone,
+        d.contact_email AS dist_contact_email,
+        d.address AS dist_address,
+        d.city    AS dist_city,
+        d.state   AS dist_state
       FROM sales_logs sl
-      LEFT JOIN manufacturers m ON m.id = sl.manufacturer_id
-      LEFT JOIN users u ON u.id = sl.user_id
+      LEFT JOIN manufacturers m   ON m.id   = sl.manufacturer_id
+      LEFT JOIN users u           ON u.id   = sl.user_id
+      LEFT JOIN accounts a        ON LOWER(a.name) = LOWER(sl.operator_name)
+      LEFT JOIN contacts con      ON con.account_id = a.id AND con.is_primary = 1
+      LEFT JOIN distributors d    ON d.id   = sl.distributor_id
       WHERE sl.stage = 'planning'
     `;
     const slParams = [];
@@ -93,7 +115,39 @@ router.get('/', (req, res) => {
     slQuery += ' ORDER BY sl.activity_date ASC';
 
     const plannedCalls = db.prepare(slQuery).all(...slParams);
-    plannedCalls.forEach(p => { p.products_shown = []; });
+
+    // For each planned operator call, attach pipeline products for that account
+    const pipelineProductsStmt = db.prepare(`
+      SELECT DISTINCT p.name AS product_name, p.category, m2.name AS manufacturer_name
+      FROM opportunities o
+      JOIN opportunity_products op ON op.opportunity_id = o.id
+      JOIN products p              ON p.id = op.product_id
+      LEFT JOIN manufacturers m2   ON m2.id = p.manufacturer_id
+      WHERE o.account_id = ? AND o.stage IN ('planning','in_process')
+      ORDER BY p.name
+    `);
+
+    // For distributor calls, attach distributor initiative products
+    const distProductsStmt = db.prepare(`
+      SELECT DISTINCT dip.product_name, di.distributor_name AS manufacturer_name, '' AS category
+      FROM distributor_initiatives di
+      JOIN distributor_initiative_products dip ON dip.initiative_id = di.id
+      WHERE di.distributor_id = ? AND di.stage NOT IN ('won','lost')
+      ORDER BY dip.product_name
+    `);
+
+    plannedCalls.forEach(p => {
+      if (p.call_type === 'operator_call' && p.account_id) {
+        p.products_shown = pipelineProductsStmt.all(p.account_id);
+      } else if (p.call_type === 'distributor_call') {
+        // get distributor_id from original sales_log
+        const sl = db.prepare('SELECT distributor_id FROM sales_logs WHERE id = ?').get(p.sales_log_id);
+        p.products_shown = sl?.distributor_id ? distProductsStmt.all(sl.distributor_id) : [];
+      } else {
+        p.products_shown = [];
+      }
+    });
+
     activities.push(...plannedCalls);
   }
 
