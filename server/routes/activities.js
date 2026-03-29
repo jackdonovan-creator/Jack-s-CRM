@@ -132,7 +132,7 @@ router.get('/', (req, res) => {
       SELECT DISTINCT dip.product_name, di.distributor_name AS manufacturer_name, '' AS category
       FROM distributor_initiatives di
       JOIN distributor_initiative_products dip ON dip.initiative_id = di.id
-      WHERE di.distributor_id = ? AND di.stage NOT IN ('won','lost')
+      WHERE di.distributor_id = ? AND dip.stage NOT IN ('won','lost')
       ORDER BY dip.product_name
     `);
 
