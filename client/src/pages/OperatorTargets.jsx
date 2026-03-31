@@ -498,7 +498,7 @@ function DraftEmailModal({ target, contact, clients, onClose }) {
 // ── Initiative card (inline editable, no "Edit" button) ─────────────────────
 function InitiativeCard({
   target, mfrId, allProducts, distributors, isManager, reps,
-  onRefreshTarget, onDelete, contact, accounts,
+  onRefreshTarget, onDelete, contact, accounts, manufacturers,
 }) {
   const distListId = useRef(`dist-${Math.random().toString(36).slice(2)}`);
   const [clients, setClients] = useState(target.clients || []);
@@ -615,7 +615,7 @@ function InitiativeCard({
       <div className="px-5 pb-4 pt-2">
         {/* Column headers */}
         <div className="grid gap-2 mb-1 px-1" style={{ gridTemplateColumns: '2fr 3fr 1fr 1fr auto' }}>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Client</span>
+          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Manufacturer</span>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">SKU</span>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide text-right">Weekly Volume</span>
           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Status</span>
@@ -651,9 +651,9 @@ function InitiativeCard({
                 onChange={e => setNewClientName(e.target.value)}
                 className="flex-1 text-sm border border-brand-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white"
               >
-                <option value="">— select client —</option>
-                {(accounts || []).map(a => (
-                  <option key={a.id} value={a.name}>{a.name}</option>
+                <option value="">— select manufacturer —</option>
+                {(manufacturers || []).map(m => (
+                  <option key={m.id} value={m.name}>{m.name}</option>
                 ))}
               </select>
               <button onClick={handleAddClient}
@@ -800,10 +800,10 @@ function NewInitiativeForm({
                 onChange={e => setForm(p => ({
                   ...p, clients: p.clients.map((c, i) => i === ci ? { ...c, client_name: e.target.value } : c)
                 }))}
-                placeholder="Client / manufacturer name…"
+                placeholder="Manufacturer name…"
                 className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
               <datalist id={`cl-list-${ci}`}>
-                {accounts.map(a => <option key={a.id} value={a.name} />)}
+                {manufacturers.map(m => <option key={m.id} value={m.name} />)}
               </datalist>
               {form.clients.length > 1 && (
                 <button type="button"
@@ -833,7 +833,7 @@ function NewInitiativeForm({
 }
 
 // ── Operator group ────────────────────────────────────────────────────────────
-function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, isManager, reps, onRefresh, accounts, contacts }) {
+function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, isManager, reps, onRefresh, accounts, contacts, manufacturers }) {
   const hasHighlight = targets.some(t => String(t.manufacturer_id) === String(highlightMfrId));
 
   // Resolve operator contact info
@@ -893,6 +893,7 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
             onDelete={() => handleDelete(target.id)}
             contact={primaryContact}
             accounts={accounts}
+            manufacturers={manufacturers}
           />
         ))}
       </div>
@@ -1072,45 +1073,51 @@ export default function OperatorTargets() {
   const periodLabel = `${year} ${QUARTERS.find(q => q.value === quarter)?.label || ''}`;
 
   return (
-    <div className="p-6 space-y-5 max-w-4xl mx-auto">
+    <div className="p-6 space-y-5 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <Link to={isCeo ? '/ceo-dashboard' : isManager ? '/manager-dashboard' : '/'} className="text-sm text-brand-600 hover:underline">
-            ← Dashboard
-          </Link>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1">
+      <div>
+        <Link to={isCeo ? '/ceo-dashboard' : isManager ? '/manager-dashboard' : '/'} className="text-sm text-brand-600 hover:underline">
+          ← Dashboard
+        </Link>
+        <div className="flex items-center justify-between gap-4 flex-wrap mt-1">
+          <h1 className="text-2xl font-bold text-gray-900">
             {manufacturer ? `${manufacturer.name} — Initiatives` : 'Initiatives'}
           </h1>
-          <p className="text-gray-500 text-sm">All operators · {periodLabel}</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <select value={year} onChange={e => setYear(e.target.value)}
-            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-            {YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
-          </select>
-          <select value={quarter} onChange={e => setQuarter(e.target.value)}
-            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-            {QUARTERS.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}
-          </select>
-          {isCeo && divisions.length > 0 && (
-            <select value={selectedDivisionId} onChange={e => setSelectedDivisionId(e.target.value)}
-              className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <option value="">All Divisions</option>
-              {divisions.map(d => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
-            </select>
-          )}
-          {isManager && (
-            <select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)}
-              className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <option value="">All Reps</option>
-              {reps.map(u => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
-            </select>
-          )}
           <button onClick={() => setShowNewForm(true)} disabled={showNewForm}
-            className="text-sm bg-brand-600 text-white px-4 py-1.5 rounded-lg hover:bg-brand-700 font-medium disabled:opacity-50 transition-colors">
+            className="text-sm bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 font-semibold disabled:opacity-50 transition-colors shadow-sm">
             + Add Initiative
           </button>
+        </div>
+      </div>
+
+      {/* Filters bar */}
+      <div className="flex items-center gap-2 flex-wrap bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
+        <select value={year} onChange={e => setYear(e.target.value)}
+          className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          {YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
+        </select>
+        <select value={quarter} onChange={e => setQuarter(e.target.value)}
+          className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          {QUARTERS.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}
+        </select>
+        {isCeo && divisions.length > 0 && (
+          <select value={selectedDivisionId} onChange={e => setSelectedDivisionId(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">All Divisions</option>
+            {divisions.map(d => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
+          </select>
+        )}
+        {isManager && (
+          <select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)}
+            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">All Reps</option>
+            {reps.map(u => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
+          </select>
+        )}
+        <div className="ml-auto flex items-center gap-4 text-xs text-gray-500">
+          <span><strong className="text-gray-700">{groups.length}</strong> operators</span>
+          <span><strong className="text-gray-700">{targets.length}</strong> initiatives</span>
+          {distInitiatives.length > 0 && <span><strong className="text-gray-700">{distInitiatives.length}</strong> distributor</span>}
         </div>
       </div>
 
@@ -1155,6 +1162,7 @@ export default function OperatorTargets() {
               onRefresh={loadTargets}
               accounts={accounts}
               contacts={contacts}
+              manufacturers={manufacturers}
             />
           ))}
           {distInitiatives.map(di => (
