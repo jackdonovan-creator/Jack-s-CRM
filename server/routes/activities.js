@@ -100,7 +100,6 @@ router.get('/', (req, res) => {
         con.email  AS contact_email,
         -- Distributor details
         d.contact_name  AS dist_contact_name,
-        d.contact_title AS dist_contact_title,
         d.contact_phone AS dist_contact_phone,
         d.contact_email AS dist_contact_email,
         d.address AS dist_address,
