@@ -81,7 +81,7 @@ export default function CalendarPage() {
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   useEffect(() => {
-    const params = currentUser?.id ? { user_id: currentUser.id } : {};
+    const params = currentUser?.id ? { user_id: currentUser.id, calendar: '1' } : { calendar: '1' };
     api.getActivities(params).then(data => {
       setEvents(Array.isArray(data) ? data : (data?.activities ?? []));
     }).finally(() => setLoading(false));
@@ -502,7 +502,7 @@ export default function CalendarPage() {
                                   await api.updateOpportunityProduct(p.opportunity_id, p.opp_product_id, { stage: newStage });
                                 }
                                 // Refresh events
-                                const params = currentUser?.id ? { user_id: currentUser.id } : {};
+                                const params = currentUser?.id ? { user_id: currentUser.id, calendar: '1' } : { calendar: '1' };
                                 api.getActivities(params).then(data => setEvents(Array.isArray(data) ? data : (data?.activities ?? [])));
                               }}
                               className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand-400 ${
@@ -525,7 +525,7 @@ export default function CalendarPage() {
             {/* Add manufacturer / product — only for activities with an account */}
             {selectedEvent.account_id && selectedEvent.id && !String(selectedEvent.id).startsWith('sl_') && (
               <AddProductToCall activityId={selectedEvent.id} onAdded={() => {
-                const params = currentUser?.id ? { user_id: currentUser.id } : {};
+                const params = currentUser?.id ? { user_id: currentUser.id, calendar: '1' } : { calendar: '1' };
                 api.getActivities(params).then(data => {
                   const newEvents = Array.isArray(data) ? data : (data?.activities ?? []);
                   setEvents(newEvents);

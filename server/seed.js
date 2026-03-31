@@ -1343,15 +1343,23 @@ const insertSL = db.prepare(`
   VALUES (?, 'operator_call', 'complete', ?, ?, ?, ?, '')
 `);
 const jan1 = new Date('2026-01-05');
+function snapToWeekday(d) {
+  const dow = d.getUTCDay();
+  if (dow === 0) d.setUTCDate(d.getUTCDate() + 1); // Sun → Mon
+  else if (dow === 6) d.setUTCDate(d.getUTCDate() + 2); // Sat → Mon
+  return d;
+}
 for (const [userId, callCount, saleCount] of repCallData) {
   for (let i = 0; i < callCount; i++) {
     const d = new Date(jan1);
     d.setDate(d.getDate() + Math.floor(i * (340 / callCount)));
+    snapToWeekday(d);
     insertSL.run(userId, 'no_sale', operators2[i % operators2.length], M[i % M.length], d.toISOString().slice(0, 10));
   }
   for (let i = 0; i < saleCount; i++) {
     const d = new Date(jan1);
     d.setDate(d.getDate() + Math.floor(i * (300 / Math.max(saleCount, 1)) + 10));
+    snapToWeekday(d);
     insertSL.run(userId, 'sale', operators2[i % operators2.length], M[i % M.length], d.toISOString().slice(0, 10));
   }
 }
