@@ -76,26 +76,64 @@ function InlineNumber({ value, onSave, placeholder = '0', className = '' }) {
   );
 }
 
+const LOSS_REASONS = [
+  { value: 'price',        label: 'Price' },
+  { value: 'quality',      label: 'Quality' },
+  { value: 'distribution', label: 'Distribution' },
+  { value: 'no_activity',  label: 'No Activity' },
+];
+
 // ── Stage select (saves on change, colored badge) ────────────────────────────
-function StageSelect({ value, onSave }) {
+function StageSelect({ value, lossReason, onSave }) {
   const [local, setLocal] = useState(value || 'planning');
+  const [showLossReason, setShowLossReason] = useState(false);
 
   useEffect(() => setLocal(value || 'planning'), [value]);
 
   const handleChange = async (e) => {
     const next = e.target.value;
     setLocal(next);
-    await onSave(next);
+    if (next === 'lost') {
+      setShowLossReason(true);
+    } else {
+      setShowLossReason(false);
+      await onSave(next);
+    }
+  };
+
+  const handleLossReason = async (e) => {
+    const reason = e.target.value;
+    if (reason) {
+      setShowLossReason(false);
+      await onSave('lost', reason);
+    }
   };
 
   return (
-    <select
-      value={local}
-      onChange={handleChange}
-      className={`text-xs font-medium px-2 py-0.5 rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-brand-400 cursor-pointer ${STAGE_COLORS[local] || STAGE_COLORS.planning}`}
-    >
-      {STAGES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-    </select>
+    <div className="relative">
+      <select
+        value={local}
+        onChange={handleChange}
+        className={`text-xs font-medium px-2 py-0.5 rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-brand-400 cursor-pointer ${STAGE_COLORS[local] || STAGE_COLORS.planning}`}
+      >
+        {STAGES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+      </select>
+      {local === 'lost' && lossReason && !showLossReason && (
+        <div className="text-[10px] text-red-400 mt-0.5 pl-1 capitalize">{lossReason.replace('_', ' ')}</div>
+      )}
+      {showLossReason && (
+        <select
+          autoFocus
+          value=""
+          onChange={handleLossReason}
+          onBlur={() => { setShowLossReason(false); setLocal(value || 'planning'); }}
+          className="absolute top-full left-0 mt-1 z-10 text-xs border border-red-200 rounded-lg px-2 py-1 bg-white shadow-lg focus:outline-none focus:ring-2 focus:ring-red-300 min-w-[120px]"
+        >
+          <option value="">Why lost?</option>
+          {LOSS_REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
+      )}
+    </div>
   );
 }
 
@@ -185,9 +223,9 @@ function SkuRow({ oppProd, oppId, mfrProducts, onUpdate, onDelete, isFirst, clie
     onUpdate();
   };
 
-  const handleStageChange = async (stage) => {
+  const handleStageChange = async (stage, loss_reason) => {
     if (!oppProd.id || !oppId) return;
-    await api.updateOpportunityProduct(oppId, oppProd.id, { stage });
+    await api.updateOpportunityProduct(oppId, oppProd.id, { stage, loss_reason });
     onUpdate();
   };
 
@@ -215,7 +253,7 @@ function SkuRow({ oppProd, oppId, mfrProducts, onUpdate, onDelete, isFirst, clie
         placeholder="qty"
       />
       {/* Stage */}
-      <StageSelect value={oppProd.stage} onSave={handleStageChange} />
+      <StageSelect value={oppProd.stage} lossReason={oppProd.loss_reason} onSave={handleStageChange} />
       {/* Delete */}
       <button onClick={handleDelete}
         className="text-gray-300 hover:text-red-400 text-base leading-none transition-colors">×</button>
@@ -315,9 +353,10 @@ function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh
                 />
                 <StageSelect
                   value={prod.stage}
-                  onSave={async (stage) => {
+                  lossReason={prod.loss_reason}
+                  onSave={async (stage, loss_reason) => {
                     if (resolvedOppId && prod.id)
-                      await api.updateOpportunityProduct(resolvedOppId, prod.id, { stage });
+                      await api.updateOpportunityProduct(resolvedOppId, prod.id, { stage, loss_reason });
                     onRefresh();
                   }}
                 />
