@@ -40,10 +40,17 @@ router.get('/', (req, res) => {
   if (activityIds.length > 0) {
     const productsShown = db.prepare(`
       SELECT ap.activity_id, p.id as product_id, p.name as product_name,
-        p.category, m.name as manufacturer_name, ap.notes
+        p.sku, p.category, m.name as manufacturer_name, ap.notes,
+        op.id as opp_product_id, op.stage as opp_stage, op.loss_reason as opp_loss_reason,
+        op.quantity as opp_quantity, op.opportunity_id as opportunity_id
       FROM activity_products ap
       JOIN products p ON p.id = ap.product_id
       LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+      LEFT JOIN activities act ON act.id = ap.activity_id
+      LEFT JOIN opportunity_products op ON op.product_id = p.id
+        AND op.opportunity_id IN (
+          SELECT o.id FROM opportunities o WHERE o.account_id = act.account_id
+        )
       WHERE ap.activity_id IN (${activityIds.map(() => '?').join(',')})
     `).all(...activityIds);
 
