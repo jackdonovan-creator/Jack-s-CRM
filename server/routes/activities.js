@@ -4,7 +4,12 @@ const db = require('../db');
 
 // GET all activities
 router.get('/', (req, res) => {
-  const { account_id, contact_id, opportunity_id, type, manufacturer_id, limit, user_id } = req.query;
+  const { account_id, contact_id, opportunity_id, type, manufacturer_id, limit, user_id, calendar } = req.query;
+
+  let activities = [];
+
+  // Calendar mode: skip old activities table, only return sales_logs as events
+  if (calendar !== '1') {
   let query = `
     SELECT a.*,
       acc.name as account_name,
@@ -33,7 +38,7 @@ router.get('/', (req, res) => {
   query += ` ORDER BY a.activity_date DESC, a.created_at DESC`;
   if (limit) { query += ` LIMIT ?`; params.push(parseInt(limit)); }
 
-  const activities = db.prepare(query).all(...params);
+  activities = db.prepare(query).all(...params);
 
   // Attach products shown for each activity
   const activityIds = activities.map(a => a.id);
@@ -64,6 +69,7 @@ router.get('/', (req, res) => {
   } else {
     activities.forEach(a => { a.products_shown = []; });
   }
+  } // end calendar !== '1'
 
   // Merge all sales_logs (planning/in_process/complete) as calendar events, filtered by user when provided.
   // Only include when no narrow filters are active so planned calls don't pollute sub-queries.
@@ -77,8 +83,8 @@ router.get('/', (req, res) => {
           ELSE 'call'
         END AS type,
         CASE sl.type
-          WHEN 'operator_call'    THEN 'Operator Call — '    || COALESCE(sl.operator_name,    '')
-          WHEN 'distributor_call' THEN 'Distributor Call — ' || COALESCE(sl.distributor_name, '')
+          WHEN 'operator_call'    THEN 'Sales Call at '    || COALESCE(sl.operator_name,    '')
+          WHEN 'distributor_call' THEN 'Sales Call at ' || COALESCE(sl.distributor_name, '')
           ELSE 'Scheduled Call'
         END AS subject,
         sl.activity_date,
@@ -122,6 +128,8 @@ router.get('/', (req, res) => {
     `;
     const slParams = [];
     if (user_id) { slQuery += ' AND sl.user_id = ?'; slParams.push(user_id); }
+    // Exclude weekends
+    slQuery += ` AND CAST(strftime('%w', sl.activity_date) AS INTEGER) NOT IN (0, 6)`;
     slQuery += ' ORDER BY sl.activity_date ASC';
 
     const plannedCalls = db.prepare(slQuery).all(...slParams);
