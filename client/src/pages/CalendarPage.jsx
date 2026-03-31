@@ -611,20 +611,6 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 px-5 py-2 border-b border-gray-100 flex-shrink-0 bg-gray-50/50 overflow-x-auto">
-        {Object.entries(TYPE_CONFIG).filter(([k]) => k !== 'other' && k !== 'planned_call').map(([type, cfg]) => (
-          <div key={type} className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
-            <div className={`w-2.5 h-2.5 rounded-full ${cfg.dot}`} />
-            {cfg.label}
-          </div>
-        ))}
-        <div className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
-          <div className="w-2.5 h-2.5 rounded-full border-2 border-dashed border-teal-400" />
-          Scheduled
-        </div>
-      </div>
-
       {/* Calendar body */}
       {view === 'month' ? <MonthView /> : <WeekView />}
 
