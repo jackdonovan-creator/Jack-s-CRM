@@ -128,21 +128,24 @@ router.get('/', (req, res) => {
     `;
     const slParams = [];
     if (user_id) { slQuery += ' AND sl.user_id = ?'; slParams.push(user_id); }
-    // Exclude weekends
-    slQuery += ` AND CAST(strftime('%w', sl.activity_date) AS INTEGER) NOT IN (0, 6)`;
+    // Only Tue(2), Wed(3), Thu(4) — business call days
+    slQuery += ` AND CAST(strftime('%w', sl.activity_date) AS INTEGER) IN (2, 3, 4)`;
     slQuery += ' ORDER BY sl.activity_date ASC';
 
     const plannedCalls = db.prepare(slQuery).all(...slParams);
 
     // For each planned operator call, attach pipeline products for that account
     const pipelineProductsStmt = db.prepare(`
-      SELECT DISTINCT p.name AS product_name, p.category, m2.name AS manufacturer_name
+      SELECT p.id AS product_id, p.name AS product_name, p.sku, p.category,
+        m2.name AS manufacturer_name,
+        op.id AS opp_product_id, op.stage AS opp_stage, op.loss_reason AS opp_loss_reason,
+        op.quantity AS opp_quantity, op.opportunity_id AS opportunity_id
       FROM opportunities o
       JOIN opportunity_products op ON op.opportunity_id = o.id
       JOIN products p              ON p.id = op.product_id
       LEFT JOIN manufacturers m2   ON m2.id = p.manufacturer_id
       WHERE o.account_id = ? AND o.stage IN ('planning','in_process')
-      ORDER BY p.name
+      ORDER BY m2.name, p.name
     `);
 
     // For distributor calls, attach distributor initiative products
