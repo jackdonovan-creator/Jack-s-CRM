@@ -313,77 +313,59 @@ export default function CalendarPage() {
     );
   }
 
-  // ── Products section with inline stage editing ──────────────────────────────
-  function ProductsSection({ products }) {
-    const [lossPrompt, setLossPrompt] = useState(null); // index
-    const [localProducts, setLocalProducts] = useState(products);
+  // ── Add product to an activity call ──────────────────────────────────────────
+  function AddProductToCall({ activityId, onAdded }) {
+    const [adding, setAdding] = useState(false);
+    const [products, setProducts] = useState([]);
+    const [selectedProductId, setSelectedProductId] = useState('');
 
-    useEffect(() => setLocalProducts(products), [products]);
-
-    const handleStageChange = async (idx, newStage) => {
-      const p = localProducts[idx];
-      if (!p.opportunity_id || !p.opp_product_id) return;
-      if (newStage === 'lost') {
-        setLossPrompt(idx);
-        return;
+    const startAdding = () => {
+      if (products.length === 0) {
+        api.getProducts().then(setProducts);
       }
-      await api.updateOpportunityProduct(p.opportunity_id, p.opp_product_id, { stage: newStage });
-      setLocalProducts(prev => prev.map((pr, i) => i === idx ? { ...pr, opp_stage: newStage, opp_loss_reason: null } : pr));
+      setAdding(true);
     };
 
-    const handleLossReason = async (reason) => {
-      if (lossPrompt === null || !reason) { setLossPrompt(null); return; }
-      const p = localProducts[lossPrompt];
-      await api.updateOpportunityProduct(p.opportunity_id, p.opp_product_id, { stage: 'lost', loss_reason: reason });
-      setLocalProducts(prev => prev.map((pr, i) => i === lossPrompt ? { ...pr, opp_stage: 'lost', opp_loss_reason: reason } : pr));
-      setLossPrompt(null);
+    const handleAdd = async () => {
+      if (!selectedProductId) return;
+      try {
+        await fetch(`/api/activities/${activityId}/products`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ product_id: parseInt(selectedProductId) }),
+        });
+      } catch (e) { /* ignore */ }
+      setSelectedProductId('');
+      setAdding(false);
+      onAdded();
     };
 
+    if (!adding) {
+      return (
+        <button onClick={startAdding} className="text-xs text-brand-500 hover:text-brand-700 font-medium">
+          + Add Product
+        </button>
+      );
+    }
+
+    // Group products by manufacturer for easy browsing
     return (
-      <div className="flex items-start gap-3">
-        <span className="text-gray-400 w-24 flex-shrink-0 pt-0.5">Products</span>
-        <div className="flex-1 space-y-1.5">
-          {localProducts.map((p, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="text-xs text-gray-700 flex-1 truncate" title={p.category}>
-                {p.product_name}
-              </span>
-              {p.opp_product_id ? (
-                <>
-                  <select
-                    value={p.opp_stage || 'planning'}
-                    onChange={e => handleStageChange(i, e.target.value)}
-                    className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand-400 ${
-                      STAGE_OPTIONS.find(s => s.value === p.opp_stage)?.cls || 'bg-gray-100 text-gray-600'
-                    }`}
-                  >
-                    {STAGE_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-                  </select>
-                  {p.opp_stage === 'lost' && p.opp_loss_reason && (
-                    <span className="text-[9px] text-red-400 capitalize">{p.opp_loss_reason.replace('_', ' ')}</span>
-                  )}
-                </>
-              ) : (
-                <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">Discussed</span>
-              )}
-            </div>
+      <div className="flex items-center gap-2 pt-1">
+        <select
+          autoFocus
+          value={selectedProductId}
+          onChange={e => setSelectedProductId(e.target.value)}
+          className="flex-1 text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-brand-400"
+        >
+          <option value="">Select product...</option>
+          {products.map(p => (
+            <option key={p.id} value={p.id}>
+              {p.manufacturer_name ? `${p.manufacturer_name} — ` : ''}{p.name}
+            </option>
           ))}
-          {/* Loss reason prompt */}
-          {lossPrompt !== null && (
-            <div className="flex items-center gap-2 pt-1">
-              <select
-                autoFocus
-                value=""
-                onChange={e => handleLossReason(e.target.value)}
-                onBlur={() => setLossPrompt(null)}
-                className="text-xs border border-red-200 rounded-lg px-2 py-1 bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-red-300"
-              >
-                <option value="">Why lost?</option>
-                {LOSS_REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
+        </select>
+        <button onClick={handleAdd} className="text-xs bg-brand-600 text-white px-2 py-1 rounded-lg hover:bg-brand-700 font-medium">Add</button>
+        <button onClick={() => { setAdding(false); setSelectedProductId(''); }} className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
       </div>
     );
   }
@@ -446,6 +428,21 @@ export default function CalendarPage() {
       ? (selectedEvent.call_type === 'operator_call' ? selectedEvent.contact_email : selectedEvent.dist_contact_email)
       : null;
 
+    // Build title: "Sales Call at {Operator/Distributor}" or "Trade Show"
+    const modalTitle = selectedEvent.type === 'trade_show'
+      ? `Trade Show — ${selectedEvent.subject || ''}`
+      : selectedEvent.call_type === 'distributor_call'
+        ? `Sales Call at ${selectedEvent.account_name || 'Distributor'}`
+        : `Sales Call at ${selectedEvent.account_name || 'Operator'}`;
+
+    // Group products by manufacturer
+    const productsByMfr = {};
+    (selectedEvent.products_shown || []).forEach(p => {
+      const mfr = p.manufacturer_name || 'Other';
+      if (!productsByMfr[mfr]) productsByMfr[mfr] = [];
+      productsByMfr[mfr].push(p);
+    });
+
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setSelectedEvent(null)}>
         <div className="absolute inset-0 bg-black/30" />
@@ -454,7 +451,7 @@ export default function CalendarPage() {
           <div className={`${cfg.bg} px-5 py-4 flex items-start justify-between flex-shrink-0`}>
             <div>
               <div className="text-white/80 text-xs font-semibold uppercase tracking-wider mb-1">{cfg.label}</div>
-              <h3 className="text-white text-lg font-bold leading-tight">{selectedEvent.subject}</h3>
+              <h3 className="text-white text-lg font-bold leading-tight">{modalTitle}</h3>
             </div>
             <button onClick={() => setSelectedEvent(null)} className="text-white/70 hover:text-white ml-4 mt-0.5 text-xl leading-none">✕</button>
           </div>
@@ -462,82 +459,80 @@ export default function CalendarPage() {
           <div className="px-5 py-4 space-y-3 text-sm overflow-y-auto">
             {/* Date */}
             <div className="flex items-center gap-3">
-              <span className="text-gray-400 w-24 flex-shrink-0">Date</span>
+              <span className="text-gray-400 w-20 flex-shrink-0">Date</span>
               <span className="font-medium text-gray-800">{selectedEvent.activity_date}</span>
             </div>
-
-            {/* Account / Distributor */}
-            {selectedEvent.account_name && (
-              <div className="flex items-start gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">{selectedEvent.call_type === 'distributor_call' ? 'Distributor' : 'Account'}</span>
-                {selectedEvent.account_id ? (
-                  <Link
-                    to={`/accounts/${selectedEvent.account_id}`}
-                    className="font-medium text-[#0176D3] hover:underline"
-                    onClick={() => setSelectedEvent(null)}
-                  >
-                    {selectedEvent.account_name}
-                  </Link>
-                ) : (
-                  <span className="font-medium text-gray-800">{selectedEvent.account_name}</span>
-                )}
-              </div>
-            )}
-
-            {/* Address */}
-            {addressStr && (
-              <div className="flex items-start gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">Address</span>
-                <span className="text-gray-700">{addressStr}</span>
-              </div>
-            )}
-
-            {/* Phone */}
-            {isPlanned && selectedEvent.account_phone && selectedEvent.call_type === 'operator_call' && (
-              <div className="flex items-center gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">Phone</span>
-                <span className="text-gray-700">{selectedEvent.account_phone}</span>
-              </div>
-            )}
 
             {/* Contact */}
             {contactName && (
               <div className="flex items-start gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">Contact</span>
+                <span className="text-gray-400 w-20 flex-shrink-0">Contact</span>
                 <div>
                   <div className="font-medium text-gray-800">{contactName}</div>
-                  {contactTitle && <div className="text-xs text-gray-500 mt-0.5">{contactTitle}</div>}
-                  {contactPhone && <div className="text-xs text-gray-500 mt-0.5">{contactPhone}</div>}
-                  {contactEmail && <div className="text-xs text-gray-500 mt-0.5">{contactEmail}</div>}
+                  {contactTitle && <div className="text-xs text-gray-500">{contactTitle}</div>}
+                  {contactPhone && <div className="text-xs text-gray-500">{contactPhone}</div>}
+                  {contactEmail && <div className="text-xs text-gray-500">{contactEmail}</div>}
                 </div>
               </div>
             )}
 
-            {/* Manufacturer / Notes */}
-            {selectedEvent.manufacturer_name || selectedEvent.description ? (
-              <div className="flex items-center gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">Manufacturer</span>
-                <span className="font-medium text-gray-800">{selectedEvent.manufacturer_name || selectedEvent.description}</span>
+            {/* Clients (manufacturers) grouped with products */}
+            {Object.keys(productsByMfr).length > 0 && (
+              <div className="border-t border-gray-100 pt-3">
+                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Clients & Products</div>
+                {Object.entries(productsByMfr).map(([mfr, prods]) => (
+                  <div key={mfr} className="mb-3">
+                    <div className="text-xs font-semibold text-gray-700 mb-1">{mfr}</div>
+                    <div className="space-y-1 pl-3">
+                      {prods.map((p, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <span className="text-xs text-gray-600 flex-1 truncate">{p.product_name}</span>
+                          {p.opp_product_id ? (
+                            <select
+                              value={p.opp_stage || 'planning'}
+                              onChange={async (e) => {
+                                const newStage = e.target.value;
+                                if (newStage === 'lost') {
+                                  // Quick inline — set a data attr to prompt
+                                  const reason = window.prompt('Why lost? (price / quality / distribution / no_activity)');
+                                  if (reason && ['price','quality','distribution','no_activity'].includes(reason)) {
+                                    await api.updateOpportunityProduct(p.opportunity_id, p.opp_product_id, { stage: 'lost', loss_reason: reason });
+                                  }
+                                } else {
+                                  await api.updateOpportunityProduct(p.opportunity_id, p.opp_product_id, { stage: newStage });
+                                }
+                                // Refresh events
+                                const params = currentUser?.id ? { user_id: currentUser.id } : {};
+                                api.getActivities(params).then(data => setEvents(Array.isArray(data) ? data : (data?.activities ?? [])));
+                              }}
+                              className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand-400 ${
+                                STAGE_OPTIONS.find(s => s.value === p.opp_stage)?.cls || 'bg-gray-100 text-gray-600'
+                              }`}
+                            >
+                              {STAGE_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                            </select>
+                          ) : (
+                            <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">Discussed</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ) : null}
-
-            {/* Products — interactive with stage controls */}
-            {selectedEvent.products_shown?.length > 0 && (
-              <ProductsSection products={selectedEvent.products_shown} />
             )}
 
-            {/* Standard activity fields (non-planned) */}
-            {!isPlanned && selectedEvent.duration_minutes && (
-              <div className="flex items-center gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">Duration</span>
-                <span className="font-medium text-gray-800">{selectedEvent.duration_minutes} min</span>
-              </div>
-            )}
-            {!isPlanned && selectedEvent.outcome && (
-              <div className="flex items-start gap-3">
-                <span className="text-gray-400 w-24 flex-shrink-0">Outcome</span>
-                <span className="text-gray-700 text-xs leading-relaxed">{selectedEvent.outcome}</span>
-              </div>
+            {/* Add manufacturer / product — only for activities with an account */}
+            {selectedEvent.account_id && selectedEvent.id && !String(selectedEvent.id).startsWith('sl_') && (
+              <AddProductToCall activityId={selectedEvent.id} onAdded={() => {
+                const params = currentUser?.id ? { user_id: currentUser.id } : {};
+                api.getActivities(params).then(data => {
+                  const newEvents = Array.isArray(data) ? data : (data?.activities ?? []);
+                  setEvents(newEvents);
+                  const updated = newEvents.find(e => e.id === selectedEvent.id);
+                  if (updated) setSelectedEvent(updated);
+                });
+              }} />
             )}
           </div>
         </div>
