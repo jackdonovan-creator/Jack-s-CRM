@@ -277,6 +277,16 @@ router.put('/:id', (req, res) => {
   res.json(updated);
 });
 
+// POST add product to activity
+router.post('/:id/products', (req, res) => {
+  const { product_id } = req.body;
+  if (!product_id) return res.status(400).json({ error: 'product_id required' });
+  const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
+  if (!activity) return res.status(404).json({ error: 'Activity not found' });
+  db.prepare('INSERT INTO activity_products (activity_id, product_id) VALUES (?, ?)').run(req.params.id, product_id);
+  res.status(201).json({ success: true });
+});
+
 // DELETE activity
 router.delete('/:id', (req, res) => {
   const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
