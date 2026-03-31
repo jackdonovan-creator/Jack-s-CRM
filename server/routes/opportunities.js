@@ -115,7 +115,7 @@ router.get('/:id', (req, res) => {
   if (!opp) return res.status(404).json({ error: 'Opportunity not found' });
 
   opp.products = db.prepare(`
-    SELECT op.*, p.name as product_name, p.category, p.unit, p.pack_size,
+    SELECT op.*, p.name as product_name, p.sku, p.category, p.unit, p.pack_size,
       p.manufacturer_id, m.name as manufacturer_name
     FROM opportunity_products op
     JOIN products p ON p.id = op.product_id

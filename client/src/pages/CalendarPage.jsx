@@ -1,7 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
+
+const STAGE_OPTIONS = [
+  { value: 'planning',   label: 'Planning',    cls: 'bg-gray-100 text-gray-600' },
+  { value: 'in_process', label: 'In Process',  cls: 'bg-yellow-100 text-yellow-700' },
+  { value: 'won',        label: 'Won',         cls: 'bg-green-100 text-green-700' },
+  { value: 'lost',       label: 'Lost',        cls: 'bg-red-100 text-red-500' },
+];
+const LOSS_REASONS = [
+  { value: 'price',        label: 'Price' },
+  { value: 'quality',      label: 'Quality' },
+  { value: 'distribution', label: 'Distribution' },
+  { value: 'no_activity',  label: 'No Activity' },
+];
 
 const TYPE_CONFIG = {
   call:         { bg: 'bg-blue-500',   light: 'bg-blue-100 text-blue-800 border-blue-200',     dot: 'bg-blue-500',   icon: '📞', label: 'Call' },
@@ -300,6 +313,154 @@ export default function CalendarPage() {
     );
   }
 
+  // ── Pipeline section for event modal ─────────────────────────────────────────
+  function PipelineSection({ accountId }) {
+    const [opps, setOpps] = useState([]);
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [addingProduct, setAddingProduct] = useState(null); // opp id
+    const [newProductId, setNewProductId] = useState('');
+    const [lossPrompt, setLossPrompt] = useState(null); // { oppId, prodId }
+
+    const load = useCallback(() => {
+      Promise.all([
+        api.getOpportunities({ account_id: accountId }),
+        api.getProducts(),
+      ]).then(([oppList, prodList]) => {
+        // Fetch product details for each opportunity
+        const activeOpps = oppList.filter(o => o.stage !== 'lost');
+        Promise.all(activeOpps.map(o => api.getOpportunity(o.id)))
+          .then(detailed => {
+            setOpps(detailed);
+            setProducts(prodList);
+          })
+          .finally(() => setLoading(false));
+      }).catch(() => setLoading(false));
+    }, [accountId]);
+
+    useEffect(() => { load(); }, [load]);
+
+    const handleStageChange = async (oppId, prodRowId, newStage) => {
+      if (newStage === 'lost') {
+        setLossPrompt({ oppId, prodRowId });
+        return;
+      }
+      await api.updateOpportunityProduct(oppId, prodRowId, { stage: newStage });
+      load();
+    };
+
+    const handleLossReason = async (reason) => {
+      if (!lossPrompt || !reason) { setLossPrompt(null); return; }
+      await api.updateOpportunityProduct(lossPrompt.oppId, lossPrompt.prodRowId, { stage: 'lost', loss_reason: reason });
+      setLossPrompt(null);
+      load();
+    };
+
+    const handleAddProduct = async (oppId) => {
+      if (!newProductId) return;
+      await api.addOpportunityProduct(oppId, { product_id: parseInt(newProductId), quantity: 1 });
+      setNewProductId('');
+      setAddingProduct(null);
+      load();
+    };
+
+    const handleDeleteProduct = async (oppId, prodRowId) => {
+      await api.deleteOpportunityProduct(oppId, prodRowId);
+      load();
+    };
+
+    if (loading) return <div className="text-xs text-gray-400 py-2">Loading pipeline...</div>;
+    if (opps.length === 0) return null;
+
+    return (
+      <div className="border-t border-gray-100 pt-3 mt-1">
+        <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Pipeline</div>
+        {opps.map(opp => (
+          <div key={opp.id} className="mb-3">
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="text-xs font-semibold text-gray-700 truncate">{opp.title}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                STAGE_OPTIONS.find(s => s.value === opp.stage)?.cls || 'bg-gray-100 text-gray-600'
+              }`}>
+                {STAGE_OPTIONS.find(s => s.value === opp.stage)?.label || opp.stage}
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {(opp.products || []).map(p => (
+                <div key={p.id} className="flex items-center gap-2 pl-2 group">
+                  <span className="text-xs text-gray-700 flex-1 truncate" title={p.product_name}>
+                    {p.sku ? `${p.sku} ·` : ''} {p.product_name}
+                  </span>
+                  <span className="text-[10px] text-gray-400 w-8 text-right">{p.quantity || ''}</span>
+                  <select
+                    value={p.stage || 'planning'}
+                    onChange={e => handleStageChange(opp.id, p.id, e.target.value)}
+                    className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand-400 ${
+                      STAGE_OPTIONS.find(s => s.value === p.stage)?.cls || 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {STAGE_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  </select>
+                  {p.stage === 'lost' && p.loss_reason && (
+                    <span className="text-[9px] text-red-400 capitalize">{p.loss_reason.replace('_', ' ')}</span>
+                  )}
+                  <button
+                    onClick={() => handleDeleteProduct(opp.id, p.id)}
+                    className="text-gray-300 hover:text-red-400 text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                  >x</button>
+                </div>
+              ))}
+            </div>
+
+            {/* Loss reason prompt */}
+            {lossPrompt && lossPrompt.oppId === opp.id && (
+              <div className="mt-1.5 pl-2 flex items-center gap-2">
+                <select
+                  autoFocus
+                  value=""
+                  onChange={e => handleLossReason(e.target.value)}
+                  onBlur={() => { setLossPrompt(null); load(); }}
+                  className="text-xs border border-red-200 rounded-lg px-2 py-1 bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-red-300"
+                >
+                  <option value="">Why lost?</option>
+                  {LOSS_REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                </select>
+              </div>
+            )}
+
+            {/* Add product */}
+            {addingProduct === opp.id ? (
+              <div className="mt-1.5 pl-2 flex items-center gap-2">
+                <select
+                  autoFocus
+                  value={newProductId}
+                  onChange={e => setNewProductId(e.target.value)}
+                  className="flex-1 text-xs border border-gray-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-brand-400"
+                >
+                  <option value="">Select product...</option>
+                  {products
+                    .filter(pr => !(opp.products || []).some(op => op.product_id === pr.id))
+                    .map(pr => (
+                      <option key={pr.id} value={pr.id}>{pr.sku ? `${pr.sku} · ` : ''}{pr.name}</option>
+                    ))}
+                </select>
+                <button onClick={() => handleAddProduct(opp.id)}
+                  className="text-xs bg-brand-600 text-white px-2 py-1 rounded-lg hover:bg-brand-700 font-medium">Add</button>
+                <button onClick={() => { setAddingProduct(null); setNewProductId(''); }}
+                  className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setAddingProduct(opp.id)}
+                className="mt-1.5 pl-2 text-[11px] text-brand-500 hover:text-brand-700 font-medium"
+              >+ Add Product</button>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   // ── Event Detail Modal ───────────────────────────────────────────────────────
   function EventModal() {
     if (!selectedEvent) return null;
@@ -469,6 +630,11 @@ export default function CalendarPage() {
                 <span className="text-gray-400 w-24 flex-shrink-0">Notes</span>
                 <span className="text-gray-700">{selectedEvent.description}</span>
               </div>
+            )}
+
+            {/* Pipeline section — editable opportunity products */}
+            {selectedEvent.account_id && (
+              <PipelineSection accountId={selectedEvent.account_id} />
             )}
           </div>
         </div>
