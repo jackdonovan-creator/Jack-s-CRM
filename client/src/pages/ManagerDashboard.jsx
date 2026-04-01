@@ -465,12 +465,24 @@ export default function ManagerDashboard() {
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-right tabular-nums">
-                            {rep.initiatives > 0 ? (
-                              <span className="inline-flex items-center gap-1 text-indigo-700 font-medium">
-                                🎯 {rep.initiatives}
-                              </span>
-                            ) : (
+                          <td className="px-3 py-3 text-center tabular-nums">
+                            {rep.initiatives > 0 ? (() => {
+                              const all = rep.initiatives_resolved === rep.initiatives;
+                              const some = rep.initiatives_resolved > 0;
+                              const color = all  ? 'bg-green-100 text-green-700 ring-1 ring-green-300'
+                                          : some ? 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-300'
+                                                 : 'bg-red-100 text-red-600 ring-1 ring-red-300';
+                              const tip = `${rep.initiatives} initiatives · ${rep.initiatives_resolved} resolved`;
+                              return (
+                                <Link
+                                  to={`/initiatives?user_id=${rep.user_id}&year=${year}${quarter ? `&quarter=${quarter}` : ''}`}
+                                  title={tip}
+                                  className={`text-xs px-2 py-0.5 rounded-full font-medium transition-colors hover:opacity-80 ${color}`}
+                                >
+                                  🎯 {rep.initiatives}
+                                </Link>
+                              );
+                            })() : (
                               <span className="text-gray-300">—</span>
                             )}
                           </td>

@@ -385,6 +385,16 @@ router.get('/manager', (req, res) => {
       ? db.prepare(`SELECT COUNT(*) as val FROM operator_call_targets WHERE user_id = ? AND year = ? AND quarter = ?`).get(u.id, yearInt, quarter)
       : db.prepare(`SELECT COUNT(*) as val FROM operator_call_targets WHERE user_id = ? AND year = ?`).get(u.id, yearInt);
 
+    const initiativesResolvedRow = quarter
+      ? db.prepare(`SELECT COUNT(*) as val FROM operator_call_targets oct WHERE oct.user_id = ? AND oct.year = ? AND oct.quarter = ? AND EXISTS (
+          SELECT 1 FROM operator_call_target_clients octc JOIN opportunities o ON o.id = octc.opportunity_id
+          WHERE octc.target_id = oct.id AND o.stage IN ('won','lost')
+        )`).get(u.id, yearInt, quarter)
+      : db.prepare(`SELECT COUNT(*) as val FROM operator_call_targets oct WHERE oct.user_id = ? AND oct.year = ? AND EXISTS (
+          SELECT 1 FROM operator_call_target_clients octc JOIN opportunities o ON o.id = octc.opportunity_id
+          WHERE octc.target_id = oct.id AND o.stage IN ('won','lost')
+        )`).get(u.id, yearInt);
+
     const tradeShowActRow = db.prepare(`
       SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
     `).get();
@@ -395,6 +405,7 @@ router.get('/manager', (req, res) => {
       goal_calls: gRow ? gRow.val : 0,
       actual_calls: sharedActual,
       initiatives: initiativesRow ? initiativesRow.val : 0,
+      initiatives_resolved: initiativesResolvedRow ? initiativesResolvedRow.val : 0,
       trade_shows: tradeShowActRow ? tradeShowActRow.val : 0,
     };
   });
