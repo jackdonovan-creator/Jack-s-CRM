@@ -472,6 +472,24 @@ export default function CalendarPage() {
                   {contactTitle && <div className="text-xs text-gray-500">{contactTitle}</div>}
                   {contactPhone && <div className="text-xs text-gray-500">{contactPhone}</div>}
                   {contactEmail && <div className="text-xs text-gray-500">{contactEmail}</div>}
+                  {contactPhone && (
+                    <div className="flex gap-2 mt-1.5">
+                      <a
+                        href={`sms:${contactPhone.replace(/[^\d+]/g, '')}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(`Hi ${(contactName || '').split(' ')[0]}, following up on our conversation. Do you have a few minutes to connect?`)}`}
+                        className="text-[11px] text-green-600 hover:text-green-800 border border-green-200 hover:bg-green-50 px-2 py-0.5 rounded-lg font-medium transition-colors"
+                      >
+                        💬 Text
+                      </a>
+                      {contactEmail && (
+                        <a
+                          href={`mailto:${contactEmail}?subject=${encodeURIComponent(`Following up — ${selectedEvent.account_name || ''}`)}&body=${encodeURIComponent(`Hi ${(contactName || '').split(' ')[0]},\n\nI wanted to follow up on our recent conversation. Would you be available to connect this week?\n\nBest regards`)}`}
+                          className="text-[11px] text-brand-600 hover:text-brand-800 border border-brand-200 hover:bg-brand-50 px-2 py-0.5 rounded-lg font-medium transition-colors"
+                        >
+                          ✉ Email
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
