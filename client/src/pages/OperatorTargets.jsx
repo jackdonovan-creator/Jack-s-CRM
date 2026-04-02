@@ -534,6 +534,141 @@ function DraftEmailModal({ target, contact, clients, onClose }) {
   );
 }
 
+// ── Draft text modal ────────────────────────────────────────────────────────
+const TEXT_TEMPLATES = [
+  { id: 'ai', label: 'AI Generated' },
+  { id: 'followup', label: 'Follow-up' },
+  { id: 'appointment', label: 'Confirm Appointment' },
+  { id: 'sample', label: 'Sample Check-in' },
+  { id: 'checkin', label: 'Quick Check-in' },
+];
+
+function DraftTextModal({ target, contact, clients, onClose }) {
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState('ai');
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+
+  const contactPhone = contact?.mobile || contact?.phone;
+  const contactFirst = contact ? `${contact.first_name}` : '';
+
+  const generate = useCallback((template) => {
+    setLoading(true);
+    setError('');
+    api.draftText({
+      rep_name: target.rep_name,
+      contact_name: contact ? `${contact.first_name} ${contact.last_name}` : null,
+      operator_name: target.operator_name,
+      manufacturer_name: target.manufacturer_name,
+      clients,
+      template: template === 'ai' ? null : template,
+    })
+      .then(data => setMessage(data.message || ''))
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [target, contact, clients]);
+
+  useEffect(() => { generate('ai'); }, [generate]);
+
+  const handleTemplateChange = (tmpl) => {
+    setSelectedTemplate(tmpl);
+    generate(tmpl);
+  };
+
+  const smsHref = contactPhone
+    ? `sms:${contactPhone.replace(/[^\d+]/g, '')}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(message)}`
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col gap-3 p-5 max-h-[80vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Draft Text Message</h2>
+            <p className="text-sm text-gray-500 mt-0.5">{target.operator_name} — {target.manufacturer_name}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+        </div>
+
+        {/* To */}
+        <div className="text-sm">
+          <span className="font-medium text-gray-500">To: </span>
+          <span className="text-gray-800">
+            {contactFirst}{contactPhone ? ` (${contactPhone})` : ' — no phone on file'}
+          </span>
+        </div>
+
+        {/* Template picker */}
+        <div className="flex gap-1.5 flex-wrap">
+          {TEXT_TEMPLATES.map(t => (
+            <button
+              key={t.id}
+              onClick={() => handleTemplateChange(t.id)}
+              className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${
+                selectedTemplate === t.id
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Message */}
+        {loading ? (
+          <div className="text-sm text-gray-400 py-4 text-center">Drafting message...</div>
+        ) : error ? (
+          <div className="text-sm text-red-500 bg-red-50 rounded-lg p-3">{error}</div>
+        ) : (
+          <textarea
+            value={message}
+            onChange={e => setMessage(e.target.value)}
+            rows={4}
+            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-400 resize-none"
+          />
+        )}
+
+        {/* Character count */}
+        {!loading && message && (
+          <div className={`text-xs ${message.length > 160 ? 'text-yellow-600' : 'text-gray-400'}`}>
+            {message.length} characters {message.length > 160 ? '(may split into multiple texts)' : ''}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex items-center gap-2 pt-1">
+          {smsHref && (
+            <a
+              href={smsHref}
+              className="flex-1 text-center bg-green-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-700 font-medium transition-colors"
+            >
+              💬 Open in Messages
+            </a>
+          )}
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(message);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            }}
+            className="text-sm px-4 py-2 rounded-lg border border-gray-200 hover:bg-gray-50 font-medium transition-colors text-gray-700"
+          >
+            {copied ? '✓ Copied!' : 'Copy'}
+          </button>
+          <button
+            onClick={onClose}
+            className="text-sm px-4 py-2 text-gray-400 hover:text-gray-600"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Initiative card (inline editable, no "Edit" button) ─────────────────────
 function InitiativeCard({
   target, mfrId, allProducts, distributors, isManager, reps,
@@ -544,18 +679,9 @@ function InitiativeCard({
   const [addingClient, setAddingClient] = useState(false);
   const [newClientName, setNewClientName] = useState('');
   const [showDraftEmail, setShowDraftEmail] = useState(false);
+  const [showDraftText, setShowDraftText] = useState(false);
 
   useEffect(() => setClients(target.clients || []), [target]);
-
-  // Build SMS draft link
-  const contactPhone = contact?.mobile || contact?.phone;
-  const contactFirst = contact?.first_name || '';
-  const smsBody = contactFirst
-    ? `Hi ${contactFirst}, following up on our ${target.manufacturer_name || ''} initiative. Do you have a few minutes to connect this week?`
-    : `Hi, following up on our ${target.manufacturer_name || ''} initiative. Do you have a few minutes to connect this week?`;
-  const smsHref = contactPhone
-    ? `sms:${contactPhone.replace(/[^\d+]/g, '')}${/iPhone|iPad|Mac/.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? '&' : '?'}body=${encodeURIComponent(smsBody)}`
-    : null;
 
   const patchHeader = async (field, value) => {
     await api.patchOperatorTarget(target.id, { [field]: value });
@@ -612,6 +738,14 @@ function InitiativeCard({
 
   return (
     <>
+    {showDraftText && (
+      <DraftTextModal
+        target={target}
+        contact={contact}
+        clients={clients}
+        onClose={() => setShowDraftText(false)}
+      />
+    )}
     {showDraftEmail && (
       <DraftEmailModal
         target={target}
@@ -644,14 +778,12 @@ function InitiativeCard({
             >
               ✉ Draft Email
             </button>
-            {smsHref && (
-              <a
-                href={smsHref}
-                className="text-xs text-green-600 hover:text-green-800 border border-green-200 hover:bg-green-50 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"
-              >
-                💬 Draft Text
-              </a>
-            )}
+            <button
+              onClick={() => setShowDraftText(true)}
+              className="text-xs text-green-600 hover:text-green-800 border border-green-200 hover:bg-green-50 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"
+            >
+              💬 Draft Text
+            </button>
             <button onClick={onDelete}
               className="text-xs text-red-400 hover:text-red-600 font-medium transition-colors">
               Delete

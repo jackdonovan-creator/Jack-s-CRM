@@ -174,6 +174,7 @@ export const api = {
   draftInitiativeEmail: (data) => request('/ai/draft-initiative-email', { method: 'POST', body: data }),
   draftDistributorEmail: (data) => request('/ai/draft-distributor-email', { method: 'POST', body: data }),
   draftOpportunityEmail: (data) => request('/ai/draft-opportunity-email', { method: 'POST', body: data }),
+  draftText: (data) => request('/ai/draft-text', { method: 'POST', body: data }),
 
   // Client Manager
   getClientManagerDashboard: (params = {}) => request(`/dashboard/client-manager?${new URLSearchParams(params)}`),
