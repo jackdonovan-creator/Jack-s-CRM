@@ -469,4 +469,76 @@ Return only valid JSON, no markdown fences.`;
   }
 });
 
+// ── Draft Text Message (iMessage / SMS) ──────────────────────────────────────
+const TEXT_TEMPLATES = {
+  followup: ({ contactFirst, manufacturer }) =>
+    `Hi ${contactFirst}, just following up on our ${manufacturer} conversation. Do you have a few minutes to connect this week?`,
+  appointment: ({ contactFirst, manufacturer }) =>
+    `Hi ${contactFirst}, confirming our appointment to review ${manufacturer} products. Looking forward to it!`,
+  sample: ({ contactFirst, manufacturer }) =>
+    `Hi ${contactFirst}, wanted to check in — did you get a chance to try those ${manufacturer} samples? Would love to hear your thoughts.`,
+  checkin: ({ contactFirst }) =>
+    `Hi ${contactFirst}, just checking in — anything you need from us this week? Happy to swing by.`,
+};
+
+router.post('/draft-text', async (req, res) => {
+  const { rep_name, contact_name, operator_name, manufacturer_name, products = [], template, clients = [] } = req.body;
+  const contactFirst = (contact_name || '').split(' ')[0] || 'there';
+
+  // If a template is requested and no API key, use the template
+  if (template && TEXT_TEMPLATES[template]) {
+    const message = TEXT_TEMPLATES[template]({ contactFirst, manufacturer: manufacturer_name || 'our', rep: rep_name });
+    return res.json({ message, template: true });
+  }
+
+  // AI-generated text
+  if (!process.env.ANTHROPIC_API_KEY) {
+    // Fallback to a smart template if no API key
+    const message = TEXT_TEMPLATES.followup({ contactFirst, manufacturer: manufacturer_name || 'our' });
+    return res.json({ message, template: true });
+  }
+
+  const allProducts = [
+    ...products.map(p => p.product_name || p.name).filter(Boolean),
+    ...clients.flatMap(c => (c.opp_products || []).map(p => p.product_name)).filter(Boolean),
+  ];
+  const uniqueProducts = [...new Set(allProducts)].slice(0, 5);
+  const productContext = uniqueProducts.length > 0
+    ? `Products being discussed: ${uniqueProducts.join(', ')}.`
+    : '';
+
+  const prompt = `You are a food service sales rep named ${rep_name || 'a rep'} writing a TEXT MESSAGE (iMessage/SMS) to ${contact_name || 'a contact'} at ${operator_name || 'an account'} about ${manufacturer_name || 'products'}.
+
+${productContext}
+
+Write a very short, casual text message (2-3 sentences max, under 160 characters if possible). Sound like a real person texting — friendly, brief, no formal salutations. Use their first name. The goal is to schedule a quick meeting or follow up on products.
+
+Return a JSON object with exactly one field:
+- "message": the text message content
+
+Return only valid JSON, no markdown fences.`;
+
+  try {
+    const message = await client.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 200,
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    const raw = message.content[0].text.trim();
+    const clean = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    try {
+      const parsed = JSON.parse(clean);
+      res.json(parsed);
+    } catch {
+      res.json({ message: raw.replace(/[{}"\n]/g, '').trim() });
+    }
+  } catch (err) {
+    console.error('AI draft-text error:', err.message);
+    // Fallback to template on error
+    const message = TEXT_TEMPLATES.followup({ contactFirst, manufacturer: manufacturer_name || 'our' });
+    res.json({ message, template: true });
+  }
+});
+
 module.exports = router;
