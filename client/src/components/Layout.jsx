@@ -45,6 +45,12 @@ const baseNavGroups = [
       { to: '/email-drafts', label: 'Email Drafts', icon: '◉' },
     ],
   },
+  {
+    label: 'Intelligence',
+    items: [
+      { to: '/lead-targeting', label: 'Lead Targeting', icon: '◆' },
+    ],
+  },
 ];
 
 const managerGroup = {

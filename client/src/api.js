@@ -197,4 +197,11 @@ export const api = {
   addDistributorInitiativeProduct: (id, data) => request(`/distributor-initiatives/${id}/products`, { method: 'POST', body: data }),
   patchDistributorInitiativeProduct: (productId, data) => request(`/distributor-initiatives/products/${productId}`, { method: 'PATCH', body: data }),
   deleteDistributorInitiativeProduct: (productId) => request(`/distributor-initiatives/products/${productId}`, { method: 'DELETE' }),
+
+  // Lead Targeting (Metabase)
+  getLeadTargetingConfig: () => request('/lead-targeting/config'),
+  getLeadTargetingCards: () => request('/lead-targeting/cards'),
+  leadTargetingQuery: (data) => request('/lead-targeting/query', { method: 'POST', body: data }),
+  leadTargetingSearch: (data) => request('/lead-targeting/search', { method: 'POST', body: data }),
+  leadTargetingAgent: (data) => request('/lead-targeting/agent', { method: 'POST', body: data }),
 };

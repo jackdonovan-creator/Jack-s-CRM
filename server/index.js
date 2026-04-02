@@ -41,6 +41,7 @@ app.use('/api/team-email',  require('./routes/team-email'));
 app.use('/api/client-manager-targets', require('./routes/client-manager-targets'));
 app.use('/api/campaign-emails', require('./routes/campaign-emails'));
 app.use('/api/ai', require('./routes/ai-parse'));
+app.use('/api/lead-targeting', require('./routes/lead-targeting'));
 app.use('/api/inbound-email', require('./routes/inbound-email'));
 
 // Serve avatar images
