@@ -547,6 +547,16 @@ function InitiativeCard({
 
   useEffect(() => setClients(target.clients || []), [target]);
 
+  // Build SMS draft link
+  const contactPhone = contact?.mobile || contact?.phone;
+  const contactFirst = contact?.first_name || '';
+  const smsBody = contactFirst
+    ? `Hi ${contactFirst}, following up on our ${target.manufacturer_name || ''} initiative. Do you have a few minutes to connect this week?`
+    : `Hi, following up on our ${target.manufacturer_name || ''} initiative. Do you have a few minutes to connect this week?`;
+  const smsHref = contactPhone
+    ? `sms:${contactPhone.replace(/[^\d+]/g, '')}${/iPhone|iPad|Mac/.test(typeof navigator !== 'undefined' ? navigator.userAgent : '') ? '&' : '?'}body=${encodeURIComponent(smsBody)}`
+    : null;
+
   const patchHeader = async (field, value) => {
     await api.patchOperatorTarget(target.id, { [field]: value });
   };
@@ -634,6 +644,14 @@ function InitiativeCard({
             >
               ✉ Draft Email
             </button>
+            {smsHref && (
+              <a
+                href={smsHref}
+                className="text-xs text-green-600 hover:text-green-800 border border-green-200 hover:bg-green-50 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"
+              >
+                💬 Draft Text
+              </a>
+            )}
             <button onClick={onDelete}
               className="text-xs text-red-400 hover:text-red-600 font-medium transition-colors">
               Delete
