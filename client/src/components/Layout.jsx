@@ -29,6 +29,7 @@ const baseNavGroups = [
       { to: '/manufacturers', label: 'Manufacturers', icon: '◧' },
       { to: '/products', label: 'Products', icon: '◫' },
       { to: '/distributors', label: 'Distributors', icon: '▣' },
+      { to: '/import-accounts', label: 'Import Accounts', icon: '⇪' },
     ],
   },
   {

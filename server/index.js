@@ -42,6 +42,7 @@ app.use('/api/client-manager-targets', require('./routes/client-manager-targets'
 app.use('/api/campaign-emails', require('./routes/campaign-emails'));
 app.use('/api/ai', require('./routes/ai-parse'));
 app.use('/api/inbound-email', require('./routes/inbound-email'));
+app.use('/api/import', require('./routes/import'));
 
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));

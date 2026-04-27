@@ -28,6 +28,7 @@ import ClientManagerDashboard from './pages/ClientManagerDashboard';
 import ClientManagerTargets from './pages/ClientManagerTargets';
 import ClientManagerReports from './pages/ClientManagerReports';
 import CalendarPage from './pages/CalendarPage';
+import ImportAccounts from './pages/ImportAccounts';
 import { UserProvider } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="client-manager-dashboard" element={<ClientManagerDashboard />} />
           <Route path="client-manager-targets"   element={<ClientManagerTargets />} />
           <Route path="client-manager-reports"   element={<ClientManagerReports />} />
+          <Route path="import-accounts" element={<ImportAccounts />} />
         </Route>
       </Routes>
     </UserProvider>
