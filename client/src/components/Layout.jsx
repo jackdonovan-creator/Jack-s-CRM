@@ -3,6 +3,7 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import DayRecapModal from './DayRecapModal';
+import { useRecapInbox } from './RecapInbox';
 
 const ACTIVITY_TYPES = [
   { to: '/sales-logs/new?type=operator_call',            icon: '🍽️', label: 'Sales Call – Operator' },
@@ -15,6 +16,7 @@ const baseNavGroups = [
     label: 'Overview',
     items: [
       { to: '/', label: 'Dashboard', icon: '◈', end: true },
+      { to: '/recaps', label: 'Recap My Day', icon: '◉' },
       { to: '/initiatives', label: 'Initiatives', icon: '◎' },
       { to: '/opportunities', label: 'Pipeline', icon: '◆' },
       { to: '/calendar', label: 'Calendar', icon: '◻' },
@@ -154,6 +156,8 @@ export default function Layout() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
+  const [inboxKey, setInboxKey] = useState(0);
+  const { items: recapInbox } = useRecapInbox(inboxKey);
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const activityRef = useRef(null);
   const switcherRef = useRef(null);
@@ -402,41 +406,44 @@ export default function Layout() {
 
           {/* Right: actions */}
           <div className="flex items-center gap-2" ref={activityRef}>
+            {recapInbox.length > 0 && (
+              <Link
+                to="/recaps"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border transition-colors hover:bg-[#EFF5FB]"
+                style={{ color: '#032D60', borderColor: '#DDDBDA' }}
+                title="Recaps waiting for review"
+              >
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px]">{recapInbox.length}</span>
+                to review
+              </Link>
+            )}
+
+            {/* Recap My Day: the main way to log activity */}
+            <button
+              onClick={() => setRecapOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded text-sm font-semibold text-white transition-colors shadow-sm"
+              style={{ background: '#0176D3' }}
+              onMouseOver={e => e.currentTarget.style.background = '#0B5CAB'}
+              onMouseOut={e => e.currentTarget.style.background = '#0176D3'}
+            >
+              <span>🎙️</span>
+              Recap My Day
+            </button>
+
+            {/* Single-call forms: the fallback */}
             <div className="relative">
               <button
                 onClick={() => setActivityOpen(o => !o)}
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded text-sm font-semibold text-white transition-colors shadow-sm"
-                style={{ background: '#0176D3' }}
-                onMouseOver={e => e.currentTarget.style.background = '#0B5CAB'}
-                onMouseOut={e => e.currentTarget.style.background = '#0176D3'}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-sm font-medium border transition-colors hover:bg-[#F3F2F2]"
+                style={{ color: '#3E3E3C', borderColor: '#DDDBDA' }}
               >
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
-                </svg>
-                Log Activity
+                Log one call
                 <svg className="w-3 h-3 opacity-70" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
               </button>
               {activityOpen && (
-                <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded shadow-xl overflow-hidden z-50 border" style={{ borderColor: '#DDDBDA' }}>
-                  {/* Recap My Day — top of dropdown */}
-                  <button
-                    onClick={() => { setActivityOpen(false); setRecapOpen(true); }}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-b text-left"
-                    style={{ color: '#032D60', borderColor: '#DDDBDA', background: '#EFF5FB' }}
-                    onMouseOver={e => e.currentTarget.style.background = '#D9EBF9'}
-                    onMouseOut={e => e.currentTarget.style.background = '#EFF5FB'}
-                  >
-                    <span className="text-base">🎙️</span>
-                    <div>
-                      <div className="font-semibold text-sm">Recap My Day</div>
-                      <div className="text-xs text-gray-500">Log all calls at once with AI</div>
-                    </div>
-                  </button>
-                  <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b" style={{ color: '#706E6B', borderColor: '#DDDBDA' }}>
-                    Single Call
-                  </div>
+                <div className="absolute right-0 top-full mt-1 w-60 bg-white rounded shadow-xl overflow-hidden z-50 border" style={{ borderColor: '#DDDBDA' }}>
                   {ACTIVITY_TYPES.map(({ to, icon, label }) => (
                     <Link
                       key={to}
@@ -463,7 +470,10 @@ export default function Layout() {
       </main>
 
       {recapOpen && (
-        <DayRecapModal onClose={() => setRecapOpen(false)} />
+        <DayRecapModal
+          onClose={() => { setRecapOpen(false); setInboxKey(k => k + 1); }}
+          onSaved={() => setInboxKey(k => k + 1)}
+        />
       )}
     </div>
   );

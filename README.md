@@ -4,6 +4,7 @@ A full-stack CRM built for foodservice sales agencies. Track accounts, contacts,
 
 ## Features
 
+- **Recap My Day** — the main way activity gets in. A rep talks (or types) through their day once; Claude splits it into one sales log per stop, and the rep checks and saves. Recaps can also be emailed or forwarded to `recap@<your Mailgun domain>` or texted to a Twilio number; those land in a "Waiting for review" inbox. Nothing is saved as a sales log until the rep approves it. Single-call forms are still there under "Log one call".
 - **Dashboard** — KPI cards, pipeline by stage, account breakdown, recent activities, upcoming close dates
 - **Accounts** — Restaurants, hotels, schools, healthcare, catering — full CRUD with contacts/opportunities/activities linked
 - **Contacts** — Decision makers per account (chefs, purchasing managers, F&B directors)
