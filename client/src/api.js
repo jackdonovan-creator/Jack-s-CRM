@@ -169,6 +169,15 @@ export const api = {
   discardEmailDraft: (id) => request(`/email-drafts/${id}`, { method: 'DELETE' }),
   getEmailDraftStats: () => request('/email-drafts/stats/manager'),
 
+  // Recap My Day inbox (typed, dictated, emailed or texted recaps awaiting review)
+  getRecapChannels: () => request('/recaps/channels'),
+  getRecaps: (params = {}) => request(`/recaps?${new URLSearchParams(params)}`),
+  createRecap: (data) => request('/recaps', { method: 'POST', body: data }),
+  retryRecap: (id, data = {}) => request(`/recaps/${id}/retry`, { method: 'POST', body: data }),
+  saveRecap: (id, data) => request(`/recaps/${id}/save`, { method: 'POST', body: data }),
+  dismissRecap: (id) => request(`/recaps/${id}/dismiss`, { method: 'POST', body: {} }),
+  updateUser: (id, data) => request(`/users/${id}`, { method: 'PATCH', body: data }),
+
   // AI utilities
   parseSalesLog: (data) => request('/ai/parse-sales-log', { method: 'POST', body: data }),
   parseDayRecap: (data) => request('/ai/parse-day-recap', { method: 'POST', body: data }),

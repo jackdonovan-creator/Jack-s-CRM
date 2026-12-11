@@ -29,6 +29,7 @@ import ClientManagerTargets from './pages/ClientManagerTargets';
 import ClientManagerReports from './pages/ClientManagerReports';
 import CalendarPage from './pages/CalendarPage';
 import ImportAccounts from './pages/ImportAccounts';
+import Recaps from './pages/Recaps';
 import { UserProvider } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="manager-dashboard" element={<ManagerDashboard />} />
           <Route path="ceo-dashboard" element={<CeoDashboard />} />
           <Route path="client-dashboard" element={<ClientDashboard />} />
+          <Route path="recaps" element={<Recaps />} />
           <Route path="sales-logs/new" element={<NewSalesLog />} />
           <Route path="operator-targets/:manufacturerId" element={<OperatorTargets />} />
           <Route path="initiatives" element={<OperatorTargets />} />

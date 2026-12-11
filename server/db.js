@@ -828,6 +828,36 @@ try {
   }
 } catch (e) { console.error('opportunities.initiative_id migration:', e.message); }
 
+// ── Recap My Day inbox ──────────────────────────────────────────────────────
+// Every recap (typed, dictated, emailed or texted) lands here first. Claude turns it
+// into draft sales logs; nothing reaches sales_logs until the rep reviews and saves.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS recap_inbox (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER,
+    source      TEXT NOT NULL DEFAULT 'app' CHECK(source IN ('app','voice','email','sms')),
+    sender      TEXT,
+    subject     TEXT,
+    raw_text    TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'parsing' CHECK(status IN ('parsing','ready','failed','saved','dismissed')),
+    parsed_json TEXT,
+    error       TEXT,
+    saved_log_ids TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  )
+`);
+
+// Reps text recaps from their own phone; we match the sender number to a user.
+try {
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (!userCols.includes('phone')) {
+    db.exec('ALTER TABLE users ADD COLUMN phone TEXT');
+    console.log('[migration] users.phone added');
+  }
+} catch (e) { console.error('users.phone migration:', e.message); }
+
 // Sync: a deal's annual_cases is the sum of its SKU lines (deals with no SKU
 // lines keep their typed total). Runs on every start so the Pipeline totals
 // match the dashboards' "Annual Cases Won", which sum SKU lines.

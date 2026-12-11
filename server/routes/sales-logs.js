@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { insertSalesLog } = require('../lib/salesLogStore');
 
 // GET /api/sales-logs
 router.get('/', (req, res) => {
@@ -57,53 +58,7 @@ router.get('/:id', (req, res) => {
 
 // POST /api/sales-logs
 router.post('/', (req, res) => {
-  const {
-    user_id, type, stage, outcome,
-    operator_name, distributor_id, distributor_name,
-    manufacturer_id, presented_to, activity_date, notes,
-    clients = [],
-  } = req.body;
-
-  const save = db.transaction(() => {
-    const logId = db.prepare(`
-      INSERT INTO sales_logs
-        (user_id, type, stage, outcome, operator_name, distributor_id, distributor_name,
-         manufacturer_id, presented_to, activity_date, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      user_id || null, type, stage || 'planning', outcome || null,
-      operator_name || null, distributor_id || null, distributor_name || null,
-      manufacturer_id || null, presented_to || null,
-      activity_date || new Date().toISOString().slice(0, 10),
-      notes || null,
-    ).lastInsertRowid;
-
-    for (const client of clients) {
-      if (!client.client_name?.trim()) continue;
-      const clientId = db.prepare(`
-        INSERT INTO sales_log_clients (sales_log_id, client_number, client_name)
-        VALUES (?, ?, ?)
-      `).run(logId, client.client_number, client.client_name.trim()).lastInsertRowid;
-
-      for (const p of (client.products || [])) {
-        if (!p.product_name?.trim()) continue;
-        db.prepare(`
-          INSERT INTO sales_log_products (client_id, product_id, product_name, result, weekly_volume, loss_reason)
-          VALUES (?, ?, ?, ?, ?, ?)
-        `).run(
-          clientId,
-          p.product_id || null,
-          p.product_name.trim(),
-          p.result || 'pending',
-          p.weekly_volume !== '' && p.weekly_volume != null ? Number(p.weekly_volume) : null,
-          p.result === 'no_sale' && p.loss_reason ? p.loss_reason : null,
-        );
-      }
-    }
-
-    return logId;
-  });
-
+  const save = db.transaction(() => insertSalesLog(db, req.body));
   const id = save();
   res.status(201).json({ id });
 });

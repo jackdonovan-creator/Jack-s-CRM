@@ -1,7 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const Anthropic = require('@anthropic-ai/sdk');
+const multer = require('multer');
 const db = require('../db');
+const { getAnthropic } = require('../lib/anthropicClient');
+const { createRecap, findUserByEmail, bareEmail, isRecapEmail } = require('../lib/recapInbox');
+const { verifyMailgun } = require('../lib/webhookAuth');
+
+// Mailgun posts multipart/form-data when the email has attachments. We only read the text fields.
+const multipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 20 } }).any();
+
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -12,8 +20,16 @@ const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
  *
  * Mailgun posts multipart/form-data with fields:
  *   sender, recipient, subject, body-plain, body-html, stripped-text, From, To, Date
+ *
+ * Emails to recap@<domain> (or with a "Recap" subject) go to the Recap My Day inbox
+ * as draft sales logs for the rep to review. Other emails create an opportunity.
  */
-router.post('/', express.urlencoded({ extended: true }), async (req, res) => {
+router.post('/', express.urlencoded({ extended: true }), multipart, async (req, res) => {
+  if (!verifyMailgun(req.body)) {
+    console.warn('[inbound-email] Bad or missing Mailgun signature, rejecting.');
+    return res.status(406).json({ error: 'invalid signature' });
+  }
+
   // Acknowledge immediately so Mailgun doesn't retry
   res.status(200).json({ received: true });
 
@@ -24,6 +40,23 @@ router.post('/', express.urlencoded({ extended: true }), async (req, res) => {
 
   if (!bodyPlain && !subject) {
     console.log('[inbound-email] Empty email received, skipping.');
+    return;
+  }
+
+  if (isRecapEmail(req.body['recipient'] || req.body['To'], subject)) {
+    const user = findUserByEmail(db, sender);
+    if (!user) {
+      console.warn('[inbound-email] Recap from an address that is not a CRM user, ignoring.');
+      return;
+    }
+    // Prefer the full body for recaps: a forwarded thread lives below the "stripped" part.
+    const text = req.body['body-plain'] || bodyPlain;
+    try {
+      const item = await createRecap(db, getAnthropic(), { userId: user.id, source: 'email', text, sender: bareEmail(sender), subject });
+      console.log(`[inbound-email] Recap #${item.id} for user ${user.id}: ${item.status}, ${item.logs.length} draft log(s).`);
+    } catch (err) {
+      console.error('[inbound-email] Recap error:', err.message);
+    }
     return;
   }
 
