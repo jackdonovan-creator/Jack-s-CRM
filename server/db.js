@@ -804,3 +804,16 @@ try {
     console.log('[migration] opportunities.initiative_id added');
   }
 } catch (e) { console.error('opportunities.initiative_id migration:', e.message); }
+
+// Sync: a deal's annual_cases is the sum of its SKU lines (deals with no SKU
+// lines keep their typed total). Runs on every start so the Pipeline totals
+// match the dashboards' "Annual Cases Won", which sum SKU lines.
+try {
+  const r = db.prepare(`
+    UPDATE opportunities
+    SET annual_cases = (SELECT SUM(op.quantity) FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+    WHERE EXISTS (SELECT 1 FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+      AND COALESCE(annual_cases, -1) != (SELECT SUM(op.quantity) FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+  `).run();
+  if (r.changes) console.log(`[migration] synced annual_cases from SKU lines on ${r.changes} opportunities`);
+} catch (e) { console.error('annual_cases sync:', e.message); }

@@ -205,7 +205,7 @@ export default function ClientManagerTargets() {
                   </div>
                   <div className="flex items-center gap-4 text-sm">
                     <span className="text-gray-500">Actual calls: <strong className="text-gray-900">{fmt(act.actual_calls)}</strong></span>
-                    <span className="text-gray-500">Cases sold: <strong className="text-green-700">{fmt(act.cases_sold)}</strong></span>
+                    <span className="text-gray-500">Annual cases won: <strong className="text-green-700">{fmt(act.cases_sold)}</strong></span>
                   </div>
                 </div>
 

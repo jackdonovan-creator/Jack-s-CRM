@@ -200,7 +200,7 @@ export default function ClientManagerDashboard() {
                       <th className="px-3 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Reps</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">KH/T1 Calls</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Goal Calls</th>
-                      <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Cases Sold</th>
+                      <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Annual Cases Won</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide w-32">Call Attainment</th>
                     </tr>
                   </thead>
@@ -292,7 +292,7 @@ export default function ClientManagerDashboard() {
           <>
             {/* ── Summary Cards ─────────────────────────────────────────── */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-              <SummaryCard label="Cases Sold"      actual={s.cases_sold}   target={s.target_cases} icon="📦" accent="green"  />
+              <SummaryCard label="Annual Cases Won" actual={s.cases_sold}   target={s.target_cases} icon="📦" accent="green"  />
               <SummaryCard label="Pipeline Cases"  actual={s.pipeline_cases} target={0}             icon="📈" accent="blue"   />
               <SummaryCard label="Operator Calls"  actual={s.actual_calls} target={s.target_calls}  icon="📞" accent="indigo" />
               <SummaryCard label="Campaigns Sent"  actual={s.campaigns}    target={0}               icon="📧" accent="purple" />
@@ -313,7 +313,7 @@ export default function ClientManagerDashboard() {
                       <th className="px-3 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Tier</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Calls</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Target</th>
-                      <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Cases Sold</th>
+                      <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Annual Cases Won</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Pipeline</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide w-32">Call %</th>
                     </tr>
@@ -400,7 +400,7 @@ export default function ClientManagerDashboard() {
             {/* ── Quarterly Revenue Snapshot ────────────────────────────── */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100">
-                <h2 className="font-semibold text-gray-900">{year} — Quarterly Revenue (Cases Sold)</h2>
+                <h2 className="font-semibold text-gray-900">{year} — Quarterly Revenue (Annual Cases Won)</h2>
               </div>
               <div className="grid grid-cols-4 divide-x divide-gray-100">
                 {data.quarterlyRevenue.map(q => (
@@ -466,7 +466,7 @@ export default function ClientManagerDashboard() {
                       { icon: '📞', label: 'Actual Calls (KH+T1)', value: fmt(selectedDivision.kh_t1_calls || khT1ActlCalls),
                         sub: khT1GoalCalls ? `${Math.min(200, Math.round(((selectedDivision.kh_t1_calls || khT1ActlCalls) / khT1GoalCalls) * 100))}% of goal` : undefined,
                         accent: 'indigo' },
-                      { icon: '📦', label: 'Cases Sold (KH+T1)',  value: fmt(khT1CasesSold),                          accent: 'green'  },
+                      { icon: '📦', label: 'Annual Cases Won (KH+T1)',  value: fmt(khT1CasesSold),                          accent: 'green'  },
                       { icon: '👥', label: 'Reps',                value: selectedDivision.rep_count,                  accent: 'purple' },
                     ].map(({ icon, label, value, sub, accent }) => {
                       const accents = { blue: 'border-l-blue-400 bg-blue-50', indigo: 'border-l-indigo-400 bg-indigo-50', green: 'border-l-green-400 bg-green-50', purple: 'border-l-purple-400 bg-purple-50' };
@@ -488,7 +488,7 @@ export default function ClientManagerDashboard() {
                       <div className="grid grid-cols-3 gap-4">
                         <div><div className="text-lg font-bold text-amber-900">{fmt(khEntry.goal_sales_calls)}</div><div className="text-xs text-amber-700">Goal Calls</div></div>
                         <div><div className="text-lg font-bold text-amber-900">{fmt(khEntry.actual_sales_calls)}</div><div className="text-xs text-amber-700">Actual Calls</div></div>
-                        <div><div className="text-lg font-bold text-amber-900">{fmt(khEntry.cases_sold)}</div><div className="text-xs text-amber-700">Cases Sold</div></div>
+                        <div><div className="text-lg font-bold text-amber-900">{fmt(khEntry.cases_sold)}</div><div className="text-xs text-amber-700">Annual Cases Won</div></div>
                       </div>
                     </div>
                   )}
@@ -506,7 +506,7 @@ export default function ClientManagerDashboard() {
                             <th className="px-3 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Tier</th>
                             <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Goal Calls</th>
                             <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Actual Calls</th>
-                            <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Cases Sold</th>
+                            <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Annual Cases Won</th>
                             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide w-28">Attainment</th>
                           </tr>
                         </thead>

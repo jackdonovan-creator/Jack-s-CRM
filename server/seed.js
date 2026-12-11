@@ -844,6 +844,16 @@ for (let mi = 0; mi < M.length; mi++) {
 const totalGoals = 5 + M.length;
 console.log(`✓ ${totalGoals} goals (5 overall + 1 per manufacturer)`);
 
+// Keep each deal's annual_cases equal to the sum of its SKU lines (see db.js).
+function syncAnnualCasesFromSkus() {
+  db.prepare(`
+    UPDATE opportunities
+    SET annual_cases = (SELECT SUM(op.quantity) FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+    WHERE EXISTS (SELECT 1 FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+  `).run();
+}
+syncAnnualCasesFromSkus();
+
 // ── Summary ───────────────────────────────────────────────────────────────────
 const s = db.prepare(`
   SELECT (SELECT COUNT(*) FROM manufacturers) as mfrs,
@@ -869,8 +879,8 @@ console.log(`   Activities:     ${s.acts}`);
 console.log(`   Campaigns:      ${s.camps}`);
 console.log(`   Trade Shows:    ${s.ts}`);
 console.log(`   Goals:          ${s.goals}`);
-console.log(`   Cases Sold:     ${Number(s.total_cases).toLocaleString()}`);
-console.log(`   Won Cases/yr:   ${Number(s.won_cases).toLocaleString()}`);
+console.log(`   Annual Cases Won (SKU lines): ${Number(s.total_cases).toLocaleString()}`);
+console.log(`   Annual Cases Won (deals):     ${Number(s.won_cases).toLocaleString()}`);
 
 // ── Users (1 CEO + 1 manager + 10 reps) ───────────────────────────────────────
 const insertUser = db.prepare(`
@@ -1443,3 +1453,5 @@ for (let ri = 0; ri < apptReps.length; ri++) {
   }
 }
 console.log(`✓ ${apptTotal} upcoming appointments (${apptReps.length} reps × 9/week × 4 weeks, ~78% operator / ~22% distributor)`);
+
+syncAnnualCasesFromSkus();

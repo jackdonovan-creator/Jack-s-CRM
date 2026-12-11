@@ -41,10 +41,12 @@ router.get('/', (req, res) => {
     WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
   `).get();
 
+  // Annual Cases Won: yearly case volume on deals marked Won with a close date
+  // in the period. annual_cases equals the deal's SKU-line total (kept in sync
+  // in routes/opportunities.js), so this matches the Pipeline page's Won card.
   const casesSoldRow = db.prepare(`
-    SELECT COALESCE(SUM(op.quantity), 0) as val
-    FROM opportunity_products op
-    JOIN opportunities o ON o.id = op.opportunity_id
+    SELECT COALESCE(SUM(o.annual_cases), 0) as val
+    FROM opportunities o
     WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
   `).get();
 
@@ -261,10 +263,12 @@ router.get('/manager', (req, res) => {
     WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
   `).get();
 
+  // Annual Cases Won: yearly case volume on deals marked Won with a close date
+  // in the period. annual_cases equals the deal's SKU-line total (kept in sync
+  // in routes/opportunities.js), so this matches the Pipeline page's Won card.
   const casesSoldRow = db.prepare(`
-    SELECT COALESCE(SUM(op.quantity), 0) as val
-    FROM opportunity_products op
-    JOIN opportunities o ON o.id = op.opportunity_id
+    SELECT COALESCE(SUM(o.annual_cases), 0) as val
+    FROM opportunities o
     WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
   `).get();
 
@@ -715,10 +719,12 @@ router.get('/ceo', (req, res) => {
     WHERE type = 'operator_call' AND ${slDateCond}
   `).get();
 
+  // Annual Cases Won: yearly case volume on deals marked Won with a close date
+  // in the period. annual_cases equals the deal's SKU-line total (kept in sync
+  // in routes/opportunities.js), so this matches the Pipeline page's Won card.
   const casesSoldRow = db.prepare(`
-    SELECT COALESCE(SUM(op.quantity), 0) as val
-    FROM opportunity_products op
-    JOIN opportunities o ON o.id = op.opportunity_id
+    SELECT COALESCE(SUM(o.annual_cases), 0) as val
+    FROM opportunities o
     WHERE o.stage = 'won' AND ${dateCond('o.expected_close_date')}
   `).get();
 
