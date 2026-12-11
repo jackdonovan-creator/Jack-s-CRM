@@ -193,7 +193,7 @@ export default function ManagerDashboard() {
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
                   sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls)}% of goal` : undefined} accent="green" />
-                <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)} accent="orange" />
+                <SummaryCard icon="📦" label="Annual Cases Won" value={fmt(summary.cases_sold)} accent="orange" />
                 <SummaryCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)} accent="purple" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(summary.trade_shows)} accent="amber" />
               </div>
@@ -206,7 +206,7 @@ export default function ManagerDashboard() {
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} sub="Kraft Heinz" accent="amber" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)}
                   sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls)}% of goal` : 'Kraft Heinz'} accent="amber" />
-                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} sub="Kraft Heinz" accent="amber" />
+                <SummaryCard icon="📦" label="Annual Cases Won" value={fmt(khStats.cases_sold)} sub="Kraft Heinz" accent="amber" />
                 <SummaryCard icon="📧" label="Campaigns" value={fmt(khStats.campaigns)} sub="Kraft Heinz" accent="amber" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} sub="Kraft Heinz" accent="amber" />
               </div>
@@ -227,7 +227,7 @@ export default function ManagerDashboard() {
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
-                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Sold</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Annual Cases Won</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
                       <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                     </tr>

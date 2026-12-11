@@ -853,6 +853,11 @@ export default function Opportunities() {
 
       {/* ── Stage summary cards ───────────────────────────────────────────── */}
       {pipeline && (
+        <div>
+        <p className="text-xs text-gray-500 mb-2">
+          Deals and annual cases by stage, for deals closing in {periodLabel}. A deal's annual cases is the total of its SKU lines.
+          The Won total is the same Annual Cases Won figure the dashboards show for this period. It is not shipped cases.
+        </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {STAGES.map(stage => {
             const s = pipeline.stages.find(x => x.stage === stage) || { count: 0, total_annual_cases: 0 };
@@ -860,10 +865,11 @@ export default function Opportunities() {
               <div key={stage} className={`rounded-xl border-l-4 p-4 shadow-sm ${STAGE_COLORS[stage]}`}>
                 <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{STAGE_LABELS[stage]}</div>
                 <div className="text-2xl font-bold text-gray-900">{s.count}</div>
-                <div className="text-xs text-gray-600 mt-0.5">{fmt(s.total_annual_cases)} cases / yr</div>
+                <div className="text-xs text-gray-600 mt-0.5">{fmt(s.total_annual_cases)} {stage === 'won' ? 'annual cases won' : 'annual cases'}</div>
               </div>
             );
           })}
+        </div>
         </div>
       )}
 
@@ -960,7 +966,7 @@ export default function Opportunities() {
 
                         {/* Annual Cases — inline editable for opportunities only */}
                         <td className="px-4 py-3 text-right">
-                          {!isInitiative && editingId === o.id && editField === 'annual_cases' ? (
+                          {!isInitiative && !(o.sku_count > 0) && editingId === o.id && editField === 'annual_cases' ? (
                             <input
                               type="number"
                               min="0"
@@ -977,12 +983,14 @@ export default function Opportunities() {
                             />
                           ) : (
                             <div
-                              className={`flex items-center justify-end gap-1 ${!isInitiative ? 'cursor-pointer group' : ''}`}
-                              onClick={!isInitiative ? () => startEdit(o, 'annual_cases') : undefined}
-                              title={!isInitiative ? 'Click to edit annual cases' : undefined}
+                              className={`flex items-center justify-end gap-1 ${!isInitiative && !(o.sku_count > 0) ? 'cursor-pointer group' : ''}`}
+                              onClick={!isInitiative && !(o.sku_count > 0) ? () => startEdit(o, 'annual_cases') : undefined}
+                              title={isInitiative ? undefined
+                                : o.sku_count > 0 ? 'Total of this deal\'s SKU lines. Open the deal to change SKU quantities.'
+                                : 'Click to edit annual cases'}
                             >
                               <span className="font-medium text-gray-900">{fmt(o.annual_cases)}</span>
-                              {!isInitiative && <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>}
+                              {!isInitiative && !(o.sku_count > 0) && <span className="opacity-0 group-hover:opacity-60 text-gray-400 text-xs">✎</span>}
                             </div>
                           )}
                         </td>

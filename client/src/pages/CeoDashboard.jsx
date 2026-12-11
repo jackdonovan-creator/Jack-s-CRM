@@ -481,7 +481,7 @@ export default function CeoDashboard() {
                       <KpiCard icon="🎯" label="Goal Sales Calls"    value={fmt(summary.goal_calls)}   accent="blue" />
                       <KpiCard icon="🤝" label="Actual Sales Calls"  value={fmt(summary.actual_calls)}
                         sub={summary.goal_calls ? `${pct(summary.actual_calls, summary.goal_calls) ?? 0}% of goal` : undefined} accent="green" />
-                      <KpiCard icon="📦" label="Total Cases Sold"    value={fmt(summary.cases_sold)}   accent="orange" />
+                      <KpiCard icon="📦" label="Annual Cases Won"    value={fmt(summary.cases_sold)}   accent="orange" />
                       <KpiCard icon="📧" label="Marketing Campaigns" value={fmt(summary.campaigns)}    accent="purple" />
                       <KpiCard icon="🎪" label="Trade Shows"         value={fmt(summary.trade_shows)}  accent="amber" />
                       <KpiCard icon="📊" label="EBITDA"
@@ -498,7 +498,7 @@ export default function CeoDashboard() {
                       <KpiCard icon="🎯" label="Goal Sales Calls"   value={fmt(khStats.goal_calls)}   sub="Kraft Heinz" accent="amber" />
                       <KpiCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)}
                         sub={khStats.goal_calls ? `${pct(khStats.actual_calls, khStats.goal_calls) ?? 0}% of goal` : 'Kraft Heinz'} accent="amber" />
-                      <KpiCard icon="📦" label="Cases Sold"         value={fmt(khStats.cases_sold)}   sub="Kraft Heinz" accent="amber" />
+                      <KpiCard icon="📦" label="Annual Cases Won"   value={fmt(khStats.cases_sold)}   sub="Kraft Heinz" accent="amber" />
                       <KpiCard icon="📧" label="Campaigns"          value={fmt(khStats.campaigns)}    sub="Kraft Heinz" accent="amber" />
                       <KpiCard icon="🎪" label="Trade Shows"        value={fmt(khStats.trade_shows)}  sub="Kraft Heinz" accent="amber" />
                     </div>
@@ -517,7 +517,7 @@ export default function CeoDashboard() {
                             <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                             <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                             <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
-                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Sold</th>
+                            <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Annual Cases Won</th>
                             <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Campaigns</th>
                             <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                           </tr>
@@ -670,7 +670,7 @@ export default function CeoDashboard() {
               {[
                 { label: 'Goal Calls',    value: fmt(selectedMfr.goal_sales_calls),   color: 'text-gray-700' },
                 { label: 'Actual Calls',  value: fmt(selectedMfr.actual_sales_calls),  color: 'text-gray-900 font-semibold' },
-                { label: 'Cases Won',     value: fmt(selectedMfr.cases_sold),           color: 'text-green-700 font-semibold' },
+                { label: 'Annual Cases Won',     value: fmt(selectedMfr.cases_sold),           color: 'text-green-700 font-semibold' },
                 { label: 'Revenue',       value: fmtCur(selectedMfr.revenue),           color: 'text-gray-800 font-semibold' },
                 { label: 'Rev Growth',    value: selectedMfr.revenue_growth_pct != null
                     ? `${selectedMfr.revenue_growth_pct >= 0 ? '+' : ''}${selectedMfr.revenue_growth_pct}%`
@@ -829,8 +829,8 @@ export default function CeoDashboard() {
                 <KpiCard icon="📈" label="Pipeline Cases"     value={fmt(enterprise.pipeline_cases)}
                   sub={`${fmt(enterprise.pipeline_count)} deals`} accent="teal"
                   onClick={() => openDrill('pipeline', 'Pipeline Cases')} />
-                <KpiCard icon="📦" label="Actual Cases Sold"  value={fmt(enterprise.cases_sold)}    accent="orange"
-                  onClick={() => openDrill('cases_sold', 'Actual Cases Sold')} />
+                <KpiCard icon="📦" label="Annual Cases Won"   value={fmt(enterprise.cases_sold)}    accent="orange"
+                  onClick={() => openDrill('cases_sold', 'Annual Cases Won')} />
               </div>
               {/* Bottom row: Financial */}
               {(() => {
