@@ -23,7 +23,7 @@ const SORT_FIELDS = [
   { value: 'last_contact',       label: 'Last Contact' },
   { value: 'open_opps',          label: 'Open Opps' },
   { value: 'pipeline_cases',     label: 'Pipeline Cases' },
-  { value: 'won_cases_current',  label: 'Won Cases (Current Yr)' },
+  { value: 'won_cases_current',  label: 'Annual Cases Won (Current Yr)' },
   { value: 'revenue_growth_pct', label: 'Revenue Growth %' },
 ];
 
@@ -248,8 +248,8 @@ export default function ClientDashboard() {
                     <SortTh field="last_contact"       label="Last Contact"    align="left" className="px-3" />
                     <SortTh field="open_opps"          label="Open Opps" />
                     <SortTh field="pipeline_cases"     label="Pipeline Cases" />
-                    <SortTh field="won_cases_current"  label={`Won ${year}`} />
-                    <SortTh field="won_cases_prior"    label={`Won ${data.priorYear}`} />
+                    <SortTh field="won_cases_current"  label={`Annual Cases Won ${year}`} />
+                    <SortTh field="won_cases_prior"    label={`Annual Cases Won ${data.priorYear}`} />
                     <SortTh field="revenue_growth_pct" label="Rev Growth %" />
                     <th className="px-4 py-3 w-12" />
                   </tr>
@@ -386,8 +386,8 @@ export default function ClientDashboard() {
           {/* ── Legend ─────────────────────────────────────────────────────── */}
           <div className="flex flex-wrap gap-4 text-xs text-gray-500">
             <span><strong>Calls (Period):</strong> CRM activity log visits/demos/calls</span>
-            <span><strong>Won Cases:</strong> Annual cases/yr from won opportunities</span>
-            <span><strong>Rev Growth:</strong> Won cases {year} vs {data.priorYear} · <span className="text-purple-600 font-medium">✦ New</span> = first win with no prior base</span>
+            <span><strong>Annual Cases Won:</strong> yearly case volume on the SKU lines of deals marked Won, by close date (not shipped cases)</span>
+            <span><strong>Rev Growth:</strong> Annual cases won {year} vs {data.priorYear} · <span className="text-purple-600 font-medium">✦ New</span> = first win with no prior base</span>
           </div>
         </>
       )}
