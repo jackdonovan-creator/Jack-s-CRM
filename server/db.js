@@ -496,6 +496,29 @@ db.exec(`
   )
 `);
 
+// Weekly manufacturer recaps: approval and auto-draft tracking on email_drafts
+try {
+  const edCols = db.prepare('PRAGMA table_info(email_drafts)').all().map(c => c.name);
+  const addCol = (name, type) => { if (!edCols.includes(name)) db.exec(`ALTER TABLE email_drafts ADD COLUMN ${name} ${type}`); };
+  addCol('date_to', 'TEXT');
+  addCol('source', "TEXT NOT NULL DEFAULT 'manual'");
+  addCol('source_data', 'TEXT');
+  addCol('approved_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  addCol('approved_by_name', 'TEXT');
+} catch (e) { console.error('email_drafts recap migration:', e.message); }
+
+// One row per week the recap scheduler has drafted, so it runs once per week.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS recap_runs (
+    week_of TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'running',
+    drafted INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at TEXT
+  )
+`);
+
 // Add pack_size column to products if missing
 try {
   const prodCols = db.prepare('PRAGMA table_info(products)').all().map(c => c.name);
@@ -834,3 +857,16 @@ try {
     console.log('[migration] users.phone added');
   }
 } catch (e) { console.error('users.phone migration:', e.message); }
+
+// Sync: a deal's annual_cases is the sum of its SKU lines (deals with no SKU
+// lines keep their typed total). Runs on every start so the Pipeline totals
+// match the dashboards' "Annual Cases Won", which sum SKU lines.
+try {
+  const r = db.prepare(`
+    UPDATE opportunities
+    SET annual_cases = (SELECT SUM(op.quantity) FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+    WHERE EXISTS (SELECT 1 FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+      AND COALESCE(annual_cases, -1) != (SELECT SUM(op.quantity) FROM opportunity_products op WHERE op.opportunity_id = opportunities.id)
+  `).run();
+  if (r.changes) console.log(`[migration] synced annual_cases from SKU lines on ${r.changes} opportunities`);
+} catch (e) { console.error('annual_cases sync:', e.message); }

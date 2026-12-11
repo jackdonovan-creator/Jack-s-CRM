@@ -60,4 +60,5 @@ if (process.env.NODE_ENV === 'production') {
 
 app.listen(PORT, () => {
   console.log(`Jack's CRM server running on http://localhost:${PORT}`);
+  require('./lib/recapScheduler').startRecapScheduler(db);
 });

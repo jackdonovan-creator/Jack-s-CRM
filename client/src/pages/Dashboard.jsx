@@ -98,6 +98,7 @@ export default function Dashboard() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-500 text-sm">{periodLabel}</p>
         </div>
         <div className="flex items-center gap-2">
           <select
@@ -139,10 +140,14 @@ export default function Dashboard() {
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
                   rank={callRank} accent="green" />
-                <SummaryCard icon="📦" label="Total Cases Sold" value={fmt(summary.cases_sold)}
+                <SummaryCard icon="📦" label="Annual Cases Won" value={fmt(summary.cases_sold)}
                   rank={caseRank} accent="orange" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(summary.trade_shows)} accent="amber" />
               </div>
+              <p className="text-xs text-gray-500 mt-2">
+                Annual Cases Won is the yearly case volume committed on deals marked Won with a close date in {periodLabel}.
+                It matches the Won card on the Pipeline page for the same period. It is not shipped cases.
+              </p>
             </div>
 
             {/* ── Row 2: Kraft Heinz KPIs ──────────────────────────────────── */}
@@ -151,7 +156,7 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(khStats.goal_calls)} accent="amber" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(khStats.actual_calls)} rank={khCallRank} accent="amber" />
-                <SummaryCard icon="📦" label="Cases Sold" value={fmt(khStats.cases_sold)} rank={khCaseRank} accent="amber" />
+                <SummaryCard icon="📦" label="Annual Cases Won" value={fmt(khStats.cases_sold)} rank={khCaseRank} accent="amber" />
                 <SummaryCard icon="🎪" label="Trade Shows" value={fmt(khStats.trade_shows)} accent="amber" />
               </div>
             </div>
@@ -171,7 +176,7 @@ export default function Dashboard() {
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
-                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Cases Sold</th>
+                      <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Annual Cases Won</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Trade Shows</th>
                       <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Report</th>
                     </tr>

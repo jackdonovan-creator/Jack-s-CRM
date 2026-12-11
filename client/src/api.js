@@ -163,7 +163,9 @@ export const api = {
   getEmailDrafts: (params = {}) => request(`/email-drafts?${new URLSearchParams(params)}`),
   generateEmailDraft: (data) => request('/email-drafts/generate', { method: 'POST', body: data }),
   updateEmailDraft: (id, data) => request(`/email-drafts/${id}`, { method: 'PUT', body: data }),
-  sendEmailDraft: (id) => request(`/email-drafts/${id}/send`, { method: 'POST', body: {} }),
+  sendEmailDraft: (id, approverId) => request(`/email-drafts/${id}/send`, { method: 'POST', body: { approver_id: approverId } }),
+  getRecapStatus: () => request('/email-drafts/recap-status'),
+  runWeeklyRecaps: (data = {}) => request('/email-drafts/run-weekly', { method: 'POST', body: data }),
   discardEmailDraft: (id) => request(`/email-drafts/${id}`, { method: 'DELETE' }),
   getEmailDraftStats: () => request('/email-drafts/stats/manager'),
 

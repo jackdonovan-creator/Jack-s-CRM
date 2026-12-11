@@ -6,6 +6,18 @@ const VALID_STAGES = ['planning', 'in_process', 'won', 'lost'];
 const VALID_YEARS = ['2024', '2025', '2026', '2027'];
 const Q_MONTHS = { 1: ['01','03'], 2: ['04','06'], 3: ['07','09'], 4: ['10','12'] };
 
+// "Annual cases" on a deal is the sum of its SKU lines' annual volumes.
+// A deal with no SKU lines keeps the total typed on the deal itself.
+// Keeping this in sync is what makes the Pipeline and the dashboards agree.
+function syncAnnualCases(oppId) {
+  const row = db.prepare('SELECT COUNT(*) as n, COALESCE(SUM(quantity),0) as total FROM opportunity_products WHERE opportunity_id = ?').get(oppId);
+  if (row.n > 0) {
+    db.prepare(`UPDATE opportunities SET annual_cases = ?, updated_at = datetime('now') WHERE id = ?`).run(row.total, oppId);
+    return row.total;
+  }
+  return null;
+}
+
 // GET all opportunities
 router.get('/', (req, res) => {
   const { stage, account_id, year, quarter } = req.query;
@@ -28,7 +40,8 @@ router.get('/', (req, res) => {
       (
         SELECT COUNT(*) FROM operator_call_target_clients octc
         WHERE octc.account_id = o.account_id
-      ) as has_initiative
+      ) as has_initiative,
+      (SELECT COUNT(*) FROM opportunity_products opx WHERE opx.opportunity_id = o.id) as sku_count
     FROM opportunities o
     LEFT JOIN accounts a ON a.id = o.account_id
     LEFT JOIN distributors d ON d.id = a.distributor_id
@@ -203,6 +216,8 @@ router.put('/:id', (req, res) => {
     newInitiativeId,
     req.params.id
   );
+  // Deals with SKU lines always carry the SKU total, whatever was typed.
+  syncAnnualCases(req.params.id);
 
   const updated = db.prepare(`
     SELECT o.*, a.name as account_name FROM opportunities o
@@ -229,7 +244,8 @@ router.post('/:id/products', (req, res) => {
     INSERT INTO opportunity_products (opportunity_id, product_id, quantity, unit_price, stage)
     VALUES (?, ?, ?, ?, ?)
   `).run(req.params.id, product_id, quantity || 0, unit_price || 0, stageVal);
-  res.json({ success: true });
+  const annual_cases = syncAnnualCases(req.params.id);
+  res.json({ success: true, annual_cases });
 });
 
 // PUT update product stage + loss_reason — recomputes the parent opportunity stage
@@ -242,9 +258,7 @@ router.put('/:id/products/:productId', (req, res) => {
     if (isNaN(qty) || qty < 0) return res.status(400).json({ error: 'Invalid quantity' });
     db.prepare('UPDATE opportunity_products SET quantity = ? WHERE opportunity_id = ? AND id = ?')
       .run(qty, req.params.id, req.params.productId);
-    // Recompute annual_cases from sum of product quantities
-    const { total } = db.prepare('SELECT COALESCE(SUM(quantity),0) as total FROM opportunity_products WHERE opportunity_id = ?').get(req.params.id);
-    db.prepare(`UPDATE opportunities SET annual_cases = ?, updated_at = datetime('now') WHERE id = ?`).run(total, req.params.id);
+    const total = syncAnnualCases(req.params.id);
     return res.json({ success: true, annual_cases: total });
   }
 
@@ -273,7 +287,8 @@ router.put('/:id/products/:productId', (req, res) => {
 // DELETE product from opportunity
 router.delete('/:id/products/:productId', (req, res) => {
   db.prepare('DELETE FROM opportunity_products WHERE opportunity_id = ? AND id = ?').run(req.params.id, req.params.productId);
-  res.json({ success: true });
+  const annual_cases = syncAnnualCases(req.params.id);
+  res.json({ success: true, annual_cases });
 });
 
 // GET clients for an opportunity

@@ -70,7 +70,7 @@ export default function ClientManagerReports() {
             <h1 className="text-2xl font-bold text-gray-900">KH &amp; Tier 1 Revenue Reports</h1>
           </div>
           <p className="text-gray-500 text-sm">
-            {loading ? '…' : periodLabel} · Cases sold, pipeline, and call activity
+            {loading ? '…' : periodLabel} · Annual cases won, pipeline, and call activity
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -104,7 +104,7 @@ export default function ClientManagerReports() {
           {/* ── KPI Bar ──────────────────────────────────────────────────── */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
-              { label: 'Total Cases Sold',   value: fmt(totalCases),    sub: 'Won opportunities',     color: 'text-green-700', bg: 'bg-green-50 border-l-green-400' },
+              { label: 'Annual Cases Won',   value: fmt(totalCases),    sub: 'Won opportunities',     color: 'text-green-700', bg: 'bg-green-50 border-l-green-400' },
               { label: 'Pipeline Cases',     value: fmt(totalPipeline), sub: 'In-process + planning', color: 'text-blue-700',  bg: 'bg-blue-50 border-l-blue-400' },
               { label: 'Operator Calls',     value: fmt(totalCalls),    sub: `Target: ${fmt(totalTarget)}`, color: 'text-indigo-700', bg: 'bg-indigo-50 border-l-indigo-400' },
               { label: 'Call Achievement',   value: fmtPct(pct(totalCalls, totalTarget)), sub: 'vs targets set', color: totalTarget === 0 ? 'text-gray-400' : pct(totalCalls, totalTarget) >= 100 ? 'text-green-700' : 'text-yellow-700', bg: 'bg-gray-50 border-l-gray-300' },
@@ -120,7 +120,7 @@ export default function ClientManagerReports() {
           {/* ── Revenue by Manufacturer ───────────────────────────────────── */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">Revenue by Manufacturer — Cases Sold</h2>
+              <h2 className="font-semibold text-gray-900">Revenue by Manufacturer — Annual Cases Won</h2>
               <p className="text-xs text-gray-500 mt-0.5">Won opportunity product quantities · {periodLabel}</p>
             </div>
             <div className="divide-y divide-gray-50">
@@ -161,7 +161,7 @@ export default function ClientManagerReports() {
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <div className="text-xs text-gray-400 mb-1">Cases Sold</div>
+                      <div className="text-xs text-gray-400 mb-1">Annual Cases Won</div>
                       <Bar value={m.cases_sold} max={maxCases} color="bg-green-500" />
                     </div>
                     <div>

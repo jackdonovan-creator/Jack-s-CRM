@@ -4,6 +4,7 @@ import { useUser } from '../context/UserContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import DayRecapModal from './DayRecapModal';
 import { useRecapInbox } from './RecapInbox';
+import { api } from '../api';
 
 const ACTIVITY_TYPES = [
   { to: '/sales-logs/new?type=operator_call',            icon: '🍽️', label: 'Sales Call – Operator' },
@@ -172,6 +173,12 @@ export default function Layout() {
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, []);
+
+  // Count of weekly recaps waiting for approval, shown next to Email Drafts.
+  const [recapsPending, setRecapsPending] = useState(0);
+  useEffect(() => {
+    api.getRecapStatus().then(s => setRecapsPending(s.pending)).catch(() => {});
+  }, [location.pathname]);
 
   const isManager       = currentUser?.role === 'manager';
   const isCeo           = currentUser?.role === 'ceo';
@@ -375,6 +382,12 @@ export default function Layout() {
                           style={{ background: isActive ? '#1589EE' : 'rgba(155,195,230,0.4)' }}
                         />
                         {itemLabel}
+                        {to === '/email-drafts' && recapsPending > 0 && (
+                          <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-amber-400 text-gray-900"
+                            title={`${recapsPending} waiting for approval`}>
+                            {recapsPending}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>
