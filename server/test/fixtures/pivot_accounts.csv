@@ -1,0 +1,10 @@
+﻿Row Labels,Number of Units,Xceed Rep,Distributor,GPO,Point of Contact,Email,Phone,Purchase Potential,Ketchup - Actual,Soup Actual,Soup Actual,SUM of KHF Actual,SUM of KHF Estimate
+argentinean,3,,,,,,,,,,,,
+southamerican,3,,,,,,,,,1.00%,,,
+Sample Empanadas,3,,,,,,,"$321,864",$0,$0,,$0,"$3,219"
+italian,7,,,,,,,"$50,132,850","$25,066",,,"$402,637",$0
+italian,7,,,,,,,"$50,132,850","$25,066",,,"$402,637",$0
+Sample Pizza And Pasta,5,Pat Rep,Sysco Chicago,Premier,Jane Q Doe,jane@example.com,312-555-0000,"$370,230","$2,175",$85,,"$150,108",$0
+Avanti Sample Cafe,2,,Unknown Foods,,,,,"$332,962",$0,$0,,$0,$0
+(blank),,,,,,,,,,,,$0,$0
+Grand Total,10,,,,,,,"$2,129,666,162","$264,905",,,"$1,817,723","$10,290,237"

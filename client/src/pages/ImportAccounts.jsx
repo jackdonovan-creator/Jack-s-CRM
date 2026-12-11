@@ -1,7 +1,15 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 const ACCOUNT_COLUMNS = [
   { value: 'name', label: 'Name *' },
+  { value: 'cuisine', label: 'Cuisine' },
+  { value: 'segment', label: 'Segment' },
+  { value: 'unit_count', label: 'Number of Units' },
+  { value: 'purchase_potential', label: 'Purchase Potential' },
+  { value: 'contact_name', label: 'Point of Contact (creates contact)' },
+  { value: 'distributor', label: 'Distributor (matched by name)' },
+  { value: 'rep', label: 'Rep (added to notes)' },
+  { value: 'gpo', label: 'GPO (added to notes)' },
   { value: 'address', label: 'Address' },
   { value: 'city', label: 'City' },
   { value: 'state', label: 'State' },
@@ -22,12 +30,36 @@ export default function ImportAccounts() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [mapping, setMapping] = useState({});
-  const [clearExisting, setClearExisting] = useState(true);
+  const [clearExisting, setClearExisting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState('');
   const fileRef = useRef();
+  const firstMapping = useRef(true);
+
+  // Re-run the preview when the user edits the column mapping so the
+  // account count and parsed sample stay accurate.
+  useEffect(() => {
+    if (step !== 'map' || !file) return;
+    if (firstMapping.current) { firstMapping.current = false; return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      setRefreshing(true);
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('mapping', JSON.stringify(mapping));
+        const res = await fetch('/api/import/accounts/preview', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!cancelled && res.ok) setPreview(p => ({ ...p, accountCount: data.accountCount, skipped: data.skipped, groupedByCuisine: data.groupedByCuisine, accountsPreview: data.accountsPreview }));
+      } finally {
+        if (!cancelled) setRefreshing(false);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [mapping]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleFile(f) {
     if (!f) return;
@@ -45,6 +77,7 @@ export default function ImportAccounts() {
       const res = await fetch('/api/import/accounts/preview', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Preview failed');
+      firstMapping.current = true;
       setPreview(data);
       setMapping(data.mapping);
       setStep('map');
@@ -88,7 +121,7 @@ export default function ImportAccounts() {
   return (
     <div className="max-w-3xl mx-auto p-6">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">Import Accounts</h1>
-      <p className="text-sm text-gray-500 mb-6">Upload an Excel (.xlsx) or CSV file to import restaurants in bulk.</p>
+      <p className="text-sm text-gray-500 mb-6">Upload an Excel (.xlsx) or CSV file to import restaurants in bulk. Pivot-table exports like the Chicago accounts sheet are supported: cuisine and segment rows are read as groupings, not accounts.</p>
 
       {/* Steps indicator */}
       <div className="flex items-center gap-2 mb-8 text-sm">
@@ -141,7 +174,11 @@ export default function ImportAccounts() {
               Replace existing accounts (delete all current accounts first)
             </label>
           </div>
-
+          {clearExisting ? (
+            <p className="mt-2 text-xs text-red-600">This also deletes the opportunities, call targets and other records linked to current accounts.</p>
+          ) : (
+            <p className="mt-2 text-xs text-gray-500">Accounts with a name already in the CRM are updated instead of duplicated.</p>
+          )}
           <button
             onClick={handlePreview}
             disabled={!file || loading}
@@ -160,10 +197,15 @@ export default function ImportAccounts() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-gray-900">Map Columns</h2>
               <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
-                {preview.total.toLocaleString()} rows detected
+                {preview.accountCount.toLocaleString()} accounts in {preview.total.toLocaleString()} rows{refreshing ? ' …' : ''}
               </span>
             </div>
-            <p className="text-sm text-gray-500 mb-4">We auto-detected the column mapping below. Adjust if anything looks wrong.</p>
+            {preview.groupedByCuisine && (
+              <p className="text-sm text-[#0176D3] bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mb-3">
+                Pivot-table export detected. Lowercase group rows are saved as each account's cuisine and segment, and {preview.skipped} blank/total rows are skipped.
+              </p>
+            )}
+            <p className="text-sm text-gray-500 mb-4">We auto-detected the column mapping below. Adjust if anything looks wrong. Unmapped columns (such as product actuals and estimates) are not imported.</p>
 
             <div className="space-y-2">
               {preview.headers.map(header => (
@@ -186,27 +228,30 @@ export default function ImportAccounts() {
             </div>
           </div>
 
-          {/* Preview table */}
+          {/* Parsed accounts preview */}
           <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <h2 className="font-semibold text-gray-900 mb-3">Preview (first 5 rows)</h2>
+            <h2 className="font-semibold text-gray-900 mb-3">Accounts to import (first {preview.accountsPreview.length})</h2>
             <div className="overflow-x-auto">
               <table className="text-xs w-full">
                 <thead>
-                  <tr className="border-b border-gray-100">
-                    {preview.headers.map(h => (
-                      <th key={h} className="text-left py-1.5 px-2 text-gray-500 font-medium whitespace-nowrap">
-                        {h}
-                        {mapping[h] && <span className="ml-1 text-[#0176D3]">({mapping[h]})</span>}
-                      </th>
-                    ))}
+                  <tr className="border-b border-gray-100 text-left text-gray-500">
+                    <th className="py-1.5 px-2 font-medium">Name</th>
+                    <th className="py-1.5 px-2 font-medium">Cuisine</th>
+                    <th className="py-1.5 px-2 font-medium">Segment</th>
+                    <th className="py-1.5 px-2 font-medium text-right">Units</th>
+                    <th className="py-1.5 px-2 font-medium text-right">Purchase Potential</th>
+                    <th className="py-1.5 px-2 font-medium">City</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.preview.map((row, i) => (
-                    <tr key={i} className="border-b border-gray-50">
-                      {preview.headers.map(h => (
-                        <td key={h} className="py-1.5 px-2 text-gray-700 max-w-[200px] truncate">{String(row[h] || '')}</td>
-                      ))}
+                  {preview.accountsPreview.map((a, i) => (
+                    <tr key={i} className="border-b border-gray-50 text-gray-700">
+                      <td className="py-1.5 px-2 max-w-[200px] truncate">{a.name}</td>
+                      <td className="py-1.5 px-2">{a.cuisine || '—'}</td>
+                      <td className="py-1.5 px-2">{a.segment || '—'}</td>
+                      <td className="py-1.5 px-2 text-right">{a.unit_count ?? '—'}</td>
+                      <td className="py-1.5 px-2 text-right">{a.purchase_potential != null ? '$' + Math.round(a.purchase_potential).toLocaleString() : '—'}</td>
+                      <td className="py-1.5 px-2">{a.city || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -220,13 +265,13 @@ export default function ImportAccounts() {
             </button>
             <button
               onClick={handleImport}
-              disabled={!Object.values(mapping).includes('name')}
+              disabled={!Object.values(mapping).includes('name') || refreshing || !preview.accountCount}
               className="flex-1 py-2.5 rounded-lg text-white font-semibold text-sm transition-colors disabled:opacity-40"
               style={{ background: '#0176D3' }}
             >
               {clearExisting
-                ? `Import ${preview.total.toLocaleString()} accounts (replace existing)`
-                : `Import ${preview.total.toLocaleString()} accounts (add to existing)`}
+                ? `Import ${preview.accountCount.toLocaleString()} accounts (replace existing)`
+                : `Import ${preview.accountCount.toLocaleString()} accounts (add to existing)`}
             </button>
           </div>
           {!Object.values(mapping).includes('name') && (
@@ -254,9 +299,16 @@ export default function ImportAccounts() {
           </div>
           <h2 className="text-xl font-bold text-gray-900 mb-1">Import Complete</h2>
           <p className="text-gray-500 text-sm mb-4">
-            <span className="font-semibold text-gray-800">{result.imported.toLocaleString()}</span> accounts imported
-            {result.skipped > 0 && `, ${result.skipped} rows skipped (no name)`}
+            <span className="font-semibold text-gray-800">{result.imported.toLocaleString()}</span> new accounts imported
+            {result.updated > 0 && <>, <span className="font-semibold text-gray-800">{result.updated.toLocaleString()}</span> existing accounts updated</>}
+            {result.contactsCreated > 0 && `, ${result.contactsCreated} contacts created`}
+            {result.skipped > 0 && `. ${result.skipped} blank or total rows skipped`}
           </p>
+          {result.unmatchedDistributors?.length > 0 && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4">
+              No distributor found named: {result.unmatchedDistributors.join(', ')}. Add them on the Distributors page and re-import to link them.
+            </p>
+          )}
           <div className="flex justify-center gap-3">
             <a href="/accounts" className="px-5 py-2 rounded-lg text-white text-sm font-semibold" style={{ background: '#0176D3' }}>
               View Accounts →

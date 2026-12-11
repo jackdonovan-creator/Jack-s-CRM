@@ -212,6 +212,9 @@ export default function AccountDetail() {
               {account.email && <div><span className="text-gray-500">Email: </span><a href={`mailto:${account.email}`} className="text-brand-600">{account.email}</a></div>}
               {account.city && <div><span className="text-gray-500">Location: </span>{[account.city, account.state].filter(Boolean).join(', ')}</div>}
               {account.annual_revenue && <div><span className="text-gray-500">Revenue: </span><span className="font-medium">{fmt(account.annual_revenue)}</span></div>}
+              {account.cuisine && <div><span className="text-gray-500">Cuisine: </span><span className="capitalize">{account.cuisine}</span>{account.segment && account.segment !== account.cuisine && <span className="text-gray-400"> ({account.segment})</span>}</div>}
+              {account.unit_count != null && <div><span className="text-gray-500">Units: </span>{account.unit_count.toLocaleString()}</div>}
+              {account.purchase_potential != null && <div><span className="text-gray-500">Purchase Potential: </span><span className="font-medium">{fmt(account.purchase_potential)}</span></div>}
             </div>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
