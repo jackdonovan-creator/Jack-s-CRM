@@ -240,6 +240,10 @@ db.exec(`
   );
 `);
 
+// Migrate: account import fields (cuisine/segment from pivot exports, units, purchase potential)
+for (const col of ['cuisine TEXT', 'segment TEXT', 'unit_count INTEGER', 'purchase_potential REAL']) {
+  try { db.exec(`ALTER TABLE accounts ADD COLUMN ${col}`); } catch (_) {}
+}
 // Migrate: add distributor_id to accounts if missing
 try { db.exec(`ALTER TABLE accounts ADD COLUMN distributor_id INTEGER REFERENCES distributors(id) ON DELETE SET NULL`); } catch (_) {}
 // Migrate: add manufacturer_id to products if missing
