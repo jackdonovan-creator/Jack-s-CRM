@@ -228,6 +228,20 @@ const STATUS_STYLES = {
   sent:       'bg-green-50  text-green-700',
   discarded:  'bg-gray-100  text-gray-400',
 };
+const STATUS_LABELS = { draft: 'needs approval', sent: 'sent', discarded: 'discarded' };
+
+// Roles that can approve and send an auto-drafted weekly recap.
+const APPROVER_ROLES = ['manager', 'ceo', 'client_manager'];
+const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function scheduleText(schedule) {
+  if (!schedule) return '';
+  if (!schedule.enabled) return 'Automatic drafting is off.';
+  const h = schedule.scheduleHour;
+  const time = h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`;
+  const zone = schedule.timeZone === 'America/Chicago' ? 'Central' : schedule.timeZone;
+  return `Claude drafts them every ${WEEKDAYS[schedule.scheduleDay]} at ${time} ${zone}.`;
+}
 
 export default function EmailDrafts() {
   const { currentUser, users } = useUser();
@@ -256,6 +270,13 @@ export default function EmailDrafts() {
   const [editBody, setEditBody] = useState({});
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(null);
+  const [showSourceId, setShowSourceId] = useState(null);
+
+  // Weekly recap automation
+  const [recapStatus, setRecapStatus] = useState(null);
+  const [runningRecaps, setRunningRecaps] = useState(false);
+  const [recapRunResult, setRecapRunResult] = useState(null);
+  const canApproveRecaps = APPROVER_ROLES.includes(currentUser?.role);
 
   // Filters
   const [filterStatus, setFilterStatus] = useState('');
@@ -264,8 +285,28 @@ export default function EmailDrafts() {
   useEffect(() => {
     api.getManufacturers({ active: 'true' }).then(setManufacturers);
     load();
+    loadRecapStatus();
     if (isManager) api.getEmailDraftStats().then(setStatsRows);
   }, []);
+
+  function loadRecapStatus() {
+    api.getRecapStatus().then(setRecapStatus).catch(() => {});
+  }
+
+  async function runWeeklyRecaps() {
+    setRunningRecaps(true);
+    setRecapRunResult(null);
+    try {
+      const res = await api.runWeeklyRecaps({ user_id: currentUser?.id });
+      setRecapRunResult(res);
+      if (res.drafts.length) {
+        setFilterStatus('draft');
+        await load();
+      }
+      loadRecapStatus();
+    } catch (e) { alert(e.message); }
+    finally { setRunningRecaps(false); }
+  }
 
   // Close manufacturer dropdown when clicking outside
   useEffect(() => {
@@ -342,14 +383,21 @@ export default function EmailDrafts() {
     finally { setSaving(false); }
   }
 
-  async function sendDraft(id) {
+  async function sendDraft(d) {
+    const to = editBody.to_email || d.to_email;
+    if (!to) return alert('Add the recipient\'s email address first.');
+    if (!confirm(`Approve this recap and send it to ${editBody.to_name || d.to_name || to} <${to}>?`)) return;
+    const id = d.id;
     setSending(id);
     try {
-      const res = await api.sendEmailDraft(id);
+      // Save any edits first so the approved text is what goes out.
+      await api.updateEmailDraft(id, editBody);
+      const res = await api.sendEmailDraft(id, currentUser?.id);
       setDrafts(ds => ds.map(d => d.id === id ? res.draft : d));
       setExpandedId(null);
       if (res.simulated) alert('Email logged as sent. (No SMTP configured — set SMTP_HOST, SMTP_USER, SMTP_PASS env vars to send real emails.)');
       if (isManager) api.getEmailDraftStats().then(setStatsRows);
+      loadRecapStatus();
     } catch (e) { alert(e.message); }
     finally { setSending(null); }
   }
@@ -360,6 +408,7 @@ export default function EmailDrafts() {
       await api.discardEmailDraft(id);
       setDrafts(ds => ds.map(d => d.id === id ? { ...d, status: 'discarded' } : d));
       if (expandedId === id) setExpandedId(null);
+      loadRecapStatus();
     } catch (e) { alert(e.message); }
   }
 
@@ -406,6 +455,46 @@ export default function EmailDrafts() {
 
       {tab === 'campaigns' && <CampaignEmailsTab />}
       {tab === 'weekly' && (<>
+
+      {/* ── Weekly recap automation ──────────────────────────────────────── */}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 mb-6">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold text-gray-800">Weekly manufacturer recaps</h2>
+            <p className="text-sm text-gray-500 mt-1">
+              One recap per manufacturer, written from the week's logged calls, deals and trade shows.
+              {' '}{scheduleText(recapStatus?.schedule)} Nothing goes out until a manager approves it.
+            </p>
+            {recapStatus?.pending > 0 && (
+              <button onClick={() => setFilterStatus('draft')}
+                className="mt-2 text-sm font-medium text-amber-700 hover:underline">
+                {recapStatus.pending} waiting for approval →
+              </button>
+            )}
+          </div>
+          <button onClick={runWeeklyRecaps} disabled={runningRecaps}
+            className="btn-secondary text-sm disabled:opacity-50 flex items-center gap-2 flex-shrink-0">
+            {runningRecaps ? <><span className="animate-spin">⟳</span> Drafting recaps…</> : "Draft this week's recaps now"}
+          </button>
+        </div>
+        {runningRecaps && (
+          <p className="text-xs text-gray-400 italic mt-3">This takes a few seconds per manufacturer.</p>
+        )}
+        {recapRunResult && (
+          <div className="text-xs text-gray-600 mt-3 space-y-0.5">
+            <p>
+              Drafted {recapRunResult.created.length} recap{recapRunResult.created.length === 1 ? '' : 's'}.
+              {' '}{recapRunResult.skipped.filter(x => x.reason === 'already drafted').length > 0 &&
+                `${recapRunResult.skipped.filter(x => x.reason === 'already drafted').length} already drafted this week. `}
+              {recapRunResult.skipped.filter(x => x.reason !== 'already drafted').length > 0 &&
+                `${recapRunResult.skipped.filter(x => x.reason !== 'already drafted').length} had no activity this week.`}
+            </p>
+            {recapRunResult.failed.map(f => (
+              <p key={f.manufacturer} className="text-red-600">{f.manufacturer}: {f.error}</p>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* ── Generate form ────────────────────────────────────────────────── */}
       {showForm && (
@@ -526,7 +615,7 @@ export default function EmailDrafts() {
       <div className="flex gap-3 mb-4">
         <select className="input text-sm py-1 w-40" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
           <option value="">All statuses</option>
-          <option value="draft">Draft</option>
+          <option value="draft">Needs approval</option>
           <option value="sent">Sent</option>
           <option value="discarded">Discarded</option>
         </select>
@@ -555,16 +644,19 @@ export default function EmailDrafts() {
               {/* Summary row */}
               <button onClick={() => openDraft(d)} className="w-full text-left p-4 flex items-start gap-3">
                 <span className={`flex-shrink-0 text-xs px-2 py-0.5 rounded-full font-medium mt-0.5 ${STATUS_STYLES[d.status]}`}>
-                  {d.status}
+                  {STATUS_LABELS[d.status] || d.status}
                 </span>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-gray-800 text-sm truncate">{d.subject}</p>
                   <div className="flex gap-3 text-xs text-gray-500 mt-0.5 flex-wrap">
+                    <span className="font-medium text-gray-700">{d.manufacturer_name}</span>
+                    <span>·</span>
                     <span>To: {d.to_name || d.to_email || '—'}</span>
                     <span>·</span>
                     <span>From: {d.salesperson_name}</span>
                     <span>·</span>
-                    <span>📅 {d.week_of}</span>
+                    <span>📅 {d.week_of}{d.date_to ? ` – ${d.date_to}` : ''}</span>
+                    {d.source === 'auto' && <><span>·</span><span className="text-brand-600">Auto-drafted</span></>}
                     {d.sent_at && <><span>·</span><span className="text-green-600">Sent {d.sent_at?.slice(0, 10)}</span></>}
                   </div>
                 </div>
@@ -598,6 +690,20 @@ export default function EmailDrafts() {
                       {...ef('body')} disabled={d.status === 'sent'} />
                   </div>
 
+                  {d.source_data && (
+                    <div>
+                      <button type="button" onClick={() => setShowSourceId(showSourceId === d.id ? null : d.id)}
+                        className="text-xs text-brand-600 hover:underline">
+                        {showSourceId === d.id ? 'Hide' : 'Check'} the CRM data Claude used
+                      </button>
+                      {showSourceId === d.id && (
+                        <pre className="mt-2 text-xs bg-gray-50 border border-gray-200 rounded-lg p-3 whitespace-pre-wrap max-h-72 overflow-y-auto text-gray-600">
+                          {d.source_data}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+
                   {d.status !== 'sent' && d.status !== 'discarded' && (
                     <div className="flex justify-between items-center pt-1 border-t border-brand-100">
                       <button onClick={() => discardDraft(d.id)} className="text-xs text-red-400 hover:text-red-600">
@@ -608,17 +714,22 @@ export default function EmailDrafts() {
                           className="btn-secondary text-sm py-1 px-3 disabled:opacity-50">
                           {saving ? 'Saving…' : 'Save Changes'}
                         </button>
-                        <button onClick={() => sendDraft(d.id)} disabled={sending === d.id}
-                          className="btn-primary text-sm py-1 px-3 disabled:opacity-50">
-                          {sending === d.id ? 'Sending…' : '✉️ Send Email'}
-                        </button>
+                        {d.source === 'auto' && !canApproveRecaps ? (
+                          <span className="text-xs text-gray-400 self-center">A manager approves and sends weekly recaps</span>
+                        ) : (
+                          <button onClick={() => sendDraft(d)} disabled={sending === d.id || !(editBody.to_email || '').includes('@')}
+                            title={(editBody.to_email || '').includes('@') ? '' : 'Add the recipient\'s email address first'}
+                            className="btn-primary text-sm py-1 px-3 disabled:opacity-50">
+                            {sending === d.id ? 'Sending…' : '✓ Approve & Send'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
 
                   {d.status === 'sent' && (
                     <p className="text-xs text-green-600 text-center pt-1 border-t border-brand-100">
-                      Sent on {d.sent_at?.slice(0, 10)}
+                      Sent on {d.sent_at?.slice(0, 10)}{d.approved_by_name ? `, approved by ${d.approved_by_name}` : ''}
                     </p>
                   )}
                 </div>
