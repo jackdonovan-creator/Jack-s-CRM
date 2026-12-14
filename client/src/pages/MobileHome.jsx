@@ -137,7 +137,7 @@ export default function MobileHome() {
       )}
 
       {/* Generate Leads: multi-manufacturer opportunities aimed at this quarter's gaps */}
-      <div className="px-4 mb-4">
+      {currentUser?.role === 'rep' && <div className="px-4 mb-4">
         <Link
           to="/leads?generate=1"
           className="flex items-center gap-3 bg-white rounded-xl px-4 py-3 shadow-sm active:opacity-80"
@@ -149,7 +149,7 @@ export default function MobileHome() {
             <p className="text-xs text-gray-500 truncate">Fill your quarterly gaps with multi-client pitches</p>
           </div>
         </Link>
-      </div>
+      </div>}
 
       {/* Single-call forms: the fallback */}
       <div className="px-4 mb-6">
