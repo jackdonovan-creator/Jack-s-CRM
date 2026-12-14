@@ -64,6 +64,16 @@ const ceoGroup = {
   label: 'Executive',
   items: [
     { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '▦' },
+    { to: '/business-development', label: 'New Client Pipeline', icon: '◆' },
+  ],
+};
+
+// Business developer: works the pipeline of manufacturers the agency wants to sign.
+const bizDevGroup = {
+  label: 'Business Development',
+  items: [
+    { to: '/', label: 'New Client Pipeline', icon: '◆', end: true },
+    { to: '/calendar', label: 'Calendar', icon: '◻' },
   ],
 };
 
@@ -93,6 +103,7 @@ const roleLabel = (role) => {
   if (role === 'office_manager') return 'Office Manager';
   if (role === 'warehouse_manager') return 'Warehouse Manager';
   if (role === 'client_manager') return 'Client Manager';
+  if (role === 'business_developer') return 'Business Developer';
   if (role === 'manager')        return 'Manager';
   if (role === 'rep')            return 'Sales Rep';
   return role;
@@ -199,10 +210,13 @@ export default function Layout() {
   const isCeo           = currentUser?.role === 'ceo';
   const isClientManager = currentUser?.role === 'client_manager';
   const isOfficeStaff   = ['office_manager', 'warehouse_manager'].includes(currentUser?.role);
+  const isBizDev        = currentUser?.role === 'business_developer';
   const samples = samplesGroup(currentUser?.role);
   const withSamples = (groups) => [...groups.slice(0, -1), samples, groups[groups.length - 1]];
   const navGroups = isOfficeStaff
     ? [samples, baseNavGroups[1]]
+    : isBizDev
+    ? [bizDevGroup, baseNavGroups[1]]
     : isCeo
     ? withSamples([ceoGroup, ...baseNavGroups.slice(1)])
     : isClientManager

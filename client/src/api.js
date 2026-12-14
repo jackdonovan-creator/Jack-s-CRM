@@ -21,6 +21,15 @@ export const api = {
   getCeoDashboardDetail: (params = {}) => request(`/dashboard/ceo/detail?${new URLSearchParams(params)}`),
   getClientDashboard: (params = {}) => request(`/dashboard/clients?${new URLSearchParams(params)}`),
 
+  // Business development (prospective manufacturers to sign)
+  getProspectMeta: () => request('/prospects/meta'),
+  getProspects: (params = {}) => request(`/prospects?${new URLSearchParams(params)}`),
+  getProspectSummary: (params = {}) => request(`/prospects/summary?${new URLSearchParams(params)}`),
+  createProspect: (data) => request('/prospects', { method: 'POST', body: data }),
+  updateProspect: (id, data) => request(`/prospects/${id}`, { method: 'PUT', body: data }),
+  signProspect: (id, data) => request(`/prospects/${id}/sign`, { method: 'POST', body: data }),
+  deleteProspect: (id, userId) => request(`/prospects/${id}?user_id=${userId}`, { method: 'DELETE' }),
+
   // Accounts
   getAccounts: (params = {}) => request(`/accounts?${new URLSearchParams(params)}`),
   getAccount: (id) => request(`/accounts/${id}`),

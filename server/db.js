@@ -877,6 +877,12 @@ try {
   require('./lib/samples').ensureSchema(db);
 } catch (e) { console.error('sample room schema:', e.message); }
 
+// ── Business development (prospective manufacturers to sign) ────────────────
+// Also lets users be business_developer.
+try {
+  require('./lib/bizdev').ensureSchema(db);
+} catch (e) { console.error('business development schema:', e.message); }
+
 // ── Generate Leads ──────────────────────────────────────────────────────────
 // Menu information on accounts, follow-up tracking on trade show attendees, and
 // the leads Claude drafts for a rep. A lead becomes an opportunity only when the
