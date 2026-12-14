@@ -3,6 +3,9 @@ const router = express.Router();
 const db = require('../db');
 
 const VALID_YEARS = ['2025', '2026', '2027'];
+// Sales logs dated after today are planned visits, not calls made.
+const SL_DONE = `activity_date <= date('now', 'localtime')`;
+
 const Q_MONTHS = {
   1: { start: '01', end: '03' },
   2: { start: '04', end: '06' },
@@ -36,10 +39,17 @@ router.get('/', (req, res) => {
     ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? AND quarter = ? ${userFilter}`).get(yearInt, quarter)
     : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE year = ? ${userFilter}`).get(yearInt);
 
-  const actualCallsRow = db.prepare(`
-    SELECT COUNT(DISTINCT id) as val FROM activities
-    WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
-  `).get();
+  // A rep's goal is their own targets, so their actual is the operator calls
+  // they logged. With no rep selected, count every call made.
+  const actualCallsRow = userId
+    ? db.prepare(`
+        SELECT COUNT(*) as val FROM sales_logs
+        WHERE user_id = ? AND type = 'operator_call' AND ${SL_DONE} AND ${dateCond('activity_date')}
+      `).get(userId)
+    : db.prepare(`
+        SELECT COUNT(DISTINCT id) as val FROM activities
+        WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
+      `).get();
 
   // Annual Cases Won: yearly case volume on deals marked Won with a close date
   // in the period. annual_cases equals the deal's SKU-line total (kept in sync
@@ -66,13 +76,18 @@ router.get('/', (req, res) => {
       ? db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ? AND quarter = ? ${userFilter}`).get(khId, yearInt, quarter)
       : db.prepare(`SELECT COALESCE(SUM(sales_calls), 0) as val FROM sales_targets WHERE manufacturer_id = ? AND year = ? ${userFilter}`).get(khId, yearInt);
 
-    const khActualRow = db.prepare(`
-      SELECT COUNT(DISTINCT ap.activity_id) as val
-      FROM activity_products ap
-      JOIN products p ON p.id = ap.product_id
-      JOIN activities a ON a.id = ap.activity_id
-      WHERE p.manufacturer_id = ? AND ${dateCond('a.activity_date')}
-    `).get(khId);
+    const khActualRow = userId
+      ? db.prepare(`
+          SELECT COUNT(*) as val FROM sales_logs
+          WHERE user_id = ? AND manufacturer_id = ? AND type = 'operator_call' AND ${SL_DONE} AND ${dateCond('activity_date')}
+        `).get(userId, khId)
+      : db.prepare(`
+          SELECT COUNT(DISTINCT ap.activity_id) as val
+          FROM activity_products ap
+          JOIN products p ON p.id = ap.product_id
+          JOIN activities a ON a.id = ap.activity_id
+          WHERE p.manufacturer_id = ? AND ${dateCond('a.activity_date')}
+        `).get(khId);
 
     const khCasesRow = db.prepare(`
       SELECT COALESCE(SUM(op.quantity), 0) as val
@@ -138,13 +153,17 @@ router.get('/', (req, res) => {
         SELECT SUM(sales_calls) FROM sales_targets
         WHERE manufacturer_id = m.id ${qGoal}
       ), 0) AS goal_sales_calls,
-      (
+      ${userId ? `(
+        SELECT COUNT(*) FROM sales_logs sl
+        WHERE sl.user_id = ${userId} AND sl.manufacturer_id = m.id AND sl.type = 'operator_call'
+          AND sl.${SL_DONE} ${qAct.replace(/a\.activity_date/g, 'sl.activity_date')}
+      )` : `(
         SELECT COUNT(DISTINCT ap.activity_id)
         FROM activity_products ap
         JOIN products p ON p.id = ap.product_id
         JOIN activities a ON a.id = ap.activity_id
         WHERE p.manufacturer_id = m.id ${qAct}
-      ) AS actual_sales_calls,
+      )`} AS actual_sales_calls,
       (
         SELECT COALESCE(SUM(op.quantity), 0)
         FROM opportunity_products op
@@ -201,12 +220,12 @@ router.get('/', (req, res) => {
         : `strftime('%Y', activity_date) = '${year}'`;
       const khCallRanks = db.prepare(`
         SELECT user_id, COUNT(*) as val FROM sales_logs
-        WHERE type = 'operator_call' AND manufacturer_id = ${khId} AND ${slDateCond}
+        WHERE type = 'operator_call' AND manufacturer_id = ${khId} AND ${SL_DONE} AND ${slDateCond}
         GROUP BY user_id ORDER BY val DESC
       `).all();
       const khSaleRanks = db.prepare(`
         SELECT user_id, COUNT(*) as val FROM sales_logs
-        WHERE type = 'operator_call' AND outcome = 'sale' AND manufacturer_id = ${khId} AND ${slDateCond}
+        WHERE type = 'operator_call' AND outcome = 'sale' AND manufacturer_id = ${khId} AND ${SL_DONE} AND ${slDateCond}
         GROUP BY user_id ORDER BY val DESC
       `).all();
       const totalReps = Math.max(khCallRanks.length, khSaleRanks.length, 1);
@@ -221,12 +240,12 @@ router.get('/', (req, res) => {
         : `strftime('%Y', activity_date) = '${year}'`;
       const callRanks = db.prepare(`
         SELECT user_id, COUNT(*) as val FROM sales_logs
-        WHERE type = 'operator_call' AND ${slDateCond}
+        WHERE type = 'operator_call' AND ${SL_DONE} AND ${slDateCond}
         GROUP BY user_id ORDER BY val DESC
       `).all();
       const saleRanks = db.prepare(`
         SELECT user_id, COUNT(*) as val FROM sales_logs
-        WHERE type = 'operator_call' AND outcome = 'sale' AND ${slDateCond}
+        WHERE type = 'operator_call' AND outcome = 'sale' AND ${SL_DONE} AND ${slDateCond}
         GROUP BY user_id ORDER BY val DESC
       `).all();
       const totalReps = Math.max(callRanks.length, saleRanks.length, 1);
@@ -372,13 +391,7 @@ router.get('/manager', (req, res) => {
   `).all();
 
   // ── Team performance (per rep) ───────────────────────────────────────────────
-  // actual_calls mirrors the individual dashboard source (activities table, no user_id filter)
-  const sharedActualCalls = db.prepare(`
-    SELECT COUNT(DISTINCT id) as val FROM activities
-    WHERE type IN ('visit','demo','call') AND ${dateCond('activity_date')}
-  `).get();
-  const sharedActual = sharedActualCalls ? sharedActualCalls.val : 0;
-
+  // actual_calls per rep: the operator calls that rep logged (matches their own dashboard)
   const repUsers = db.prepare(`SELECT id, name FROM users WHERE role = 'rep' ORDER BY name`).all();
   const teamPerformance = repUsers.map(u => {
     const gRow = quarter
@@ -403,11 +416,16 @@ router.get('/manager', (req, res) => {
       SELECT COUNT(*) as val FROM trade_shows WHERE ${dateCond('show_date')}
     `).get();
 
+    const repCallsRow = db.prepare(`
+      SELECT COUNT(*) as val FROM sales_logs
+      WHERE user_id = ? AND type = 'operator_call' AND ${SL_DONE} AND ${dateCond('activity_date')}
+    `).get(u.id);
+
     return {
       user_id: u.id,
       name: u.name,
       goal_calls: gRow ? gRow.val : 0,
-      actual_calls: sharedActual,
+      actual_calls: repCallsRow ? repCallsRow.val : 0,
       initiatives: initiativesRow ? initiativesRow.val : 0,
       initiatives_resolved: initiativesResolvedRow ? initiativesResolvedRow.val : 0,
       trade_shows: tradeShowActRow ? tradeShowActRow.val : 0,
@@ -520,6 +538,7 @@ router.get('/clients', (req, res) => {
         FROM sales_logs sl
         WHERE sl.operator_name = a.name
           AND sl.type = 'operator_call'
+          AND sl.${SL_DONE}
           AND ${dateCond('sl.activity_date')}
       ) AS op_calls_period,
 
@@ -716,7 +735,7 @@ router.get('/ceo', (req, res) => {
 
   const actualCallsRow = db.prepare(`
     SELECT COUNT(*) as val FROM sales_logs
-    WHERE type = 'operator_call' AND ${slDateCond}
+    WHERE type = 'operator_call' AND ${SL_DONE} AND ${slDateCond}
   `).get();
 
   // Annual Cases Won: yearly case volume on deals marked Won with a close date
@@ -821,12 +840,12 @@ router.get('/ceo', (req, res) => {
 
     const aRow = db.prepare(`
       SELECT COUNT(*) as val FROM sales_logs
-      WHERE type = 'operator_call' AND user_id IN (${idList}) AND ${slDateCond}
+      WHERE type = 'operator_call' AND user_id IN (${idList}) AND ${SL_DONE} AND ${slDateCond}
     `).get();
 
     const saleRow = db.prepare(`
       SELECT COUNT(*) as val FROM sales_logs
-      WHERE type = 'operator_call' AND outcome = 'sale' AND user_id IN (${idList}) AND ${slDateCond}
+      WHERE type = 'operator_call' AND outcome = 'sale' AND user_id IN (${idList}) AND ${SL_DONE} AND ${slDateCond}
     `).get();
 
     // EBITDA: sum from won opps for manufacturers this division's reps actively called
@@ -858,6 +877,8 @@ router.get('/ceo', (req, res) => {
       goal_calls: gRow ? gRow.val : 0,
       actual_calls: aRow ? aRow.val : 0,
       sales_made: saleRow ? saleRow.val : 0,
+      // Deals have no owning rep, so every won deal belongs to the division whose reps are in the CRM.
+      cases_sold: ids.length > 0 && casesSoldRow ? casesSoldRow.val : 0,
       rep_count: ids.length,
       ebitda: divEbitdaCur ? divEbitdaCur.ebitda : 0,
       ebitda_growth_pct: divEbitdaGrowth,
@@ -989,6 +1010,7 @@ router.get('/client-manager', (req, res) => {
         FROM sales_logs sl
         WHERE sl.user_id = u.id
           AND sl.type = 'operator_call'
+          AND sl.${SL_DONE}
           AND ${dateCond('sl.activity_date')}
           AND sl.manufacturer_id IN (${idList})
       ), 0) AS kh_t1_calls,
@@ -997,6 +1019,7 @@ router.get('/client-manager', (req, res) => {
         FROM sales_logs sl
         WHERE sl.user_id = u.id
           AND sl.type = 'operator_call'
+          AND sl.${SL_DONE}
           AND ${dateCond('sl.activity_date')}
       ), 0) AS total_calls
     FROM users u
@@ -1069,6 +1092,7 @@ router.get('/client-manager/divisions', (req, res) => {
         WHERE ru.division_id = d.id
           AND sl.type        = 'operator_call'
           AND m.tier         IN ('KH','1')
+          AND sl.${SL_DONE}
           AND ${dateCondSL}
       ), 0) AS kh_t1_calls
     FROM divisions d
