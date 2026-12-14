@@ -75,8 +75,22 @@ const clientManagerGroup = {
   ],
 };
 
+// Samples: everyone can see the room and ask for samples; managers get the
+// summary; the people who keep the room get the Monday walkthrough.
+function samplesGroup(role) {
+  const items = [
+    { to: '/samples', label: 'Sample Room', icon: '❄', end: true },
+    { to: '/samples/orders', label: 'Sample Orders', icon: '✉' },
+  ];
+  if (['manager', 'ceo', 'office_manager', 'client_manager'].includes(role)) items.push({ to: '/samples/summary', label: 'Samples Summary', icon: '▦' });
+  if (['office_manager', 'warehouse_manager', 'manager', 'ceo'].includes(role)) items.push({ to: '/samples/walkthrough', label: 'Monday Walkthrough', icon: '◎' });
+  return { label: 'Samples', items };
+}
+
 const roleLabel = (role) => {
   if (role === 'ceo')            return 'CEO';
+  if (role === 'office_manager') return 'Office Manager';
+  if (role === 'warehouse_manager') return 'Warehouse Manager';
   if (role === 'client_manager') return 'Client Manager';
   if (role === 'manager')        return 'Manager';
   if (role === 'rep')            return 'Sales Rep';
@@ -183,13 +197,26 @@ export default function Layout() {
   const isManager       = currentUser?.role === 'manager';
   const isCeo           = currentUser?.role === 'ceo';
   const isClientManager = currentUser?.role === 'client_manager';
-  const navGroups = isCeo
-    ? [ceoGroup, ...baseNavGroups.slice(1)]
+  const isOfficeStaff   = ['office_manager', 'warehouse_manager'].includes(currentUser?.role);
+  const samples = samplesGroup(currentUser?.role);
+  const withSamples = (groups) => [...groups.slice(0, -1), samples, groups[groups.length - 1]];
+  const navGroups = isOfficeStaff
+    ? [samples, baseNavGroups[1]]
+    : isCeo
+    ? withSamples([ceoGroup, ...baseNavGroups.slice(1)])
     : isClientManager
-    ? [clientManagerGroup, ...baseNavGroups.slice(1)]
+    ? withSamples([clientManagerGroup, ...baseNavGroups.slice(1)])
     : isManager
-    ? [baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)]
-    : baseNavGroups;
+    ? withSamples([baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)])
+    : withSamples(baseNavGroups);
+
+  // Sample requests waiting for the office manager, shown next to Sample Orders.
+  const canApproveSamples = ['office_manager', 'manager', 'ceo'].includes(currentUser?.role);
+  const [samplesPending, setSamplesPending] = useState(0);
+  useEffect(() => {
+    if (!canApproveSamples) { setSamplesPending(0); return; }
+    api.getSampleOrders({ status: 'requested' }).then(o => setSamplesPending(o.length)).catch(() => {});
+  }, [location.pathname, canApproveSamples]);
 
   if (isMobile) {
     return (
@@ -382,6 +409,12 @@ export default function Layout() {
                           style={{ background: isActive ? '#1589EE' : 'rgba(155,195,230,0.4)' }}
                         />
                         {itemLabel}
+                        {to === '/samples/orders' && samplesPending > 0 && (
+                          <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-amber-400 text-gray-900"
+                            title={`${samplesPending} sample request${samplesPending === 1 ? '' : 's'} waiting`}>
+                            {samplesPending}
+                          </span>
+                        )}
                         {to === '/email-drafts' && recapsPending > 0 && (
                           <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-amber-400 text-gray-900"
                             title={`${recapsPending} waiting for approval`}>

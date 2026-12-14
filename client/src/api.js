@@ -178,6 +178,25 @@ export const api = {
   dismissRecap: (id) => request(`/recaps/${id}/dismiss`, { method: 'POST', body: {} }),
   updateUser: (id, data) => request(`/users/${id}`, { method: 'PATCH', body: data }),
 
+  // Samples: registry, baseline, log, orders to manufacturer reps, Monday walkthrough
+  getSampleItems: (params = {}) => request(`/samples/items?${new URLSearchParams(params)}`),
+  createSampleItem: (data) => request('/samples/items', { method: 'POST', body: data }),
+  updateSampleItem: (id, data) => request(`/samples/items/${id}`, { method: 'PATCH', body: data }),
+  adjustSampleItem: (id, data) => request(`/samples/items/${id}/adjust`, { method: 'POST', body: data }),
+  getSampleLog: (params = {}) => request(`/samples/log?${new URLSearchParams(params)}`),
+  getSampleOrders: (params = {}) => request(`/samples/orders?${new URLSearchParams(params)}`),
+  createSampleOrder: (data) => request('/samples/orders', { method: 'POST', body: data }),
+  updateSampleOrder: (id, data) => request(`/samples/orders/${id}`, { method: 'PUT', body: data }),
+  sendSampleOrder: (id, approverId) => request(`/samples/orders/${id}/send`, { method: 'POST', body: { approver_id: approverId } }),
+  receiveSampleOrder: (id, data) => request(`/samples/orders/${id}/receive`, { method: 'POST', body: data }),
+  cancelSampleOrder: (id, userId) => request(`/samples/orders/${id}/cancel`, { method: 'POST', body: { user_id: userId } }),
+  getSampleSummary: () => request('/samples/summary'),
+  getWalkthroughs: () => request('/samples/walkthroughs'),
+  getWalkthrough: (id) => request(`/samples/walkthroughs/${id}`),
+  uploadWalkthrough: (data) => request('/samples/walkthroughs', { method: 'POST', body: data }),
+  applyWalkthroughCounts: (id, data) => request(`/samples/walkthroughs/${id}/apply-counts`, { method: 'POST', body: data }),
+  draftWalkthroughReorders: (id, data) => request(`/samples/walkthroughs/${id}/draft-reorders`, { method: 'POST', body: data }),
+
   // AI utilities
   parseSalesLog: (data) => request('/ai/parse-sales-log', { method: 'POST', body: data }),
   parseDayRecap: (data) => request('/ai/parse-day-recap', { method: 'POST', body: data }),
