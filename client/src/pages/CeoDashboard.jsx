@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import TeamEmailModal from '../components/TeamEmailModal';
 import { DIVISION_DUMMY_DATA } from '../data/divisionDummyData';
+import { money, STAGE_STYLE } from './BusinessDevelopment';
 
 const YEARS = [2025, 2026, 2027];
 const QUARTERS = [
@@ -82,12 +83,85 @@ function KpiCard({ label, value, sub, icon, accent, onClick }) {
   );
 }
 
+// Business development's pipeline of manufacturers to sign. Open prospects are
+// today's snapshot; signed and lost follow the dashboard's year/quarter.
+function NewClientPipelineCard({ s, periodLabel }) {
+  const fmt = (n) => Number(n || 0).toLocaleString();
+  const o = s.open;
+  const total = s.by_stage.reduce((t, b) => t + b.annual_revenue, 0) || 1;
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="font-semibold text-gray-900">New Client Pipeline — Business Development</h2>
+          <p className="text-xs text-gray-500 mt-0.5">Manufacturers we're working to sign · open pipeline as of today · signed and lost for {periodLabel}</p>
+        </div>
+        <Link to="/business-development" className="text-sm font-semibold text-brand-700 hover:underline">Open pipeline →</Link>
+      </div>
+      <div className="p-5 space-y-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <KpiCard icon="🧭" label="Open prospects" value={fmt(o.count)} accent="blue"
+            sub={o.overdue_next_steps ? `${o.overdue_next_steps} overdue` : undefined} />
+          <KpiCard icon="🏭" label="Pipeline annual revenue" value={money(o.annual_revenue)} accent="teal" />
+          <KpiCard icon="💵" label="Weighted commission / yr" value={money(o.weighted_commission)} accent="green"
+            sub={`${money(o.est_commission)} if all sign`} />
+          <KpiCard icon="✍️" label="New clients signed" value={fmt(s.signed.count)} accent="orange"
+            sub={`${money(s.signed.annual_revenue)} revenue${s.win_rate != null ? ` · ${s.win_rate}% win` : ''}`} />
+        </div>
+        <div>
+          <div className="flex h-3 rounded-full overflow-hidden bg-gray-100">
+            {s.by_stage.filter(b => b.annual_revenue).map(b => (
+              <div key={b.stage} title={`${b.label}: ${money(b.annual_revenue)}`} style={{ width: `${100 * b.annual_revenue / total}%`, background: STAGE_STYLE[b.stage]?.bar }} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-gray-600">
+            {s.by_stage.map(b => (
+              <span key={b.stage} className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full" style={{ background: STAGE_STYLE[b.stage]?.bar }} />
+                {b.label} <span className="text-gray-400">{b.count} · {money(b.annual_revenue)}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-gray-500 border-b border-gray-100">
+                <th className="text-left py-2 font-medium">Largest open prospects</th>
+                <th className="text-left py-2 font-medium">Stage</th>
+                <th className="text-right py-2 font-medium">Annual revenue</th>
+                <th className="text-right py-2 font-medium">Commission / yr</th>
+                <th className="text-left py-2 pl-4 font-medium hidden md:table-cell">Next step</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.top_open.map(p => (
+                <tr key={p.id} className="border-b border-gray-50">
+                  <td className="py-2"><div className="font-medium text-gray-900">{p.company}</div><div className="text-xs text-gray-500">{p.category}</div></td>
+                  <td className="py-2"><span className={`badge ${STAGE_STYLE[p.stage]?.cls || ''}`}>{s.by_stage.find(b => b.stage === p.stage)?.label}</span> <span className="text-xs text-gray-400">{p.probability}%</span></td>
+                  <td className="py-2 text-right font-semibold">{money(p.annual_revenue)}</td>
+                  <td className="py-2 text-right text-gray-700">{money(p.est_commission)}</td>
+                  <td className={`py-2 pl-4 text-xs hidden md:table-cell ${p.next_step_overdue ? 'text-red-700 font-semibold' : 'text-gray-600'}`}>
+                    {p.next_step_date ? `${p.next_step_overdue ? 'Overdue · ' : ''}${new Date(p.next_step_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ` : ''}{p.next_step}
+                  </td>
+                </tr>
+              ))}
+              {!s.top_open.length && <tr><td colSpan={5} className="py-4 text-center text-gray-400">No open prospects.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CeoDashboard() {
   const { currentUser } = useUser();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [quarter, setQuarter] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [bizDev, setBizDev] = useState(null);   // new client pipeline summary
 
   // Team email modal
   const [showTeamEmail, setShowTeamEmail] = useState(false);
@@ -112,6 +186,7 @@ export default function CeoDashboard() {
     const params = { year };
     if (quarter) params.quarter = quarter;
     api.getCeoDashboard(params).then(setData).finally(() => setLoading(false));
+    api.getProspectSummary(params).then(setBizDev).catch(() => setBizDev(null));
   }, [year, quarter]);
 
   const openMfr = useCallback((m) => {
@@ -850,6 +925,9 @@ export default function CeoDashboard() {
                 );
               })()}
             </div>
+
+            {/* ── New Client Pipeline (business development) ───────────────── */}
+            {bizDev && <NewClientPipelineCard s={bizDev} periodLabel={periodLabel} />}
 
             {/* ── Division Performance Table ────────────────────────────────── */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">

@@ -35,6 +35,7 @@ import SampleOrders from './pages/SampleOrders';
 import SampleSummary from './pages/SampleSummary';
 import WarehouseCheck from './pages/WarehouseCheck';
 import Leads from './pages/Leads';
+import BusinessDevelopment from './pages/BusinessDevelopment';
 import { UserProvider, useUser } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -44,6 +45,7 @@ function HomeScreen() {
   // Office staff land on the sample room; the warehouse manager on the Monday walkthrough.
   if (currentUser?.role === 'office_manager') return <SampleRoom />;
   if (currentUser?.role === 'warehouse_manager') return <WarehouseCheck />;
+  if (currentUser?.role === 'business_developer') return <BusinessDevelopment />;
   return isMobile ? <MobileHome /> : <Dashboard />;
 }
 
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="contacts" element={<Contacts />} />
           <Route path="contacts/:id" element={<ContactDetail />} />
           <Route path="leads" element={<Leads />} />
+          <Route path="business-development" element={<BusinessDevelopment />} />
           <Route path="opportunities" element={<Opportunities />} />
           <Route path="opportunities/:id" element={<OpportunityDetail />} />
           <Route path="activities" element={<Activities />} />

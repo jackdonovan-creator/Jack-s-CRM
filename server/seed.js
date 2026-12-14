@@ -11,6 +11,7 @@ console.log("🌱 Seeding Jack's CRM...\n");
 db.exec(`
   DELETE FROM sample_log; DELETE FROM sample_order_lines; DELETE FROM sample_orders;
   DELETE FROM sample_walkthroughs; DELETE FROM sample_items;
+  DELETE FROM bd_prospects;
   DELETE FROM sales_targets; DELETE FROM users;
   DELETE FROM distributor_initiative_products;
   DELETE FROM distributor_initiatives;
@@ -1049,5 +1050,8 @@ console.log('');
 // Sales logs, calls, deals won and lost, initiatives, targets, trade shows,
 // campaigns, samples and recaps from January through today. See lib/demoYear.js.
 require('./lib/demoYear').seedDemoYear(db);
+
+// ── Business development: a business developer and a pipeline of manufacturers to sign ──
+require('./lib/bizdevSeed').seedBizDev(db);
 
 syncAnnualCasesFromSkus();

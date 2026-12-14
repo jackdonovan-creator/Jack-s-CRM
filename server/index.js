@@ -12,6 +12,7 @@ if (accountCount.count === 0) {
   require('./seed');
 }
 try { require('./lib/samplesSeed').seedSampleRoom(db); } catch (e) { console.error('sample room seed:', e.message); }
+try { require('./lib/bizdevSeed').seedBizDev(db); } catch (e) { console.error('business development seed:', e.message); }
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -50,6 +51,7 @@ app.use('/api/recaps', require('./routes/recaps'));
 app.use('/api/import', require('./routes/import'));
 app.use('/api/samples', require('./routes/samples'));
 app.use('/api/leads', require('./routes/leads'));
+app.use('/api/prospects', require('./routes/prospects'));
 
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));
