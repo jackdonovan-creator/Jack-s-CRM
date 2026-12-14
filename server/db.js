@@ -870,3 +870,9 @@ try {
   `).run();
   if (r.changes) console.log(`[migration] synced annual_cases from SKU lines on ${r.changes} opportunities`);
 } catch (e) { console.error('annual_cases sync:', e.message); }
+
+// ── Sample room (registry, baseline, orders, Monday walkthrough) ────────────
+// Also lets users be office_manager or warehouse_manager.
+try {
+  require('./lib/samples').ensureSchema(db);
+} catch (e) { console.error('sample room schema:', e.message); }

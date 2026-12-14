@@ -10,6 +10,8 @@ console.log("🌱 Seeding Jack's CRM...\n");
 
 // ── Wipe ──────────────────────────────────────────────────────────────────────
 db.exec(`
+  DELETE FROM sample_log; DELETE FROM sample_order_lines; DELETE FROM sample_orders;
+  DELETE FROM sample_walkthroughs; DELETE FROM sample_items;
   DELETE FROM sales_targets; DELETE FROM users;
   DELETE FROM distributor_initiative_products;
   DELETE FROM distributor_initiatives;
@@ -902,18 +904,20 @@ const userData = [
   ['Tanya Nguyen',     'rep',     'tanya.nguyen@jackscrm.com',     'Sales Representative'],
   ['Ryan Kowalski',    'rep',     'ryan.kowalski@jackscrm.com',    'Sales Representative'],
   ['Jack Donovan',     'rep',     'jack.donovan@gmail.com',         'Sales Representative'],
+  ['Maria Lopez',      'office_manager',    'maria.lopez@jackscrm.com',    'Office Manager'],
+  ['Dave Brennan',     'warehouse_manager', 'dave.brennan@jackscrm.com',   'Warehouse Manager'],
 ];
 const U = userData.map(([name, role, email, title]) => {
   insertUser.run(name, role, email, title);
   return db.prepare('SELECT last_insert_rowid() as id').get().id;
 });
-const reps = U.slice(2); // exclude Bill (index 0) and Bob (index 1)
+const reps = U.slice(2, 15); // exclude Bill (index 0) and Bob (index 1), and the office staff at the end
 console.log(`✓ ${U.length} users (1 ceo + 1 client_manager + 1 manager + 10 reps)`);
 
 // Assign manager + reps to Chicago Division
 const chicagoDivision = db.prepare("SELECT id FROM divisions WHERE name = 'Chicago Division' LIMIT 1").get();
 if (chicagoDivision) {
-  db.prepare("UPDATE users SET division_id = ? WHERE role IN ('rep','manager')").run(chicagoDivision.id);
+  db.prepare("UPDATE users SET division_id = ? WHERE role IN ('rep','manager','office_manager','warehouse_manager')").run(chicagoDivision.id);
 }
 
 // ── Sales Targets (reps × manufacturers × 4 quarters) ─────────────────────────

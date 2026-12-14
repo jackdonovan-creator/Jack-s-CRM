@@ -30,11 +30,19 @@ import ClientManagerReports from './pages/ClientManagerReports';
 import CalendarPage from './pages/CalendarPage';
 import ImportAccounts from './pages/ImportAccounts';
 import Recaps from './pages/Recaps';
-import { UserProvider } from './context/UserContext';
+import SampleRoom from './pages/SampleRoom';
+import SampleOrders from './pages/SampleOrders';
+import SampleSummary from './pages/SampleSummary';
+import WarehouseCheck from './pages/WarehouseCheck';
+import { UserProvider, useUser } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
 function HomeScreen() {
   const isMobile = useIsMobile();
+  const { currentUser } = useUser();
+  // Office staff land on the sample room; the warehouse manager on the Monday walkthrough.
+  if (currentUser?.role === 'office_manager') return <SampleRoom />;
+  if (currentUser?.role === 'warehouse_manager') return <WarehouseCheck />;
   return isMobile ? <MobileHome /> : <Dashboard />;
 }
 
@@ -73,6 +81,10 @@ export default function App() {
           <Route path="client-manager-targets"   element={<ClientManagerTargets />} />
           <Route path="client-manager-reports"   element={<ClientManagerReports />} />
           <Route path="import-accounts" element={<ImportAccounts />} />
+          <Route path="samples" element={<SampleRoom />} />
+          <Route path="samples/orders" element={<SampleOrders />} />
+          <Route path="samples/summary" element={<SampleSummary />} />
+          <Route path="samples/walkthrough" element={<WarehouseCheck />} />
         </Route>
       </Routes>
     </UserProvider>

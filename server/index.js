@@ -11,11 +11,14 @@ if (accountCount.count === 0) {
   console.log('Empty database detected — running seed...');
   require('./seed');
 }
+try { require('./lib/samplesSeed').seedSampleRoom(db); } catch (e) { console.error('sample room seed:', e.message); }
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
+// Walkthrough uploads carry still frames from the warehouse video.
+app.use('/api/samples/walkthroughs', express.json({ limit: '40mb' }));
 app.use(express.json());
 
 // Routes
@@ -45,6 +48,7 @@ app.use('/api/inbound-email', require('./routes/inbound-email'));
 app.use('/api/inbound-sms', require('./routes/inbound-sms'));
 app.use('/api/recaps', require('./routes/recaps'));
 app.use('/api/import', require('./routes/import'));
+app.use('/api/samples', require('./routes/samples'));
 
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));
