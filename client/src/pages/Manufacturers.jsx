@@ -28,7 +28,7 @@ export default function Manufacturers() {
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Manufacturers</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Manufacturers</h1>
         <p className="text-sm text-gray-500 mt-1">The product lines we represent</p>
       </div>
 

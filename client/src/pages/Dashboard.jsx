@@ -45,16 +45,16 @@ function MiniBar({ actual, goal }) {
 
 function SummaryCard({ label, value, sub, icon, accent, rank }) {
   const accents = {
-    amber: 'border-l-amber-400 bg-amber-50',
-    blue: 'border-l-blue-400 bg-blue-50',
-    green: 'border-l-green-400 bg-green-50',
-    purple: 'border-l-purple-400 bg-purple-50',
-    orange: 'border-l-orange-400 bg-orange-50',
+    amber: 'bg-amber-50 ring-amber-200/70',
+    blue: 'bg-brand-50 ring-brand-200/70',
+    green: 'bg-emerald-50 ring-emerald-200/70',
+    purple: 'bg-violet-50 ring-violet-200/70',
+    orange: 'bg-orange-50 ring-orange-200/70',
   };
   return (
-    <div className={`rounded-xl border-l-4 p-4 shadow-sm ${accents[accent] || accents.blue}`}>
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-lg">{icon}</span>
+    <div className="rounded-xl bg-white border border-gray-200 p-5 transition-colors hover:border-brand-300">
+      <div className="flex items-center justify-between mb-3">
+        <span className={`w-9 h-9 rounded-lg ring-1 flex items-center justify-center text-base ${accents[accent] || accents.blue}`}>{icon}</span>
         <div className="flex items-center gap-1.5">
           {rank && (
             <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full">
@@ -64,8 +64,8 @@ function SummaryCard({ label, value, sub, icon, accent, rank }) {
           {sub && <span className="text-xs text-gray-500">{sub}</span>}
         </div>
       </div>
-      <div className="text-2xl font-bold text-gray-900">{value}</div>
-      <div className="text-xs text-gray-600 mt-0.5">{label}</div>
+      <div className="font-display text-4xl leading-10 font-semibold tracking-tight text-gray-900 tabular-nums">{value}</div>
+      <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-gray-500 mt-1.5">{label}</div>
     </div>
   );
 }
@@ -97,7 +97,7 @@ export default function Dashboard() {
       {/* ── Header + Period Selector ─────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Dashboard</h1>
           <p className="text-gray-500 text-sm">{periodLabel}</p>
         </div>
         <div className="flex items-center gap-2">

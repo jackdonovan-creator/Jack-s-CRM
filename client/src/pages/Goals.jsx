@@ -125,7 +125,7 @@ export default function Goals() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Goals & Actuals</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Goals & Actuals</h1>
           <p className="text-sm text-gray-500 mt-1">Track activity targets vs real performance</p>
         </div>
       </div>

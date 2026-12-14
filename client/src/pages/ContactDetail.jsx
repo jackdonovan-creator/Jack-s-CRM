@@ -54,7 +54,7 @@ export default function ContactDetail() {
               {contact.first_name?.[0]}{contact.last_name?.[0]}
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
                 {contact.first_name} {contact.last_name}
                 {contact.is_primary ? (
                   <span className="ml-2 text-xs bg-brand-100 text-brand-700 px-2 py-0.5 rounded font-normal">Primary</span>

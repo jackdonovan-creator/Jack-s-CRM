@@ -14,11 +14,11 @@ export default function SampleSummary() {
     <div className="p-6 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Samples summary</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Samples summary</h1>
           <p className="text-sm text-gray-500">What's in house, what's on the way, and what's below the baseline we always keep.</p>
         </div>
         <div className="text-sm text-gray-600">
-          Last warehouse walkthrough: {lw ? <Link to="/samples/walkthrough" className="text-[#0176D3] hover:underline">{when(lw.created_at)} by {lw.user_name}</Link> : <span className="text-amber-700 font-semibold">none yet</span>}
+          Last warehouse walkthrough: {lw ? <Link to="/samples/walkthrough" className="text-[#3B8060] hover:underline">{when(lw.created_at)} by {lw.user_name}</Link> : <span className="text-amber-700 font-semibold">none yet</span>}
         </div>
       </div>
 

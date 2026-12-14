@@ -246,7 +246,7 @@ export default function AccountDetail() {
       <div className="card p-5 mb-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">{account.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{account.name}</h1>
             <div className="flex gap-2 mt-2">
               <AccountTypeBadge type={account.type} />
               <AccountStatusBadge status={account.status} />

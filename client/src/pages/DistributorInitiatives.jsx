@@ -623,7 +623,7 @@ export default function DistributorInitiatives() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Distributor Initiatives</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Distributor Initiatives</h1>
           <p className="text-sm text-gray-500 mt-1">Line reviews &amp; product presentations to distributors</p>
         </div>
         <button

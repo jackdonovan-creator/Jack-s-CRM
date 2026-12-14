@@ -3,86 +3,117 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
   body {
-    @apply bg-[#F3F2F2] text-[#3E3E3C];
-    font-family: 'Salesforce Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    @apply bg-canvas text-gray-800 font-sans;
+    font-feature-settings: 'cv11', 'ss01', 'tnum' 0;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.011em;
+  }
+  /* Display face for page and section titles. */
+  h1, h2 {
+    @apply font-display;
+  }
+  /* Page titles get a sage "highlighter" stroke under the text. */
+  h1 {
+    letter-spacing: -0.025em;
+    font-weight: 700 !important;
+    width: fit-content;
+    background-image: linear-gradient(transparent 78%, theme('colors.brand.200') 78%, theme('colors.brand.200') 94%, transparent 94%);
+    background-repeat: no-repeat;
+  }
+  /* Small all-caps labels read as technical "blueprint" annotations. */
+  .uppercase.tracking-wider, .uppercase.tracking-wide, .uppercase.tracking-widest, thead th {
+    @apply font-mono;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+  }
+  /* Tables: quieter headers, roomier rows, tabular numbers. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    @apply text-[10.5px] font-medium uppercase text-gray-500;
+  }
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
+  }
+  :focus-visible {
+    outline: 2px solid theme('colors.brand.400');
+    outline-offset: 2px;
+  }
+  input[type='checkbox'], input[type='radio'] {
+    accent-color: theme('colors.brand.600');
+  }
+  select {
+    @apply rounded-lg;
   }
 }
 
 @layer components {
-  /* Buttons — Salesforce Lightning style */
+  /* Buttons */
   .btn {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded font-medium text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed border;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed border active:scale-[0.98];
   }
   .btn-primary {
-    @apply btn text-white border-transparent;
-    background: #0176D3;
-    &:hover { background: #0B5CAB; }
-    &:focus { ring-color: #0176D3; }
+    @apply btn text-white border-transparent bg-brand-600 hover:bg-brand-700 shadow-sm;
   }
   .btn-secondary {
-    @apply btn bg-white text-[#0176D3] border-[#DDDBDA] hover:bg-[#F3F2F2];
-    &:focus { ring-color: #0176D3; }
+    @apply btn bg-white text-brand-700 border-gray-200 hover:bg-brand-50 hover:border-brand-200 shadow-sm;
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white border-transparent hover:bg-red-700 focus:ring-red-500;
+    @apply btn bg-red-600 text-white border-transparent hover:bg-red-700 focus-visible:ring-red-500 shadow-sm;
   }
   .btn-neutral {
-    @apply btn bg-white text-[#3E3E3C] border-[#DDDBDA] hover:bg-[#F3F2F2] focus:ring-brand-500;
+    @apply btn bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm;
   }
 
-  /* Card — Salesforce-style white card with border */
+  /* Card */
   .card {
-    @apply bg-white border rounded shadow-sm;
-    border-color: #DDDBDA;
+    @apply bg-white border border-gray-200 rounded-xl;
   }
 
-  /* Form inputs — clean Lightning style */
+  /* Form inputs */
   .input {
-    @apply w-full rounded border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:border-[#0176D3];
-    border-color: #DDDBDA;
-    color: #3E3E3C;
-    &:focus { ring-color: #0176D3; }
+    @apply w-full rounded-lg border border-gray-200 px-3 py-2 text-sm bg-white text-gray-800 placeholder:text-gray-400 shadow-sm transition-colors focus:outline-none focus:ring-4 focus:ring-brand-100 focus:border-brand-500;
   }
   .label {
-    @apply block text-xs font-semibold mb-1 uppercase tracking-wide;
-    color: #706E6B;
+    @apply block font-mono text-[11px] font-medium uppercase tracking-[0.08em] mb-1.5 text-gray-500;
   }
 
   /* Badge — pill shape */
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium;
   }
 
   /* Table row */
   .table-row {
-    @apply border-b hover:bg-[#EFF5FB] transition-colors cursor-pointer;
-    border-color: #DDDBDA;
+    @apply border-b border-gray-100 hover:bg-brand-50/60 transition-colors cursor-pointer;
   }
 
-  /* Section header — Salesforce record header bar */
+  /* Section header */
   .section-header {
-    @apply flex items-center justify-between px-4 py-3 border-b;
-    border-color: #DDDBDA;
+    @apply flex items-center justify-between px-5 py-3.5 border-b border-gray-100;
   }
   .section-title {
-    @apply text-sm font-semibold;
-    color: #3E3E3C;
+    @apply font-display text-base font-semibold tracking-tight text-gray-900;
   }
 
-  /* Page header — Lightning page header */
+  /* Page header */
   .page-header {
-    @apply bg-white border-b px-6 py-4;
-    border-color: #DDDBDA;
+    @apply bg-white border-b border-gray-200 px-6 py-5;
   }
 
   /* Detail field label/value pair */
   .field-label {
-    @apply text-xs font-semibold uppercase tracking-wide mb-0.5;
-    color: #706E6B;
+    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] mb-0.5 text-gray-500;
   }
   .field-value {
-    @apply text-sm;
-    color: #3E3E3C;
+    @apply text-sm text-gray-800;
   }
 }

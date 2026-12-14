@@ -125,7 +125,7 @@ export default function WarehouseCheck() {
     <div className="p-6 space-y-5 max-w-5xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Monday warehouse walkthrough</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Monday warehouse walkthrough</h1>
           <p className="text-sm text-gray-500 max-w-2xl">
             Every Monday, film a slow walk past the freezer, fridge and warehouse shelves: open each door, pause on labels, one to three minutes is plenty.
             Claude compares what it sees with the baseline and lists what's missing so you can reorder it.
@@ -142,7 +142,7 @@ export default function WarehouseCheck() {
 
       {stage && (
         <div className="card px-4 py-3 flex items-center gap-3 text-sm text-gray-700">
-          <span className="w-4 h-4 rounded-full border-2 border-[#0176D3] border-t-transparent animate-spin" />{stage}
+          <span className="w-4 h-4 rounded-full border-2 border-[#3B8060] border-t-transparent animate-spin" />{stage}
         </div>
       )}
       {error && <div className="card px-4 py-3 text-sm bg-red-50 border-red-200 text-red-700">{error}</div>}

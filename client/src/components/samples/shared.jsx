@@ -31,7 +31,7 @@ export function Pill({ cls, children }) {
 }
 
 export function Stat({ label, value, sub, tone }) {
-  const color = { red: '#BA0517', amber: '#A96404', green: '#2E844A', blue: '#0176D3' }[tone] || '#032D60';
+  const color = { red: '#BA0517', amber: '#A96404', green: '#2E844A', blue: '#3B8060' }[tone] || '#161918';
   return (
     <div className="card px-4 py-3">
       <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</div>

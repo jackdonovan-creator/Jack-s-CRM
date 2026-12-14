@@ -150,7 +150,7 @@ export default function ManagerDashboard() {
       {/* ── Header ──────────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Team Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Team Dashboard</h1>
           <p className="text-gray-500 text-sm">
             All reps combined — {loading ? '…' : periodLabel}
           </p>

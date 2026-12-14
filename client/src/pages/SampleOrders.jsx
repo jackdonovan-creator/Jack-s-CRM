@@ -72,7 +72,7 @@ function RequestForm({ onCreated }) {
       </div>
 
       {mfrId && (
-        <div className="border rounded" style={{ borderColor: '#DDDBDA' }}>
+        <div className="border rounded" style={{ borderColor: '#E6E8E6' }}>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-gray-500 border-b border-gray-100">
@@ -94,7 +94,7 @@ function RequestForm({ onCreated }) {
                       {it ? `${plural(it.qty_on_hand, it.unit)} in the ${locationLabel(it.location).label.toLowerCase()}${it.on_order ? `, ${it.on_order} coming` : ''}` : 'Not kept'}
                     </td>
                     <td className="px-3 py-1.5 text-right">
-                      <input type="number" min="0" className="w-20 rounded border px-2 py-1 text-right" style={{ borderColor: '#DDDBDA' }}
+                      <input type="number" min="0" className="w-20 rounded border px-2 py-1 text-right" style={{ borderColor: '#E6E8E6' }}
                         aria-label={`Quantity of ${p.name}`}
                         value={qty[p.id] || ''} onChange={e => setQty(q => ({ ...q, [p.id]: e.target.value }))} />
                     </td>
@@ -185,7 +185,7 @@ function ConsolidatedCard({ order: initial, onSent }) {
               </td>
               <td className="px-4 py-2 text-right">
                 <input type="number" min="0" aria-label={`Standing order for ${l.name}`}
-                  className="w-16 rounded border px-2 py-1 text-right" style={{ borderColor: '#DDDBDA' }}
+                  className="w-16 rounded border px-2 py-1 text-right" style={{ borderColor: '#E6E8E6' }}
                   value={standing[l.key]} onChange={e => setStanding(s => ({ ...s, [l.key]: e.target.value }))} />
               </td>
               <td className="px-4 py-2 text-xs text-gray-600">
@@ -239,7 +239,7 @@ function ReceiveModal({ order, onClose, onDone }) {
         {order.lines.map(l => (
           <div key={l.id} className="flex items-center justify-between gap-3">
             <span className="text-sm text-gray-900">{l.name} <span className="text-gray-400">(ordered {l.qty})</span></span>
-            <input type="number" min="0" className="w-20 rounded border px-2 py-1 text-right" style={{ borderColor: '#DDDBDA' }}
+            <input type="number" min="0" className="w-20 rounded border px-2 py-1 text-right" style={{ borderColor: '#E6E8E6' }}
               value={got[l.id]} onChange={e => setGot(g => ({ ...g, [l.id]: e.target.value }))} />
           </div>
         ))}
@@ -320,7 +320,7 @@ export default function SampleOrders() {
   return (
     <div className="p-6 space-y-5 max-w-5xl">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Sample orders</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Sample orders</h1>
         <p className="text-sm text-gray-500">Account managers request samples here. The office manager combines every request with the standing order and sends one order to each manufacturer's rep.</p>
       </div>
 

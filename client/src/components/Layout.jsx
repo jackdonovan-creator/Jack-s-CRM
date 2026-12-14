@@ -104,7 +104,7 @@ const roleInitials = (name) => {
 };
 
 const AVATAR_COLORS = [
-  '#0176D3', '#059669', '#7C3AED', '#D97706',
+  '#3B8060', '#059669', '#7C3AED', '#D97706',
   '#B91C1C', '#0891B2', '#BE185D', '#65A30D',
   '#9333EA', '#0369A1', '#B45309', '#166534',
 ];
@@ -225,27 +225,27 @@ export default function Layout() {
 
   if (isMobile) {
     return (
-      <div className="flex flex-col h-screen bg-[#F3F2F2]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="flex flex-col h-screen bg-canvas" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {/* Mobile top bar */}
-        <header className="flex-shrink-0 flex items-center justify-between px-4 py-3 bg-[#032D60]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+        <header className="flex-shrink-0 flex items-center justify-between px-4 py-2.5 bg-white border-b border-gray-200" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded flex items-center justify-center text-sm" style={{ background: '#0176D3' }}>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm bg-gray-900 shadow-sm">
               🍽️
             </div>
-            <span className="text-white text-sm font-bold">Jack's CRM</span>
+            <span className="font-display text-gray-900 text-lg font-bold tracking-tight">Jack's CRM</span>
           </div>
           {/* User switcher */}
           <div className="relative" ref={switcherRef}>
             <button
               onClick={() => setSwitcherOpen(o => !o)}
-              className="flex items-center gap-2 px-2 py-1 rounded-full hover:bg-white/10 transition-colors"
+              className="flex items-center gap-2 px-2 py-1 rounded-full hover:bg-gray-100 transition-colors"
             >
               <UserAvatar user={currentUser} size="sm" />
-              <span className="text-xs text-blue-200 max-w-[80px] truncate">{currentUser?.name?.split(' ')[0]}</span>
+              <span className="text-xs font-medium text-gray-700 max-w-[80px] truncate">{currentUser?.name?.split(' ')[0]}</span>
             </button>
             {switcherOpen && (
-              <div className="absolute right-0 top-full mt-1 w-52 rounded shadow-2xl overflow-hidden z-50 border border-white/10" style={{ background: '#022049' }}>
-                <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b border-white/10" style={{ color: '#5BA3D9' }}>
+              <div className="absolute right-0 top-full mt-1 w-52 rounded-xl shadow-2xl overflow-hidden z-50 ring-1 ring-black/5 bg-white">
+                <div className="px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] border-b border-gray-100 text-brand-600">
                   Switch User
                 </div>
                 <div className="max-h-64 overflow-y-auto">
@@ -253,15 +253,15 @@ export default function Layout() {
                     <button
                       key={u.id}
                       onClick={() => { switchUser(u); setSwitcherOpen(false); }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-white/10 ${u.id === currentUser?.id ? 'bg-white/10' : ''}`}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-gray-50 ${u.id === currentUser?.id ? 'bg-brand-50' : ''}`}
                     >
                       <UserAvatar user={u} size="sm" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-medium text-white truncate">{u.name}</div>
-                        <div className="text-xs opacity-60" style={{ color: '#9DC8F0' }}>{roleLabel(u.role)}</div>
+                        <div className="text-xs font-medium text-gray-900 truncate">{u.name}</div>
+                        <div className="text-xs text-gray-500">{roleLabel(u.role)}</div>
                       </div>
                       {u.id === currentUser?.id && (
-                        <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#1589EE' }} fill="currentColor" viewBox="0 0 20 20">
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#3B8060' }} fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                         </svg>
                       )}
@@ -279,7 +279,7 @@ export default function Layout() {
         </main>
 
         {/* Mobile bottom tab bar */}
-        <nav className="flex-shrink-0 bg-white border-t flex items-stretch" style={{ borderColor: '#DDDBDA', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <nav className="flex-shrink-0 bg-white/95 backdrop-blur border-t border-gray-200 flex items-stretch px-2" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           {MOBILE_TABS.map(({ to, end, icon, label }) => {
             const isActive = end ? location.pathname === to : location.pathname.startsWith(to);
             return (
@@ -287,10 +287,9 @@ export default function Layout() {
                 key={to}
                 to={to}
                 end={end}
-                className="flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-semibold transition-colors"
-                style={{ color: isActive ? '#0176D3' : '#706E6B' }}
+                className={`flex-1 flex flex-col items-center justify-center pt-2 pb-1.5 gap-1 text-[11px] font-semibold transition-colors ${isActive ? 'text-brand-700' : 'text-gray-500'}`}
               >
-                <span style={{ color: isActive ? '#0176D3' : '#706E6B' }}>{icon}</span>
+                <span className={`flex items-center justify-center w-14 h-8 rounded-full transition-colors ${isActive ? 'bg-brand-100 text-brand-700' : 'text-gray-500'}`}>{icon}</span>
                 {label}
               </NavLink>
             );
@@ -301,20 +300,20 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F3F2F2]">
+    <div className="flex h-screen overflow-hidden bg-canvas">
       {/* Salesforce-style sidebar — dark navy */}
-      <aside className="w-60 flex-shrink-0 flex flex-col overflow-hidden" style={{ background: '#032D60' }}>
+      <aside className="w-64 flex-shrink-0 flex flex-col overflow-hidden bg-white border-r border-gray-200">
 
         {/* App header */}
-        <div className="px-4 py-4 border-b border-white/10">
-          <div className="flex items-center gap-2.5 mb-3">
+        <div className="px-3 pt-5 pb-3">
+          <div className="flex items-center gap-3 px-2 mb-4">
             {/* App launcher icon */}
-            <div className="w-8 h-8 rounded flex items-center justify-center text-base" style={{ background: '#0176D3' }}>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base bg-gray-900 shadow-sm">
               🍽️
             </div>
             <div>
-              <div className="text-white text-sm font-bold leading-tight">Jack's CRM</div>
-              <div className="text-blue-300 text-xs leading-tight opacity-80">Foodservice Sales</div>
+              <div className="font-display text-gray-900 text-lg font-bold tracking-tight leading-tight">Jack's CRM</div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-gray-500 leading-tight mt-0.5">Foodservice Sales</div>
             </div>
           </div>
 
@@ -322,21 +321,21 @@ export default function Layout() {
           <div className="relative" ref={switcherRef}>
             <button
               onClick={() => setSwitcherOpen(o => !o)}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-left transition-colors hover:bg-white/10"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors bg-gray-50 ring-1 ring-gray-200 hover:bg-gray-100"
             >
               <UserAvatar user={currentUser} size="md" />
               <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-white truncate">{currentUser?.name ?? '…'}</div>
-                <div className="text-xs text-blue-300 opacity-80">{roleLabel(currentUser?.role)}</div>
+                <div className="text-xs font-semibold text-gray-900 truncate">{currentUser?.name ?? '…'}</div>
+                <div className="text-xs text-gray-500">{roleLabel(currentUser?.role)}</div>
               </div>
-              <svg className="w-3 h-3 text-blue-300 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+              <svg className="w-3 h-3 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
               </svg>
             </button>
 
             {switcherOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1 rounded shadow-2xl overflow-hidden z-50 border border-white/10" style={{ background: '#022049' }}>
-                <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider border-b border-white/10" style={{ color: '#5BA3D9' }}>
+              <div className="absolute top-full left-0 right-0 mt-1 rounded-xl shadow-2xl overflow-hidden z-50 ring-1 ring-black/5 bg-white">
+                <div className="px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] border-b border-gray-100 text-brand-600">
                   Switch User
                 </div>
                 <div className="max-h-64 overflow-y-auto">
@@ -344,17 +343,17 @@ export default function Layout() {
                     <button
                       key={u.id}
                       onClick={() => { switchUser(u); setSwitcherOpen(false); }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-white/10 ${
-                        u.id === currentUser?.id ? 'bg-white/10' : ''
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-gray-50 ${
+                        u.id === currentUser?.id ? 'bg-brand-50' : ''
                       }`}
                     >
                       <UserAvatar user={u} size="sm" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-medium text-white truncate">{u.name}</div>
-                        <div className="text-xs opacity-60" style={{ color: '#9DC8F0' }}>{roleLabel(u.role)}</div>
+                        <div className="text-xs font-medium text-gray-900 truncate">{u.name}</div>
+                        <div className="text-xs text-gray-500">{roleLabel(u.role)}</div>
                       </div>
                       {u.id === currentUser?.id && (
-                        <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#1589EE' }} fill="currentColor" viewBox="0 0 20 20">
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#3B8060' }} fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                         </svg>
                       )}
@@ -367,16 +366,15 @@ export default function Layout() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-2">
+        <nav className="flex-1 overflow-y-auto pb-3">
           {visibleNavGroups.map(({ label, items, collapsible }) => {
             const isCollapsed = collapsible && collapsedGroups[label];
             return (
-            <div key={label} className="mb-1">
+            <div key={label} className="mb-0.5">
               {collapsible ? (
                 <button
                   onClick={() => setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }))}
-                  className="w-full flex items-center justify-between px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider hover:opacity-80 transition-opacity"
-                  style={{ color: '#5BA3D9' }}
+                  className="w-full flex items-center justify-between px-5 pt-4 pb-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <span>{label}</span>
                   <svg
@@ -388,7 +386,7 @@ export default function Layout() {
                   </svg>
                 </button>
               ) : (
-                <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider" style={{ color: '#5BA3D9' }}>
+                <p className="px-5 pt-4 pb-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-gray-400">
                   {label}
                 </p>
               )}
@@ -399,19 +397,17 @@ export default function Layout() {
                     to={to}
                     end={end}
                     className={({ isActive }) =>
-                      `flex items-center gap-2.5 pl-4 pr-3 py-2 text-sm font-medium transition-all relative ${
+                      `mx-3 flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-sm font-medium transition-colors relative ${
                         isActive
-                          ? 'text-white bg-white/15 border-r-2'
-                          : 'text-blue-200 hover:bg-white/10 hover:text-white'
+                          ? 'text-brand-800 bg-brand-50 ring-1 ring-brand-200'
+                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                       }`
                     }
-                    style={({ isActive }) => isActive ? { borderRightColor: '#1589EE' } : {}}
                   >
                     {({ isActive }) => (
                       <>
                         <span
-                          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                          style={{ background: isActive ? '#1589EE' : 'rgba(155,195,230,0.4)' }}
+                          className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors ${isActive ? 'bg-brand-500' : 'bg-gray-300'}`}
                         />
                         {itemLabel}
                         {to === '/samples/orders' && samplesPending > 0 && (
@@ -436,7 +432,7 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="px-4 py-2.5 border-t border-white/10 text-xs" style={{ color: '#5BA3D9' }}>
+        <div className="px-5 py-3 border-t border-gray-100 font-mono text-[10px] tracking-wider text-gray-400">
           v2.1.0
         </div>
       </aside>
@@ -444,10 +440,10 @@ export default function Layout() {
       {/* Main content area */}
       <main className="flex-1 overflow-auto flex flex-col min-w-0">
         {/* Salesforce-style top bar */}
-        <header className="sticky top-0 z-20 bg-white border-b flex items-center justify-between px-6 py-0" style={{ borderColor: '#DDDBDA', minHeight: '52px' }}>
+        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 py-0" style={{ minHeight: '60px' }}>
           {/* Left: global search placeholder */}
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-[#F3F2F2] border rounded px-3 py-1.5 w-64" style={{ borderColor: '#DDDBDA' }}>
+            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 w-80">
               <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -460,8 +456,7 @@ export default function Layout() {
             {recapInbox.length > 0 && (
               <Link
                 to="/recaps"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border transition-colors hover:bg-[#EFF5FB]"
-                style={{ color: '#032D60', borderColor: '#DDDBDA' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-gray-200 bg-white text-gray-800 transition-colors hover:bg-brand-50"
                 title="Recaps waiting for review"
               >
                 <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px]">{recapInbox.length}</span>
@@ -472,10 +467,7 @@ export default function Layout() {
             {/* Recap My Day: the main way to log activity */}
             <button
               onClick={() => setRecapOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded text-sm font-semibold text-white transition-colors shadow-sm"
-              style={{ background: '#0176D3' }}
-              onMouseOver={e => e.currentTarget.style.background = '#0B5CAB'}
-              onMouseOut={e => e.currentTarget.style.background = '#0176D3'}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors bg-brand-600 hover:bg-brand-700 shadow-sm"
             >
               <span>🎙️</span>
               Recap My Day
@@ -485,8 +477,7 @@ export default function Layout() {
             <div className="relative">
               <button
                 onClick={() => setActivityOpen(o => !o)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-sm font-medium border transition-colors hover:bg-[#F3F2F2]"
-                style={{ color: '#3E3E3C', borderColor: '#DDDBDA' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-gray-200 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
               >
                 Log one call
                 <svg className="w-3 h-3 opacity-70" fill="currentColor" viewBox="0 0 20 20">
@@ -494,16 +485,13 @@ export default function Layout() {
                 </svg>
               </button>
               {activityOpen && (
-                <div className="absolute right-0 top-full mt-1 w-60 bg-white rounded shadow-xl overflow-hidden z-50 border" style={{ borderColor: '#DDDBDA' }}>
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-lg overflow-hidden z-50 ring-1 ring-black/5 p-1">
                   {ACTIVITY_TYPES.map(({ to, icon, label }) => (
                     <Link
                       key={to}
                       to={to}
                       onClick={() => setActivityOpen(false)}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm transition-colors border-b last:border-0"
-                      style={{ color: '#3E3E3C', borderColor: '#F3F2F2' }}
-                      onMouseOver={e => e.currentTarget.style.background = '#EFF5FB'}
-                      onMouseOut={e => e.currentTarget.style.background = ''}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 transition-colors hover:bg-brand-50 hover:text-brand-800"
                     >
                       <span className="text-base">{icon}</span>
                       {label}

@@ -11,7 +11,7 @@ const LOG_ACTIONS = [
     icon: '🍽️',
     label: 'Operator Call',
     desc: 'Restaurant, hotel, school, or food service operator',
-    color: '#0176D3',
+    color: '#3B8060',
   },
   {
     to: '/sales-logs/new?type=distributor_call',
@@ -90,7 +90,7 @@ export default function MobileHome() {
   const firstName = currentUser?.name?.split(' ')[0] ?? 'there';
 
   return (
-    <div className="flex flex-col min-h-full bg-[#F3F2F2]">
+    <div className="flex flex-col min-h-full bg-[#F4F5F4]">
       {recapModal && (
         <DayRecapModal
           initialItem={recapModal.item}
@@ -102,28 +102,28 @@ export default function MobileHome() {
 
       {/* Greeting */}
       <div className="px-4 pt-5 pb-3">
-        <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Hey, {firstName}</p>
-        <h1 className="text-xl font-bold text-[#032D60] mt-0.5">How did today go?</h1>
+        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-brand-600">Hey, {firstName}</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900 mt-0.5">How did today go?</h1>
       </div>
 
       {/* Recap My Day: the main way to log */}
       <div className="px-4 mb-4">
-        <div className="bg-[#032D60] text-white rounded-2xl px-4 py-5 flex flex-col items-center text-center">
+        <div className="relative overflow-hidden bg-brand-500 text-white rounded-2xl px-4 py-6 flex flex-col items-center text-center shadow-sm">
           <button
             onClick={() => setRecapModal({ item: null, autoVoice: true })}
             aria-label="Recap my day by voice"
-            className="w-20 h-20 rounded-full bg-[#0176D3] flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+            className="relative w-20 h-20 rounded-full bg-white text-brand-700 flex items-center justify-center shadow-xl ring-8 ring-white/15 active:scale-95 transition-transform"
           >
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-9 h-9">
               <path d="M7 4a3 3 0 016 0v6a3 3 0 11-6 0V4z" />
               <path d="M5.5 9.643a.75.75 0 00-1.5 0V10c0 3.06 2.29 5.585 5.25 5.954V17.5h-1.5a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5H10.5v-1.546A6.001 6.001 0 0016 10v-.357a.75.75 0 00-1.5 0V10a4.5 4.5 0 01-9 0v-.357z" />
             </svg>
           </button>
-          <p className="text-base font-bold mt-3">Recap My Day</p>
-          <p className="text-xs text-blue-200 mt-0.5">Tap and talk through every stop. AI logs each call for you to check.</p>
-          <div className="flex gap-4 mt-3 text-xs">
-            <button onClick={() => setRecapModal({ item: null, autoVoice: false })} className="text-blue-100 underline underline-offset-2">Type instead</button>
-            <Link to="/recaps" className="text-blue-100 underline underline-offset-2">Email or text a recap</Link>
+          <p className="relative font-display text-2xl font-semibold tracking-tight mt-4">Recap My Day</p>
+          <p className="relative text-[13px] text-white/85 mt-1 max-w-xs">Tap and talk through every stop. AI logs each call for you to check.</p>
+          <div className="relative flex gap-2 mt-4 text-xs">
+            <button onClick={() => setRecapModal({ item: null, autoVoice: false })} className="px-3 py-1.5 rounded-full bg-white/15 ring-1 ring-white/25 font-semibold text-white active:bg-white/25">Type instead</button>
+            <Link to="/recaps" className="px-3 py-1.5 rounded-full bg-white/15 ring-1 ring-white/25 font-semibold text-white active:bg-white/25">Email or text a recap</Link>
           </div>
         </div>
       </div>
@@ -140,12 +140,11 @@ export default function MobileHome() {
       {currentUser?.role === 'rep' && <div className="px-4 mb-4">
         <Link
           to="/leads?generate=1"
-          className="flex items-center gap-3 bg-white rounded-xl px-4 py-3 shadow-sm active:opacity-80"
-          style={{ borderLeft: '4px solid #7C3AED' }}
+          className="flex items-center gap-3 bg-white rounded-xl px-4 py-3 border border-gray-200 active:bg-gray-50"
         >
-          <span className="text-xl">✦</span>
+          <span className="w-10 h-10 rounded-lg bg-violet-50 ring-1 ring-violet-200/70 text-violet-600 flex items-center justify-center text-lg">✦</span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-[#032D60]">Generate Leads</p>
+            <p className="text-sm font-bold text-gray-900">Generate Leads</p>
             <p className="text-xs text-gray-500 truncate">Fill your quarterly gaps with multi-client pitches</p>
           </div>
         </Link>
@@ -155,9 +154,9 @@ export default function MobileHome() {
       <div className="px-4 mb-6">
         <button
           onClick={() => setShowSingle(x => !x)}
-          className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1"
+          className="text-sm font-medium text-gray-600 flex items-center gap-1.5 py-1"
         >
-          Log one call with a form {showSingle ? '▲' : '▼'}
+          Log one call with a form <span className="text-[10px] text-gray-400">{showSingle ? '▲' : '▼'}</span>
         </button>
         {showSingle && (
           <div className="flex flex-col gap-2 mt-2">
@@ -165,12 +164,11 @@ export default function MobileHome() {
               <Link
                 key={to}
                 to={to}
-                className="flex items-center gap-3 bg-white rounded-xl px-4 py-3 shadow-sm active:opacity-80 transition-opacity"
-                style={{ borderLeft: `4px solid ${color}` }}
+                className="flex items-center gap-3 bg-white rounded-xl px-4 py-3 border border-gray-200 active:bg-gray-50 transition-colors"
               >
-                <span className="text-xl">{icon}</span>
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center text-lg" style={{ background: `${color}14` }}>{icon}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-[#032D60]">{label}</p>
+                  <p className="text-sm font-bold text-gray-900">{label}</p>
                   <p className="text-xs text-gray-500 truncate">{desc}</p>
                 </div>
               </Link>
@@ -182,8 +180,8 @@ export default function MobileHome() {
       {/* Recent activity feed */}
       <div className="px-4 flex-1">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-[#032D60] uppercase tracking-wider">Recent Activity</h2>
-          <Link to="/activities" className="text-xs font-semibold" style={{ color: '#0176D3' }}>
+          <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-gray-500">Recent activity</h2>
+          <Link to="/activities" className="text-sm font-semibold text-brand-600">
             See all
           </Link>
         </div>
@@ -203,14 +201,14 @@ export default function MobileHome() {
             {activities.map(act => (
               <div
                 key={act.id}
-                className="bg-white rounded-xl px-4 py-3 shadow-sm flex items-start gap-3"
+                className="bg-white rounded-xl px-4 py-3 border border-gray-200 flex items-center gap-3"
               >
-                <span className="text-xl mt-0.5 flex-shrink-0">
+                <span className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-lg flex-shrink-0">
                   {TYPE_ICON[act.activity_type] ?? TYPE_ICON[act.type] ?? '📌'}
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#032D60] truncate">
+                    <p className="text-sm font-semibold text-gray-900 truncate">
                       {act.account_name ?? act.contact_name ?? 'Activity'}
                     </p>
                     <span className="text-xs text-gray-400 flex-shrink-0">

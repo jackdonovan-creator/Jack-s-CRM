@@ -37,7 +37,7 @@ function LogCard({ log, index, distributors, onUpdate, onRemove }) {
               {meta.label}
             </span>
             <input
-              className="text-sm font-semibold text-[#032D60] bg-transparent border-0 border-b border-dashed border-gray-300 focus:border-blue-400 focus:outline-none flex-1 min-w-[120px]"
+              className="text-sm font-semibold text-gray-900 bg-transparent border-0 border-b border-dashed border-gray-300 focus:border-blue-400 focus:outline-none flex-1 min-w-[120px]"
               value={log.operator_name || ''}
               onChange={e => set('operator_name', e.target.value)}
               placeholder="Operator / Location name"
@@ -128,7 +128,7 @@ function LogCard({ log, index, distributors, onUpdate, onRemove }) {
               <div className="mt-1 space-y-2">
                 {log.clients.map((client, ci) => (
                   <div key={ci} className="rounded-lg border border-gray-200 bg-white px-3 py-2">
-                    <p className="text-xs font-semibold text-[#032D60] mb-1">{client.client_name}</p>
+                    <p className="text-xs font-semibold text-gray-900 mb-1">{client.client_name}</p>
                     {client.products?.map((p, pi) => (
                       <div key={pi} className="flex items-center gap-2 py-1 border-t border-gray-100 first:border-0">
                         <span className="text-xs text-gray-700 flex-1">{p.product_name}</span>
@@ -340,7 +340,7 @@ export default function DayRecapModal({ onClose, onSaved, initialItem = null, au
                 onClick={handleParse}
                 disabled={parsing || listening || !recap.trim()}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-50"
-                style={{ background: parsing || listening || !recap.trim() ? '#9CA3AF' : '#0176D3' }}
+                style={{ background: parsing || listening || !recap.trim() ? '#9CA3AF' : '#3B8060' }}
               >
                 {parsing ? <><Spinner /> Drafting your calls…</> : <>✨ Draft my calls</>}
               </button>

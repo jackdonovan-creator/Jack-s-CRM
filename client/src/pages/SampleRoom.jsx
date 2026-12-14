@@ -152,7 +152,7 @@ function ParInput({ item, onSave }) {
   useEffect(() => setV(item.par_qty), [item.par_qty]);
   return (
     <input type="number" min="0" value={v} aria-label={`Baseline for ${item.name}`}
-      className="w-16 rounded border px-2 py-1 text-sm text-right" style={{ borderColor: '#DDDBDA' }}
+      className="w-16 rounded border px-2 py-1 text-sm text-right" style={{ borderColor: '#E6E8E6' }}
       onChange={e => setV(e.target.value)}
       onBlur={() => { if (Number(v) !== item.par_qty) onSave(Number(v)); }}
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
@@ -208,7 +208,7 @@ export default function SampleRoom() {
         </div>
         <div className="flex-1 min-w-[240px]">
           <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Sample room</div>
-          <h1 className="text-2xl font-bold text-gray-900">{officeManager?.name || 'Office Manager'}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{officeManager?.name || 'Office Manager'}</h1>
           <div className="text-sm text-gray-600">{officeManager?.title || 'Office Manager'}{officeManager?.email ? ` · ${officeManager.email}` : ''}</div>
           <p className="text-sm text-gray-600 mt-2 max-w-2xl">
             Keeps the freezer, fridge and warehouse stocked to baseline, logs every sample in and out, and sends sample orders to manufacturer reps.
@@ -235,10 +235,10 @@ export default function SampleRoom() {
         </div>
       )}
 
-      <div className="flex items-center gap-1 border-b" style={{ borderColor: '#DDDBDA' }}>
+      <div className="flex items-center gap-1 border-b" style={{ borderColor: '#E6E8E6' }}>
         {[['registry', 'Registry & baseline'], ['log', 'Log']].map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${tab === k ? 'border-[#0176D3] text-[#0176D3]' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${tab === k ? 'border-[#3B8060] text-[#3B8060]' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
             {label}
           </button>
         ))}
@@ -251,7 +251,7 @@ export default function SampleRoom() {
           <div className="flex flex-wrap items-center gap-2">
             {[{ key: '', label: 'All', icon: '' }, ...LOCATIONS].map(l => (
               <button key={l.key} onClick={() => setLocation(l.key)}
-                className={`px-3 py-1.5 rounded-full text-sm border ${location === l.key ? 'bg-[#032D60] text-white border-[#032D60]' : 'bg-white text-gray-700 border-[#DDDBDA] hover:bg-gray-50'}`}>
+                className={`px-3 py-1.5 rounded-full text-sm border ${location === l.key ? 'bg-[#161918] text-white border-[#161918]' : 'bg-white text-gray-700 border-[#E6E8E6] hover:bg-gray-50'}`}>
                 {l.icon} {l.label} <span className="opacity-60">{items.filter(i => !l.key || i.location === l.key).length}</span>
               </button>
             ))}
@@ -290,7 +290,7 @@ export default function SampleRoom() {
                       <td className="px-4 py-2.5 text-right text-gray-600">{i.on_order || '—'}</td>
                       <td className="px-4 py-2.5"><Pill cls={st.cls}>{st.label}</Pill></td>
                       <td className="px-4 py-2.5 text-right">
-                        <button className="text-xs font-semibold text-[#0176D3] hover:underline" onClick={() => setChanging(i)}>
+                        <button className="text-xs font-semibold text-[#3B8060] hover:underline" onClick={() => setChanging(i)}>
                           {canEdit ? 'Log change' : 'Pull sample'}
                         </button>
                       </td>

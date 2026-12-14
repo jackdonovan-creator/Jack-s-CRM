@@ -182,7 +182,7 @@ export default function CeoDashboard() {
         <div>
           <div className="flex items-center gap-2 mb-0.5">
             <span className="text-2xl">🏢</span>
-            <h1 className="text-2xl font-bold text-gray-900">Executive Dashboard</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Executive Dashboard</h1>
           </div>
           <p className="text-gray-500 text-sm">
             Bill Henry — CEO · All Divisions · {loading ? '…' : periodLabel}

@@ -159,7 +159,7 @@ export default function ClientDashboard() {
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Client Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Client Dashboard</h1>
           <p className="text-gray-500 text-sm">
             {loading ? '…' : `${filtered.length} clients · ${periodLabel}`}
             {data && <span className="ml-1 text-gray-400">vs {data.priorYear}</span>}

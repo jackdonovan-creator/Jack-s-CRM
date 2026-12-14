@@ -98,7 +98,7 @@ export default function VoiceDictateButton({ onTranscript, disabled, className =
           aria-pressed={listening}
           aria-label={listening ? 'Stop dictation' : 'Start dictation'}
           className={`w-20 h-20 rounded-full flex items-center justify-center shadow-lg transition-colors disabled:opacity-40 ${
-            listening ? 'bg-red-600 text-white animate-pulse' : 'bg-[#0176D3] text-white hover:bg-[#0B5CAB]'
+            listening ? 'bg-red-600 text-white animate-pulse' : 'bg-[#3B8060] text-white hover:bg-[#30674E]'
           }`}
         >
           {listening ? (

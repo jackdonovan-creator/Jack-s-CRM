@@ -124,7 +124,7 @@ export default function Products() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Products</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Products</h1>
           <p className="text-gray-500 text-sm">{products.length} active products</p>
         </div>
         <button className="btn-primary" onClick={() => setShowForm(true)}>+ Add Product</button>
