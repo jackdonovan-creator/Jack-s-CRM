@@ -904,14 +904,13 @@ const userData = [
   ['Tanya Nguyen',     'rep',     'tanya.nguyen@jackscrm.com',     'Sales Representative'],
   ['Ryan Kowalski',    'rep',     'ryan.kowalski@jackscrm.com',    'Sales Representative'],
   ['Jack Donovan',     'rep',     'jack.donovan@gmail.com',         'Sales Representative'],
-  ['Maria Lopez',      'office_manager',    'maria.lopez@jackscrm.com',    'Office Manager'],
-  ['Dave Brennan',     'warehouse_manager', 'dave.brennan@jackscrm.com',   'Warehouse Manager'],
+  ['Demetra',          'office_manager',    null,                          'Office & Warehouse Manager'],
 ];
 const U = userData.map(([name, role, email, title]) => {
   insertUser.run(name, role, email, title);
   return db.prepare('SELECT last_insert_rowid() as id').get().id;
 });
-const reps = U.slice(2, 15); // exclude Bill (index 0) and Bob (index 1), and the office staff at the end
+const reps = U.slice(2, 15); // Bob + the 12 reps // exclude Bill (index 0) and Bob (index 1), and the office staff at the end
 console.log(`✓ ${U.length} users (1 ceo + 1 client_manager + 1 manager + 10 reps)`);
 
 // Assign manager + reps to Chicago Division

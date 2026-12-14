@@ -1,20 +1,19 @@
 // Starter sample room so the registry, baseline and summary aren't empty on a
 // fresh database. Runs only when there are no office staff or sample items yet.
 
-const { locationForCategory, orderEmail } = require('./samples');
+const { locationForCategory, orderEmail, SHIP_TO } = require('./samples');
 
 function seedSampleRoom(db) {
-  // Office staff (existing databases predate them).
-  const staff = [
-    ['Maria Lopez', 'office_manager', 'maria.lopez@jackscrm.com', 'Office Manager'],
-    ['Dave Brennan', 'warehouse_manager', 'dave.brennan@jackscrm.com', 'Warehouse Manager'],
-  ];
+  // Demetra runs both the office and the warehouse in Chicago. Replace the
+  // placeholder people an earlier version seeded.
+  db.prepare(`UPDATE users SET name = 'Demetra', email = NULL, title = 'Office & Warehouse Manager'
+    WHERE role = 'office_manager' AND email = 'maria.lopez@jackscrm.com'`).run();
+  db.prepare(`DELETE FROM users WHERE role = 'warehouse_manager' AND email = 'dave.brennan@jackscrm.com'`).run();
   const division = db.prepare("SELECT id FROM divisions WHERE name = 'Chicago Division' LIMIT 1").get();
-  for (const [name, role, email, title] of staff) {
-    if (db.prepare('SELECT 1 FROM users WHERE role = ?').get(role)) continue;
-    db.prepare('INSERT INTO users (name, role, email, title, division_id) VALUES (?, ?, ?, ?, ?)')
-      .run(name, role, email, title, division?.id || null);
-    console.log(`[seed] ${name} (${title}) inserted`);
+  if (!db.prepare("SELECT 1 FROM users WHERE role = 'office_manager'").get()) {
+    db.prepare(`INSERT INTO users (name, role, email, title, division_id) VALUES ('Demetra', 'office_manager', NULL, 'Office & Warehouse Manager', ?)`)
+      .run(division?.id || null);
+    console.log('[seed] Demetra (Office & Warehouse Manager) inserted');
   }
 
   if (db.prepare('SELECT COUNT(*) AS n FROM sample_items').get().n > 0) return;
@@ -61,7 +60,7 @@ function seedSampleRoom(db) {
     const account = i === 1 ? accounts[2] : null;
     const { subject, body } = orderEmail({
       manufacturer: it, lines: [{ name: it.item_name, sku: it.sku, qty, unit: it.unit }],
-      accountName: account?.name, neededBy: null, note: null, senderName: om?.name || 'Office Manager', shipTo: '',
+      accountName: account?.name, neededBy: null, note: null, senderName: om?.name || 'Office Manager', shipTo: SHIP_TO,
     });
     const status = i === 0 ? 'ordered' : 'requested';
     const oid = db.prepare(`INSERT INTO sample_orders (manufacturer_id, requested_by, account_id, status, to_name, to_email, subject, body,

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { shortfalls, orderEmail, normalizeWalkthrough, locationForCategory } = require('../lib/samples');
+const { shortfalls, orderEmail, normalizeWalkthrough, locationForCategory, consolidate, consolidatedEmail } = require('../lib/samples');
 const { analyzeFrames } = require('../lib/warehouseWalkthrough');
 
 const items = [
@@ -74,4 +74,34 @@ test('analyzeFrames sends every frame as an image and parses the JSON answer', a
 test('analyzeFrames reports a refusal instead of parsing it', async () => {
   const client = { beta: { messages: { create: async () => ({ stop_reason: 'refusal', content: [] }) } } };
   await assert.rejects(analyzeFrames({ client, frames: [], items }), /declined/);
+});
+
+test('consolidate adds the standing order to reps\' requests, net of what was already sent', () => {
+  const regItems = [
+    { id: 1, product_id: 11, name: 'Salmon', unit: 'case', qty_on_hand: 1, par_qty: 4, sent_qty: 1 }, // standing 2
+    { id: 2, product_id: 12, name: 'Cod', unit: 'case', qty_on_hand: 3, par_qty: 3, sent_qty: 0 },    // stocked
+    { id: 3, product_id: 13, name: 'Shrimp', unit: 'case', qty_on_hand: 0, par_qty: 2, sent_qty: 0 },  // standing 2
+  ];
+  const requests = [
+    { order_id: 7, item_id: 1, name: 'Salmon', qty: 2, source: 'manual', requested_by_name: 'Mattie', account_name: 'Golden Fork' },
+    { order_id: 8, item_id: 2, name: 'Cod', qty: 1, source: 'manual', requested_by_name: 'Carlos', account_name: 'Stadium Grill' },
+    { order_id: 9, product_id: 14, name: 'Lobster', qty: 1, source: 'manual', requested_by_name: 'Carlos', account_name: 'Stadium Grill' },
+    { order_id: 10, item_id: 3, name: 'Shrimp', qty: 3, source: 'walkthrough' }, // walkthrough reorder replaces, doesn't stack
+  ];
+  const lines = consolidate(regItems, requests);
+  const by = Object.fromEntries(lines.map(l => [l.name, [l.standing_qty, l.requested_qty, l.total]]));
+  assert.deepStrictEqual(by, { Salmon: [2, 2, 4], Cod: [0, 1, 1], Lobster: [0, 1, 1], Shrimp: [3, 0, 3] });
+});
+
+test('consolidatedEmail sends one list with the ship-to and names the accounts', () => {
+  const { subject, body } = consolidatedEmail({
+    manufacturer: { name: 'Blue Harbor', contact_name: 'Derek Malone' },
+    lines: [{ name: 'Salmon', sku: 'BH-1', qty: 4, standing_qty: 2, accounts: ['Golden Fork'] }, { name: 'Cod', qty: 1, accounts: ['Stadium Grill', 'Golden Fork'] }],
+    senderName: 'Demetra', shipTo: '4300 Di Paolo Center\nGlenview, IL 60025',
+  });
+  assert.strictEqual(subject, 'Sample order: Blue Harbor');
+  assert.match(body, /- 4 cases Salmon \(BH-1\)\n- 1 case Cod/);
+  assert.match(body, /presentations at Golden Fork and Stadium Grill; the rest restock/);
+  assert.match(body, /Please ship to:\n4300 Di Paolo Center\nGlenview, IL 60025/);
+  assert.match(body, /Demetra$/);
 });

@@ -20,6 +20,7 @@ export function stockStatus(item) {
 
 export const ORDER_STATUS = {
   requested: { label: 'Waiting for office manager', cls: 'bg-amber-100 text-amber-800' },
+  merged: { label: 'Sent in combined order', cls: 'bg-blue-100 text-blue-700' },
   ordered: { label: 'On order', cls: 'bg-blue-100 text-blue-700' },
   received: { label: 'Received', cls: 'bg-green-100 text-green-700' },
   cancelled: { label: 'Cancelled', cls: 'bg-gray-100 text-gray-500' },

@@ -2,8 +2,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const {
-  LOCATIONS, ORDER_APPROVER_ROLES, REGISTRY_ROLES,
-  locationForCategory, shortfalls, orderEmail,
+  LOCATIONS, ORDER_APPROVER_ROLES, REGISTRY_ROLES, SHIP_TO,
+  locationForCategory, shortfalls, orderEmail, consolidate, consolidatedEmail,
 } = require('../lib/samples');
 const { runWalkthrough, MAX_FRAMES } = require('../lib/warehouseWalkthrough');
 const { sendMail } = require('../lib/mailer');
@@ -64,9 +64,11 @@ function setQty(itemId, qty) {
 function getOrder(id) {
   const o = db.prepare(`
     SELECT o.*, m.name AS manufacturer_name, m.contact_name AS mfr_contact_name, m.contact_email AS mfr_contact_email,
-      u.name AS requested_by_name, u.role AS requested_by_role, a.name AS account_name
+      u.name AS requested_by_name, u.role AS requested_by_role, a.name AS account_name,
+      par.status AS parent_status, par.sent_at AS parent_sent_at, par.to_name AS parent_to_name
     FROM sample_orders o
     JOIN manufacturers m ON m.id = o.manufacturer_id
+    LEFT JOIN sample_orders par ON par.id = o.consolidated_into
     LEFT JOIN users u ON u.id = o.requested_by
     LEFT JOIN accounts a ON a.id = o.account_id
     WHERE o.id = ?
@@ -99,7 +101,7 @@ function draftEmail(orderId) {
     neededBy: o.needed_by,
     note: o.note,
     senderName: senderName(o),
-    shipTo: process.env.SAMPLE_SHIP_TO || '',
+    shipTo: SHIP_TO,
   });
   db.prepare(`UPDATE sample_orders SET to_name = ?, to_email = ?, subject = ?, body = ?, updated_at = datetime('now') WHERE id = ?`)
     .run(mfr.contact_name || null, mfr.contact_email || null, subject, body, orderId);
@@ -155,8 +157,6 @@ function createOrder({ manufacturerId, requestedBy, accountId, neededBy, note, l
   draftEmail(id);
   return id;
 }
-
-const autoSend = () => String(process.env.SAMPLE_ORDERS_AUTOSEND || '').toLowerCase() === 'true';
 
 // ── Registry ────────────────────────────────────────────────────────────────
 
@@ -262,7 +262,7 @@ router.get('/orders', (req, res) => {
     params.push(...s);
   }
   if (req.query.requested_by) { q += ' AND requested_by = ?'; params.push(req.query.requested_by); }
-  q += " ORDER BY CASE status WHEN 'requested' THEN 0 WHEN 'ordered' THEN 1 ELSE 2 END, created_at DESC, id DESC LIMIT 200";
+  q += " ORDER BY CASE status WHEN 'requested' THEN 0 WHEN 'merged' THEN 1 WHEN 'ordered' THEN 1 ELSE 2 END, created_at DESC, id DESC LIMIT 200";
   res.json(db.prepare(q).all(...params).map(r => getOrder(r.id)));
 });
 
@@ -272,7 +272,7 @@ router.get('/orders/:id', (req, res) => {
   res.json(o);
 });
 
-router.post('/orders', async (req, res) => {
+router.post('/orders', (req, res) => {
   const b = req.body || {};
   const user = getUser(b.user_id);
   if (!user) return res.status(400).json({ error: 'user_id is required' });
@@ -284,12 +284,8 @@ router.post('/orders', async (req, res) => {
       neededBy: /^\d{4}-\d{2}-\d{2}$/.test(b.needed_by || '') ? b.needed_by : null,
       note: String(b.note || '').trim() || null, lines: b.lines,
     });
-    let order = getOrder(id);
-    // Optional: skip the office manager's review and email the rep right away.
-    if (autoSend() && order.to_email) {
-      try { order = await sendOrder(id, null); } catch (err) { console.error('Sample order auto-send failed:', err.message); }
-    }
-    res.status(201).json(order);
+    // Requests wait for the office manager, who sends one combined order per manufacturer.
+    res.status(201).json(getOrder(id));
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
@@ -343,7 +339,8 @@ router.post('/orders/:id/receive', (req, res) => {
       writeLog({ itemId, action: 'received', change: got, qtyAfter: item.qty_on_hand + got, userId: user.id, accountId: o.account_id, orderId: o.id, note: `Order #${o.id} from ${o.manufacturer_name}` });
       db.prepare('UPDATE sample_order_lines SET received_qty = ? WHERE id = ?').run(got, line.id);
     }
-    db.prepare(`UPDATE sample_orders SET status = 'received', received_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(o.id);
+    // Requests folded into this order arrived with it.
+    db.prepare(`UPDATE sample_orders SET status = 'received', received_at = datetime('now'), updated_at = datetime('now') WHERE id = ? OR consolidated_into = ?`).run(o.id, o.id);
   })();
   res.json(getOrder(o.id));
 });
@@ -359,6 +356,118 @@ router.post('/orders/:id/cancel', (req, res) => {
   }
   db.prepare(`UPDATE sample_orders SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?`).run(o.id);
   res.json(getOrder(o.id));
+});
+
+// ── Consolidated orders (office manager) ────────────────────────────────────
+// Reps' requests wait here; the office manager sends one order per manufacturer
+// that covers every open request plus the standing order (whatever brings the
+// baseline back up, less what's already been sent for).
+
+// Units already sent for, per item, that restock the room (not ones asked for an account).
+function sentForStock() {
+  const rows = db.prepare(`
+    SELECT l.item_id, SUM(CASE
+        WHEN o.source = 'consolidated' THEN l.standing_qty
+        WHEN o.source = 'walkthrough' OR o.account_id IS NULL THEN l.qty
+        ELSE 0 END) AS qty
+    FROM sample_order_lines l JOIN sample_orders o ON o.id = l.order_id
+    WHERE o.status = 'ordered' AND l.item_id IS NOT NULL
+    GROUP BY l.item_id
+  `).all();
+  return Object.fromEntries(rows.map(r => [r.item_id, r.qty]));
+}
+
+function consolidatedFor(manufacturerId, standingOverrides = null) {
+  const mfr = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(manufacturerId);
+  if (!mfr) return null;
+  const sent = sentForStock();
+  const items = db.prepare('SELECT * FROM sample_items WHERE active = 1 AND manufacturer_id = ?').all(manufacturerId)
+    .map(i => ({ ...i, sent_qty: sent[i.id] || 0 }));
+  const requests = db.prepare(`
+    SELECT l.order_id, l.item_id, l.product_id, l.name, l.qty, COALESCE(si.sku, p.sku) AS sku, COALESCE(si.unit, p.unit) AS unit,
+      o.source, o.needed_by, u.name AS requested_by_name, a.name AS account_name
+    FROM sample_order_lines l
+    JOIN sample_orders o ON o.id = l.order_id
+    LEFT JOIN sample_items si ON si.id = l.item_id
+    LEFT JOIN products p ON p.id = l.product_id
+    LEFT JOIN users u ON u.id = o.requested_by
+    LEFT JOIN accounts a ON a.id = o.account_id
+    WHERE o.status = 'requested' AND o.manufacturer_id = ?
+    ORDER BY o.created_at
+  `).all(manufacturerId);
+  let lines = consolidate(items, requests);
+  if (standingOverrides) {
+    lines = lines.map(l => (l.key in standingOverrides ? { ...l, standing_qty: Math.max(0, int(standingOverrides[l.key])) } : l))
+      .map(l => ({ ...l, total: l.standing_qty + l.requested_qty }));
+  }
+  const requestIds = [...new Set(requests.map(r => r.order_id))];
+  const neededBy = requests.map(r => r.needed_by).filter(Boolean).sort()[0] || null;
+  const toSend = lines.filter(l => l.total > 0);
+  const email = consolidatedEmail({
+    manufacturer: mfr,
+    lines: toSend.map(l => ({ ...l, qty: l.total, accounts: l.requests.map(r => r.account_name) })),
+    senderName: senderName({}), shipTo: SHIP_TO, neededBy,
+  });
+  return {
+    manufacturer_id: mfr.id, manufacturer_name: mfr.name, to_name: mfr.contact_name, to_email: mfr.contact_email,
+    lines, request_ids: requestIds, needed_by: neededBy,
+    standing_units: lines.reduce((s, l) => s + l.standing_qty, 0),
+    requested_units: lines.reduce((s, l) => s + l.requested_qty, 0),
+    ...email,
+  };
+}
+
+router.get('/consolidated', (req, res) => {
+  const ids = new Set([
+    ...db.prepare(`SELECT DISTINCT manufacturer_id AS id FROM sample_orders WHERE status = 'requested'`).all().map(r => r.id),
+    ...db.prepare(`SELECT DISTINCT manufacturer_id AS id FROM sample_items WHERE active = 1 AND par_qty > qty_on_hand AND manufacturer_id IS NOT NULL`).all().map(r => r.id),
+  ]);
+  const list = [...ids].map(id => consolidatedFor(id)).filter(c => c && c.lines.length)
+    // Manufacturers with reps waiting come first.
+    .sort((a, b) => b.requested_units - a.requested_units || a.manufacturer_name.localeCompare(b.manufacturer_name));
+  res.json(list);
+});
+
+// Same order with the office manager's standing quantities, to refresh the email preview.
+router.post('/consolidated/:manufacturerId/preview', (req, res) => {
+  const c = consolidatedFor(req.params.manufacturerId, req.body?.standing || null);
+  if (!c) return res.status(404).json({ error: 'Manufacturer not found' });
+  res.json(c);
+});
+
+// Body: { approver_id, standing: { [line key]: qty }, to_name, to_email, subject, body }
+router.post('/consolidated/:manufacturerId/send', async (req, res) => {
+  const approver = requireRole(req, res, ORDER_APPROVER_ROLES, 'send sample orders');
+  if (!approver) return;
+  const c = consolidatedFor(req.params.manufacturerId, req.body.standing || null);
+  if (!c) return res.status(404).json({ error: 'Manufacturer not found' });
+  const lines = c.lines.filter(l => l.total > 0);
+  if (!lines.length) return res.status(400).json({ error: 'Nothing to order.' });
+  const toEmail = String(req.body.to_email ?? c.to_email ?? '').trim();
+  if (!toEmail.includes('@')) return res.status(400).json({ error: `Add the ${c.manufacturer_name} rep's email address before sending.` });
+  const parentId = db.transaction(() => {
+    const id = db.prepare(`INSERT INTO sample_orders (manufacturer_id, requested_by, needed_by, source, to_name, to_email, subject, body)
+      VALUES (?, ?, ?, 'consolidated', ?, ?, ?, ?)`)
+      .run(c.manufacturer_id, approver.id, c.needed_by, req.body.to_name ?? c.to_name, toEmail, req.body.subject || c.subject, req.body.body || c.body).lastInsertRowid;
+    const ins = db.prepare('INSERT INTO sample_order_lines (order_id, item_id, product_id, name, qty, standing_qty) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const l of lines) ins.run(id, l.item_id, l.product_id, l.name, l.total, l.standing_qty);
+    if (c.request_ids.length) {
+      db.prepare(`UPDATE sample_orders SET status = 'merged', consolidated_into = ?, approved_by = ?, approved_by_name = ?, updated_at = datetime('now')
+        WHERE status = 'requested' AND id IN (${c.request_ids.map(() => '?').join(',')})`)
+        .run(id, approver.id, approver.name, ...c.request_ids);
+    }
+    return id;
+  })();
+  try {
+    res.json(await sendOrder(parentId, approver));
+  } catch (err) {
+    // Put the requests back so nothing is lost if the email fails.
+    db.transaction(() => {
+      db.prepare(`UPDATE sample_orders SET status = 'requested', consolidated_into = NULL, approved_by = NULL, approved_by_name = NULL WHERE consolidated_into = ?`).run(parentId);
+      db.prepare('DELETE FROM sample_orders WHERE id = ?').run(parentId);
+    })();
+    res.status(err.status || 500).json({ error: err.status ? err.message : `Email failed: ${err.message}` });
+  }
 });
 
 // ── Summary (division managers) ─────────────────────────────────────────────

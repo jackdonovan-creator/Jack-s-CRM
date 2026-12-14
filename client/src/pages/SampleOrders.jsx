@@ -47,7 +47,7 @@ function RequestForm({ onCreated }) {
     <form onSubmit={submit} className="card p-5 space-y-4">
       <div>
         <h2 className="text-lg font-bold text-gray-900">Request samples</h2>
-        <p className="text-sm text-gray-500">Pick a manufacturer and how many of each product you need. The office manager checks it and emails the manufacturer's rep.</p>
+        <p className="text-sm text-gray-500">Pick a manufacturer and how many of each product you need. The office manager adds it to the next order to that manufacturer's rep.</p>
       </div>
       <div className="grid md:grid-cols-3 gap-3">
         <div>
@@ -120,42 +120,106 @@ function RequestForm({ onCreated }) {
   );
 }
 
-function ReviewModal({ order, onClose, onDone }) {
+// Office manager: one combined order per manufacturer, covering every rep's
+// request plus the standing order that brings the baseline back up.
+function ConsolidatedCard({ order: initial, onSent }) {
   const { currentUser } = useUser();
-  const [form, setForm] = useState({ to_name: order.to_name || '', to_email: order.to_email || '', subject: order.subject || '', body: order.body || '' });
+  const [order, setOrder] = useState(initial);
+  const [standing, setStanding] = useState(Object.fromEntries(initial.lines.map(l => [l.key, l.standing_qty])));
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [form, setForm] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+  useEffect(() => { setOrder(initial); setStanding(Object.fromEntries(initial.lines.map(l => [l.key, l.standing_qty]))); }, [initial]);
 
+  const totals = order.lines.map(l => (Number(standing[l.key]) || 0) + l.requested_qty);
+  const units = totals.reduce((s, n) => s + n, 0);
+  const reps = [...new Set(order.lines.flatMap(l => l.requests.map(r => r.requested_by_name)).filter(Boolean))];
+
+  const openEmail = async () => {
+    setError('');
+    try {
+      const fresh = await api.previewConsolidatedOrder(order.manufacturer_id, standing);
+      setForm({ to_name: fresh.to_name || '', to_email: fresh.to_email || '', subject: fresh.subject, body: fresh.body });
+      setEmailOpen(true);
+    } catch (err) { setError(err.message); }
+  };
   const send = async () => {
     setBusy(true); setError('');
     try {
-      await api.updateSampleOrder(order.id, form);
-      const sent = await api.sendSampleOrder(order.id, currentUser.id);
-      onDone(sent);
+      const sent = await api.sendConsolidatedOrder(order.manufacturer_id, { approver_id: currentUser.id, standing, ...form });
+      setEmailOpen(false);
+      onSent(sent, order.request_ids.length);
     } catch (err) { setError(err.message); setBusy(false); }
   };
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
 
   return (
-    <Modal title={`Sample order to ${order.manufacturer_name}`} onClose={onClose} size="lg">
-      <div className="space-y-3">
-        <p className="text-sm text-gray-600">
-          Asked by {order.requested_by_name || 'someone'}{order.account_name ? ` for ${order.account_name}` : ''}, {when(order.created_at)}.
-          {order.source === 'walkthrough' && ' Drafted from the Monday walkthrough.'}
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div><label className="label">To (rep)</label><input className="input" value={form.to_name} onChange={set('to_name')} /></div>
-          <div><label className="label">Email</label><input className="input" value={form.to_email} onChange={set('to_email')} /></div>
+    <div className="card">
+      <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="font-semibold text-gray-900">{order.manufacturer_name}</div>
+          <div className="text-xs text-gray-500">
+            To {order.to_name || 'their rep'}{order.to_email ? ` (${order.to_email})` : ', no email on file'}
+            {reps.length ? ` · requests from ${reps.join(', ')}` : ' · standing order only'}
+            {order.needed_by ? ` · earliest needed ${order.needed_by}` : ''}
+          </div>
         </div>
-        <div><label className="label">Subject</label><input className="input" value={form.subject} onChange={set('subject')} /></div>
-        <div><label className="label">Message</label><textarea className="input font-mono text-[13px]" rows={12} value={form.body} onChange={set('body')} /></div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button className="btn-secondary" onClick={onClose}>Not now</button>
-          <button className="btn-primary" onClick={send} disabled={busy}>{busy ? 'Sending…' : `Approve & send to ${form.to_name?.split(' ')[0] || 'rep'}`}</button>
-        </div>
+        <button className="btn-primary" disabled={!units} onClick={openEmail}>Review & send {units} unit{units === 1 ? '' : 's'}</button>
       </div>
-    </Modal>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-gray-500 border-b border-gray-100">
+            <th className="text-left px-4 py-2 font-medium">Product</th>
+            <th className="text-right px-4 py-2 font-medium w-32">Standing order</th>
+            <th className="text-left px-4 py-2 font-medium">Rep requests</th>
+            <th className="text-right px-4 py-2 font-medium w-20">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.lines.map((l, i) => (
+            <tr key={l.key} className="border-b border-gray-50 last:border-0 align-top">
+              <td className="px-4 py-2">
+                <div className="text-gray-900">{l.name}</div>
+                {l.sku && <div className="text-xs text-gray-400">{l.sku}</div>}
+              </td>
+              <td className="px-4 py-2 text-right">
+                <input type="number" min="0" aria-label={`Standing order for ${l.name}`}
+                  className="w-16 rounded border px-2 py-1 text-right" style={{ borderColor: '#DDDBDA' }}
+                  value={standing[l.key]} onChange={e => setStanding(s => ({ ...s, [l.key]: e.target.value }))} />
+              </td>
+              <td className="px-4 py-2 text-xs text-gray-600">
+                {l.requests.length ? l.requests.map((r, j) => (
+                  <div key={j}><span className="font-semibold text-gray-800">{r.qty}</span> · {r.requested_by_name}{r.account_name ? ` for ${r.account_name}` : ''}{r.needed_by ? ` (by ${r.needed_by})` : ''}</div>
+                )) : <span className="text-gray-400">—</span>}
+              </td>
+              <td className="px-4 py-2 text-right font-semibold text-gray-900">{totals[i]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {error && !emailOpen && <p className="px-4 pb-3 text-sm text-red-600">{error}</p>}
+      {emailOpen && form && (
+        <Modal title={`Sample order to ${order.manufacturer_name}`} onClose={() => setEmailOpen(false)} size="lg">
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600">
+              One email covering {order.request_ids.length ? `${order.request_ids.length} rep request${order.request_ids.length === 1 ? '' : 's'} and ` : ''}the standing order.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="label">To (rep)</label><input className="input" value={form.to_name} onChange={set('to_name')} /></div>
+              <div><label className="label">Email</label><input className="input" value={form.to_email} onChange={set('to_email')} /></div>
+            </div>
+            <div><label className="label">Subject</label><input className="input" value={form.subject} onChange={set('subject')} /></div>
+            <div><label className="label">Message</label><textarea className="input font-mono text-[13px]" rows={14} value={form.body} onChange={set('body')} /></div>
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <div className="flex justify-end gap-2">
+              <button className="btn-secondary" onClick={() => setEmailOpen(false)}>Not now</button>
+              <button className="btn-primary" onClick={send} disabled={busy}>{busy ? 'Sending…' : `Send to ${form.to_name?.split(' ')[0] || 'rep'}`}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }
 
@@ -197,6 +261,7 @@ function OrderRow({ order, actions }) {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-semibold text-gray-900">{order.manufacturer_name}</span>
           <Pill cls={st.cls}>{st.label}</Pill>
+          {order.source === 'consolidated' && <Pill cls="bg-gray-100 text-gray-600">Combined order</Pill>}
           {order.source === 'walkthrough' && <Pill cls="bg-purple-100 text-purple-700">From Monday walkthrough</Pill>}
           {order.send_simulated === 1 && order.status !== 'requested' && <Pill cls="bg-gray-100 text-gray-500" >Email not really sent (no mail server)</Pill>}
         </div>
@@ -205,7 +270,8 @@ function OrderRow({ order, actions }) {
           {order.requested_by_name ? `Asked by ${order.requested_by_name}` : ''}
           {order.account_name ? ` for ${order.account_name}` : ''}
           {order.needed_by ? ` · needed by ${order.needed_by}` : ''}
-          {order.sent_at ? ` · sent to ${order.to_name || order.to_email} ${when(order.sent_at)}${order.approved_by_name ? ` by ${order.approved_by_name}` : ''}` : ` · ${when(order.created_at)}`}
+          {order.status === 'merged' && order.parent_sent_at ? ` · sent to ${order.parent_to_name || 'the rep'} ${when(order.parent_sent_at)}` : ''}
+          {order.sent_at ? ` · sent to ${order.to_name || order.to_email} ${when(order.sent_at)}${order.approved_by_name ? ` by ${order.approved_by_name}` : ''}` : order.status === 'merged' ? '' : ` · ${when(order.created_at)}`}
         </div>
       </div>
       <div className="flex gap-2">{actions}</div>
@@ -217,14 +283,17 @@ export default function SampleOrders() {
   const { currentUser } = useUser();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [reviewing, setReviewing] = useState(null);
+  const [consolidated, setConsolidated] = useState([]);
   const [receiving, setReceiving] = useState(null);
   const [flash, setFlash] = useState('');
   const canApprove = APPROVER_ROLES.includes(currentUser?.role);
   const canReceive = REGISTRY_ROLES.includes(currentUser?.role);
 
-  const load = () => api.getSampleOrders().then(o => { setOrders(o); setLoading(false); });
-  useEffect(() => { load(); }, []);
+  const load = () => {
+    if (APPROVER_ROLES.includes(currentUser?.role)) api.getConsolidatedOrders().then(setConsolidated);
+    return api.getSampleOrders().then(o => { setOrders(o); setLoading(false); });
+  };
+  useEffect(() => { load(); }, [currentUser?.id]);
 
   const cancel = async (o) => {
     if (!confirm(`Cancel the ${o.manufacturer_name} sample order?`)) return;
@@ -235,7 +304,7 @@ export default function SampleOrders() {
   const requested = orders.filter(o => o.status === 'requested');
   const ordered = orders.filter(o => o.status === 'ordered');
   const mine = orders.filter(o => o.requested_by === currentUser?.id);
-  const closed = orders.filter(o => ['received', 'cancelled'].includes(o.status)).slice(0, 10);
+  const closed = orders.filter(o => ['received', 'cancelled'].includes(o.status) && !o.consolidated_into).slice(0, 10);
 
   const section = (title, list, actionsFor, empty) => (
     <div className="card">
@@ -252,24 +321,37 @@ export default function SampleOrders() {
     <div className="p-6 space-y-5 max-w-5xl">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Sample orders</h1>
-        <p className="text-sm text-gray-500">Account managers request samples here. The office manager approves each one, and it's emailed straight to the manufacturer's rep.</p>
+        <p className="text-sm text-gray-500">Account managers request samples here. The office manager combines every request with the standing order and sends one order to each manufacturer's rep.</p>
       </div>
 
       {flash && <div className="card px-4 py-3 text-sm bg-green-50 border-green-200 text-green-800">{flash}</div>}
 
-      {canApprove && section('Waiting for your approval', requested, o => [
-        <button key="r" className="btn-primary" onClick={() => setReviewing(o)}>Review & send</button>,
+      {canApprove && (
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Next orders to send</h2>
+            <p className="text-sm text-gray-500">Each card is one email: the standing order (what gets the baseline back up, less what's already coming) plus every rep request for that manufacturer. Adjust the standing quantities if you need to.</p>
+          </div>
+          {consolidated.map(c => (
+            <ConsolidatedCard key={c.manufacturer_id} order={c} onSent={(o, n) => {
+              setFlash(`Sent one order to ${o.to_name || o.to_email} at ${o.manufacturer_name}${n ? `, covering ${n} rep request${n === 1 ? '' : 's'}` : ''}.${o.send_simulated ? ' (No mail server is set up yet, so the email was logged, not delivered.)' : ''}`);
+              load();
+            }} />
+          ))}
+          {!consolidated.length && <div className="card px-4 py-6 text-sm text-gray-500 text-center">Nothing to order: no rep requests, and everything is at baseline.</div>}
+        </div>
+      )}
+
+      {canApprove && requested.length > 0 && section('Rep requests in these orders', requested, o => [
         <button key="c" className="btn-neutral" onClick={() => cancel(o)}>Decline</button>,
-      ], 'No requests waiting.')}
+      ], '')}
 
       <RequestForm onCreated={(o) => {
-        setFlash(o.status === 'ordered'
-          ? `Emailed to ${o.to_name || o.to_email} at ${o.manufacturer_name}.`
-          : `Request sent. The office manager will review it and email ${o.to_name || o.manufacturer_name}.`);
+        setFlash(`Request sent. The office manager will add it to the next order to ${o.manufacturer_name}.`);
         load();
       }} />
 
-      {!canApprove && section('My requests', mine.filter(o => ['requested', 'ordered'].includes(o.status)), o => (
+      {!canApprove && section('My requests', mine.filter(o => ['requested', 'ordered'].includes(o.status) || (o.status === 'merged' && o.parent_status === 'ordered')), o => (
         o.status === 'requested' ? [<button key="c" className="btn-neutral" onClick={() => cancel(o)}>Cancel</button>] : []
       ), "You haven't asked for any samples yet.")}
 
@@ -279,8 +361,6 @@ export default function SampleOrders() {
 
       {!loading && closed.length > 0 && section('Recently closed', closed, () => [], '')}
 
-      {reviewing && <ReviewModal order={reviewing} onClose={() => setReviewing(null)}
-        onDone={(o) => { setReviewing(null); setFlash(`Sent to ${o.to_name || o.to_email} at ${o.manufacturer_name}.${o.send_simulated ? ' (No mail server is set up yet, so the email was logged, not delivered.)' : ''}`); load(); }} />}
       {receiving && <ReceiveModal order={receiving} onClose={() => setReceiving(null)}
         onDone={() => { setReceiving(null); setFlash('Received and added to the sample room.'); load(); }} />}
     </div>
