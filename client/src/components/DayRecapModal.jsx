@@ -340,7 +340,7 @@ export default function DayRecapModal({ onClose, onSaved, initialItem = null, au
                 onClick={handleParse}
                 disabled={parsing || listening || !recap.trim()}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-50"
-                style={{ background: parsing || listening || !recap.trim() ? '#9CA3AF' : '#D14614' }}
+                style={{ background: parsing || listening || !recap.trim() ? '#9CA3AF' : '#3B8060' }}
               >
                 {parsing ? <><Spinner /> Drafting your calls…</> : <>✨ Draft my calls</>}
               </button>

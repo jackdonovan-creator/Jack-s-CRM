@@ -58,7 +58,7 @@ export default function RecapInbox({ items, loading, onReview, compact = false }
   }
   if (!items.length) {
     return compact ? null : (
-      <div className="bg-white rounded-xl p-5 text-center text-sm text-gray-400 border" style={{ borderColor: '#E8E6E3' }}>
+      <div className="bg-white rounded-xl p-5 text-center text-sm text-gray-400 border" style={{ borderColor: '#E6E8E6' }}>
         Nothing waiting. Recaps you email or text in will show up here to review.
       </div>
     );
@@ -79,7 +79,7 @@ export default function RecapInbox({ items, loading, onReview, compact = false }
             onClick={() => item.status !== 'parsing' && onReview(item)}
             disabled={item.status === 'parsing'}
             className="w-full text-left bg-white rounded-xl px-4 py-3 shadow-sm border flex items-start gap-3 hover:border-blue-300 transition-colors disabled:opacity-70"
-            style={{ borderColor: '#E8E6E3' }}
+            style={{ borderColor: '#E6E8E6' }}
           >
             <span className="text-xl mt-0.5" title={SOURCE_TEXT[item.source]}>{SOURCE_ICON[item.source] || '📝'}</span>
             <div className="flex-1 min-w-0">

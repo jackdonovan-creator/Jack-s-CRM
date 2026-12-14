@@ -34,7 +34,7 @@ export default function Recaps() {
         />
       )}
 
-      <div className="bg-[#1C1917] text-white rounded-2xl p-5 md:p-6">
+      <div className="bg-[#161918] text-white rounded-2xl p-5 md:p-6">
         <h1 className="text-xl font-bold">Recap My Day</h1>
         <p className="text-sm text-brand-200 mt-1">
           Tell the CRM about every call at once. AI writes the logs; you check them and save.
@@ -67,7 +67,7 @@ export default function Recaps() {
       {recent.length > 0 && (
         <section>
           <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-2">Recently logged from recaps</h2>
-          <div className="bg-white rounded-xl border divide-y" style={{ borderColor: '#E8E6E3' }}>
+          <div className="bg-white rounded-xl border divide-y" style={{ borderColor: '#E6E8E6' }}>
             {recent.map(r => (
               <div key={r.id} className="px-4 py-2.5 text-sm flex items-center justify-between gap-3">
                 <span className="truncate text-gray-700">{r.logs.map(l => l.operator_name).filter(Boolean).join(', ') || r.raw_text.slice(0, 60)}</span>
@@ -80,9 +80,9 @@ export default function Recaps() {
 
       <p className="text-xs text-gray-500 text-center">
         Need to log one call in detail?{' '}
-        <Link className="text-[#D14614] font-semibold" to="/sales-logs/new?type=operator_call">Operator call</Link>{' · '}
-        <Link className="text-[#D14614] font-semibold" to="/sales-logs/new?type=distributor_call">Distributor call</Link>{' · '}
-        <Link className="text-[#D14614] font-semibold" to="/sales-logs/new?type=trade_show">Trade show</Link>
+        <Link className="text-[#3B8060] font-semibold" to="/sales-logs/new?type=operator_call">Operator call</Link>{' · '}
+        <Link className="text-[#3B8060] font-semibold" to="/sales-logs/new?type=distributor_call">Distributor call</Link>{' · '}
+        <Link className="text-[#3B8060] font-semibold" to="/sales-logs/new?type=trade_show">Trade show</Link>
       </p>
     </div>
   );

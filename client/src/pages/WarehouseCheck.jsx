@@ -142,7 +142,7 @@ export default function WarehouseCheck() {
 
       {stage && (
         <div className="card px-4 py-3 flex items-center gap-3 text-sm text-gray-700">
-          <span className="w-4 h-4 rounded-full border-2 border-[#D14614] border-t-transparent animate-spin" />{stage}
+          <span className="w-4 h-4 rounded-full border-2 border-[#3B8060] border-t-transparent animate-spin" />{stage}
         </div>
       )}
       {error && <div className="card px-4 py-3 text-sm bg-red-50 border-red-200 text-red-700">{error}</div>}
