@@ -804,6 +804,7 @@ export default function CeoDashboard() {
             goal_calls:       dummy.summary.goal_calls,
             actual_calls:     dummy.summary.actual_calls,
             sales_made:       dummy.summary.cases_sold,
+            cases_sold:       dummy.summary.cases_sold,
             ebitda:           Math.round(dummy.ebitda * qMultiplier),
             ebitda_growth_pct: dummy.ebitda_growth_pct,
           };
@@ -919,7 +920,7 @@ export default function CeoDashboard() {
                               : <span className="text-gray-300">—</span>}
                           </td>
                           <td className="px-3 py-3 text-right font-medium tabular-nums text-green-700">
-                            {div.sales_made > 0 ? fmt(div.sales_made) : <span className="text-gray-300">—</span>}
+                            {div.cases_sold > 0 ? fmt(div.cases_sold) : <span className="text-gray-300">—</span>}
                           </td>
                           <td className="px-3 py-3 text-center">
                             <PctBadge actual={div.actual_calls} goal={div.goal_calls} />
@@ -960,7 +961,7 @@ export default function CeoDashboard() {
                           )}
                         </td>
                         <td className="px-3 py-3 text-right text-green-700 tabular-nums">
-                          {fmt(divisions.reduce((s, d) => s + d.sales_made, 0))}
+                          {fmt(divisions.reduce((s, d) => s + (d.cases_sold || 0), 0))}
                         </td>
                         <td className="px-3 py-3 text-center">
                           <PctBadge actual={totalActual} goal={totalGoal} />

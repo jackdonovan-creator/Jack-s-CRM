@@ -1,8 +1,7 @@
 /**
  * Jack's CRM — Full Demo Seed
- * 21 manufacturers (Kraft Heinz + 20 fictional in 3 tiers)
- * 210 products · 18 accounts · 25 contacts · 17 opportunities
- * ~185 activities · 30 campaigns · 3 trade shows · 21 goals
+ * 21 manufacturers (Kraft Heinz + 20 fictional in 3 tiers), 210 products,
+ * 2025 history, and a full 2026 of activity up to today (lib/demoYear.js).
  */
 
 const db = require('./db');
@@ -458,17 +457,17 @@ const O = [
   [A[16],C[21],'Chicago Corp Catering Q1 Agreement','won',3100,'2026-01-10','Largest deal of the year. All categories.'],
   [A[5],C[8],'Noodle House — Full Line Switch','lost',220,'2026-02-15','Lost to GFS on price.'],
   [A[9],C[13],'Schaumburg Conf Ctr — Breakfast','lost',480,'2026-02-28','Lost to US Foods. Regional relationship too strong.'],
-  [A[7],C[10],'Riverside Hotel — 2026 Renewal','in_process',1950,'2026-03-31','Renewing annual agreement. Dairy pricing discussion.'],
-  [A[13],C[17],'Sunrise Senior — Q2 Expansion','in_process',880,'2026-04-15','Adding Elmhurst location. Pricing agreed.'],
-  [A[3],C[5],'Café Lumière — Protein Conversion','in_process',360,'2026-04-30','Proposal submitted. Comparing us vs Sysco.'],
-  [A[10],C[14],'Lincoln Elementary Food Contract','in_process',950,'2026-04-30','Formal proposal submitted. Board approval needed.'],
-  [A[8],C[12],'Grant Park Inn — F&B Agreement','in_process',1720,'2026-05-15','RFP response submitted.'],
-  [A[4],C[6],'Holy Smokes BBQ — Pilsen Launch','planning',280,'2026-06-15','Q3 opening confirmed.'],
-  [A[15],C[20],'Elmhurst Rehab — Low-Sodium Trial','planning',320,'2026-06-30','90-day trial requested.'],
-  [A[17],C[23],'Taste of Elegance — Premium Supply','planning',680,'2026-07-31','Premium seafood and beef for summer events.'],
-  [A[1],C[2],'Antler & Oak — USDA Prime Upsell','planning',450,'2026-07-31','Brett interested in USDA Prime beef program.'],
-  [A[11],C[15],'Northshore District — RFP','planning',5800,'2026-08-31','Largest school district opportunity.'],
-  [A[14],C[19],'Rush Medical Center — Qualification','planning',8200,'2026-12-31','Initial outreach made. Long sales cycle.'],
+  [A[7],C[10],'Riverside Hotel — 2026 Renewal','won',1950,'2026-03-31','Renewed annual agreement. Held dairy pricing flat for 12 months.'],
+  [A[13],C[17],'Sunrise Senior — Q2 Expansion','won',880,'2026-04-15','Added the Elmhurst location at agreed pricing.'],
+  [A[3],C[5],'Café Lumière — Protein Conversion','lost',360,'2026-04-30','Pierre stayed with Sysco after a price match on proteins.'],
+  [A[10],C[14],'Lincoln Elementary Food Contract','won',950,'2026-05-12','Board approved in May. Starts with the fall semester.'],
+  [A[8],C[12],'Grant Park Inn — F&B Agreement','won',1720,'2026-06-05','Won the RFP. Banquet and restaurant both converted.'],
+  [A[4],C[6],'Holy Smokes BBQ — Pilsen Launch','won',280,'2026-07-14','Pilsen location opened in July on our proteins.'],
+  [A[15],C[20],'Elmhurst Rehab — Low-Sodium Trial','won',320,'2026-08-28','90-day trial converted to a standing order.'],
+  [A[17],C[23],'Taste of Elegance — Premium Supply','won',680,'2026-07-31','Premium seafood and beef for the summer wedding season.'],
+  [A[1],C[2],'Antler & Oak — USDA Prime Upsell','lost',450,'2026-09-18','Brett kept Choice; Prime pricing did not pencil out for the menu.'],
+  [A[11],C[15],'Northshore District — RFP','won',5800,'2026-09-30','Six-school RFP awarded. Largest school win of the year.'],
+  [A[14],C[19],'Rush Medical Center — Qualification','in_process',8200,'2027-02-26','Formal bid submitted in November. Committee decision expected in February.'],
 ].map(r => insertOpp.run(...r).lastInsertRowid);
 console.log(`✓ ${O.length} opportunities`);
 
@@ -702,48 +701,10 @@ const tpls = [
   ['visit','Quarterly review — {acct}','Reviewed YTD usage. {p1} up 15% vs prior year.',90],
 ];
 
-// Months spread across 2026-01 through 2026-03 for realistic data
-const dates2026 = ['2026-01-08','2026-01-14','2026-01-22','2026-01-29',
-                   '2026-02-05','2026-02-12','2026-02-19','2026-02-26',
-                   '2026-03-04','2026-03-08','2026-03-12','2026-03-18','2026-03-25'];
-
-// How many activities per manufacturer tier
-const actsByTier = { KH: 15, '1': 12, '2': 8, '3': 5 };
 // Which accounts to visit for each manufacturer (cycle through)
 const acctPool = [A[0],A[1],A[2],A[6],A[7],A[8],A[12],A[13],A[16],A[17],A[3],A[4],A[9],A[10]];
 const contactPool = [C[0],C[2],C[4],C[9],C[10],C[12],C[16],C[17],C[21],C[23],C[5],C[6],C[13],C[14]];
 
-let totalActs = 0;
-for (let mi = 0; mi < M.length; mi++) {
-  const mfr = mfrData[mi];
-  const tier = mfr[1];
-  const numActs = actsByTier[tier] || 5;
-  const prods = P[mi]; // products for this manufacturer
-
-  for (let ai = 0; ai < numActs; ai++) {
-    const acctIdx = ai % acctPool.length;
-    const tpl = tpls[ai % tpls.length];
-    const date = dates2026[ai % dates2026.length];
-    const p0 = prods[ai % prods.length];
-    const p1 = prods[(ai + 2) % prods.length];
-    const acctId = acctPool[acctIdx];
-    const contId = contactPool[acctIdx];
-
-    const actId = insertAct.run(
-      acctId, contId, tpl[0],
-      tpl[1].replace('{acct}', mfr[0]),
-      `Presented ${mfr[0]} products to account. Focused on key items from their line.`,
-      tpl[2].replace('{p1}', productsByMfr[mi][ai % prods.length][0]).replace('{p2}', productsByMfr[mi][(ai + 2) % prods.length][0]),
-      date, tpl[3]
-    ).lastInsertRowid;
-
-    // Link 2 products per activity
-    insertAP.run(actId, p0);
-    if (p0 !== p1) insertAP.run(actId, p1);
-    totalActs++;
-  }
-}
-console.log(`✓ ${totalActs} activities with product links`);
 
 // ── Campaigns (1–3 per manufacturer) ─────────────────────────────────────────
 const insertCamp = db.prepare(`
@@ -807,7 +768,7 @@ const [TS0, TS1, TS2] = [
   ['US Foods Midwest Food Show', D[1], "Chicago Marriott O'Hare, Chicago IL", '2026-02-06',
    'Healthcare and school-focused operators. Golden Fields and Frontier Natural Foods highlighted.', '22 operators attended. Great Plains interest in natural and grain lines.'],
   ['Performance Food Group Suburban Showcase', D[3], 'Drury Lane, Oakbrook Terrace IL', '2026-04-15',
-   'Regional show with PFG operators. Premium proteins, specialty dairy, and desserts featured.', 'Scheduled — 40 operators invited. Heartland, Olympia, and Colonial Pastry to demo.'],
+   'Regional show with PFG operators. Premium proteins, specialty dairy, and desserts featured.', '38 operators attended. Heartland, Olympia, and Colonial Pastry demoed; ribeye and mascarpone drew the most questions.'],
 ].map(r => insertTS.run(...r).lastInsertRowid);
 
 // Sysco show attendees + products (featuring KH, Summit Ridge, Blue Harbor, Verde Valley, American Dairy)
@@ -910,7 +871,7 @@ const U = userData.map(([name, role, email, title]) => {
   insertUser.run(name, role, email, title);
   return db.prepare('SELECT last_insert_rowid() as id').get().id;
 });
-const reps = U.slice(2, 15); // Bob + the 12 reps // exclude Bill (index 0) and Bob (index 1), and the office staff at the end
+const reps = U.slice(2, 14); // Bob + the 11 reps (excludes Bill, Sarah and Demetra, the office staff at the end)
 console.log(`✓ ${U.length} users (1 ceo + 1 client_manager + 1 manager + 10 reps)`);
 
 // Assign manager + reps to Chicago Division
@@ -944,7 +905,7 @@ for (const userId of reps) {
     }
   }
 }
-console.log(`✓ ${targetCount} sales targets (10 reps × 21 manufacturers × 4 quarters)`);
+console.log(`✓ ${targetCount} sales targets (manager + 11 reps × 21 manufacturers × 4 quarters)`);
 
 // ── 2025 Sales Targets (same structure as 2026) ────────────────────────────
 const insertTarget2025 = db.prepare(`
@@ -971,12 +932,6 @@ const quarterDates2025 = [
   ['2025-04-02','2025-04-16','2025-05-07','2025-05-21','2025-06-04','2025-06-18'], // Q2
   ['2025-07-09','2025-07-23','2025-08-06','2025-08-20','2025-09-03','2025-09-17'], // Q3
   ['2025-10-01','2025-10-15','2025-11-05','2025-11-19','2025-12-03','2025-12-17'], // Q4
-];
-// 2026 Q2-Q4 planned activities
-const quarterDates2026rest = [
-  ['2026-04-02','2026-04-16','2026-05-07','2026-05-21','2026-06-04'], // Q2
-  ['2026-07-09','2026-07-23','2026-08-06','2026-08-20','2026-09-03'], // Q3
-  ['2026-10-01','2026-10-15','2026-11-05','2026-11-19','2026-12-03'], // Q4
 ];
 
 // Activity count per tier per quarter
@@ -1009,33 +964,7 @@ for (let qi = 0; qi < 4; qi++) {
     }
   }
 }
-// 2026 Q2-Q4: planned activities (lighter cadence)
-for (let qi = 0; qi < 3; qi++) {
-  const qDates = quarterDates2026rest[qi];
-  for (let mi = 0; mi < M.length; mi++) {
-    const tier = mfrData[mi][1];
-    const numActs = Math.max(1, Math.floor(actsByTierQ[tier] / 2));
-    const prods = P[mi];
-    for (let ai = 0; ai < numActs; ai++) {
-      const acctIdx = (ai + qi * 2 + 5) % acctPool.length;
-      const tpl = tpls[(ai + qi + 2) % tpls.length];
-      const date = qDates[ai % qDates.length];
-      const p0 = prods[ai % prods.length];
-      const p1 = prods[(ai + 3) % prods.length];
-      const actId = insertAct.run(
-        acctPool[acctIdx], contactPool[acctIdx], tpl[0],
-        tpl[1].replace('{acct}', mfrData[mi][0]),
-        `2026 Q${qi + 2} — ${mfrData[mi][0]} account visit.`,
-        tpl[2].replace('{p1}', productsByMfr[mi][ai % prods.length][0]).replace('{p2}', productsByMfr[mi][(ai + 3) % prods.length][0]),
-        date, tpl[3]
-      ).lastInsertRowid;
-      insertAP.run(actId, p0);
-      if (p0 !== p1) insertAP.run(actId, p1);
-      extraActs++;
-    }
-  }
-}
-console.log(`✓ ${extraActs} additional activities (2025 full year + 2026 Q2–Q4)`);
+console.log(`✓ ${extraActs} additional 2025 activities`);
 
 // ── 2025 Campaigns (spread across all 4 quarters) ─────────────────────────
 const camp2025Tpls = [
@@ -1116,345 +1045,9 @@ console.log(`✓ ${O2025.length} additional 2025 closed opportunities (cases sol
 
 console.log('');
 
-// ── Helper: create a focused pipeline opportunity with 1-2 products ────────────
-const createInitOpp = (acctId, title, stage, due, prodPairs) => {
-  const r = db.prepare(`
-    INSERT INTO opportunities (account_id, title, stage, expected_close_date, notes)
-    VALUES (?, ?, ?, ?, '')
-  `).run(acctId, title, stage, due);
-  const oppId = r.lastInsertRowid;
-  prodPairs.forEach(([prodId, qty]) => {
-    insertOP.run(oppId, prodId, qty, 0);
-  });
-  return oppId;
-};
-
-// ── Operator Call Targets — 1-2 focused products per initiative ───────────────
-// Each initiative = 1 manufacturer + 1 operator + 1 client (the operator) + 1-2 pipeline products
-// Format: [repIdx, mfrIdx, yr, qtr, operatorName, dueDate, notes, oppId_or_null]
-const insertOCT = db.prepare(`
-  INSERT INTO operator_call_targets
-    (user_id, manufacturer_id, year, quarter, operator_name, due_date, notes, created_by)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-`);
-const insertOCTC = db.prepare(`
-  INSERT INTO operator_call_target_clients
-    (target_id, account_id, client_name, client_order, opportunity_id)
-  VALUES (?, ?, ?, ?, ?)
-`);
-
-// ── Operator Call Targets — systematic generation ─────────────────────────────
-// Each Chicago rep gets: 4 KH initiatives + 2 per Tier 1 manufacturer (7 mfrs = 14)
-// = 18 initiatives per rep. reps[0] = Bob (manager), actual reps start at reps[1].
-
-const mfrNames = ['Kraft Heinz','Summit Ridge','Blue Harbor','Verde Valley','American Dairy',
-  'Heartland Meat','Pacific Coast','Alpine Foods','Clearwater','Golden Fields'];
-
-const allAccounts = [
-  { id: A[0],  name: 'The Golden Fork' },
-  { id: A[1],  name: 'Antler & Oak Steakhouse' },
-  { id: A[2],  name: 'Stadium Grill & Bar' },
-  { id: A[3],  name: 'Café Lumière' },
-  { id: A[4],  name: 'Holy Smokes BBQ' },
-  { id: A[5],  name: 'Noodle House Chicago' },
-  { id: A[6],  name: 'The Lakeshore Grill' },
-  { id: A[7],  name: 'Riverside Hotel & Suites' },
-  { id: A[8],  name: 'The Grant Park Inn' },
-  { id: A[9],  name: 'Schaumburg Conf Ctr' },
-  { id: A[10], name: 'Lincoln Elementary' },
-  { id: A[11], name: 'Northshore Unified District' },
-  { id: A[12], name: 'Lake Shore CC' },
-  { id: A[13], name: 'Sunrise Senior Living' },
-  { id: A[14], name: 'Rush Medical Center' },
-  { id: A[15], name: 'Elmhurst Rehabilitation' },
-  { id: A[16], name: 'Chicago Corporate Catering' },
-  { id: A[17], name: 'Taste of Elegance Events' },
-];
-
-// Product pairs per manufacturer (rotated across initiatives)
-const initProducts = {
-  0: [ // Kraft Heinz — 4 initiatives, 4 unique pairs
-    [[P[0][0], 20], [P[0][2], 10]],   // Ketchup + Ranch
-    [[P[0][6], 15], [P[0][7], 12]],   // BBQ Sauce + Yellow Mustard
-    [[P[0][1],  8], [P[0][8], 12]],   // 57 Sauce + Oscar Mayer Bacon
-    [[P[0][0], 25], [P[0][4], 10]],   // Ketchup + Blue Cheese
-  ],
-  1: [ // Summit Ridge — 2 initiatives
-    [[P[1][0], 30], [P[1][4], 60]],   // Chicken Breast + Wings
-    [[P[1][2], 40], [P[1][8], 20]],   // Ground Beef + Chicken Tender
-  ],
-  2: [ // Blue Harbor — 2 initiatives
-    [[P[2][0], 12], [P[2][1], 10]],   // Salmon + Shrimp
-    [[P[2][4], 20], [P[2][2], 15]],   // Tilapia + Cod
-  ],
-  3: [ // Verde Valley — 2 initiatives
-    [[P[3][0], 24], [P[3][1], 50]],   // Romaine + Russet Potatoes
-    [[P[3][3], 12], [P[3][4], 10]],   // Spring Greens + Cherry Tomatoes
-  ],
-  4: [ // American Dairy — 2 initiatives
-    [[P[4][2], 25], [P[4][0], 20]],   // Butter + Heavy Cream
-    [[P[4][1], 30], [P[4][4], 25]],   // Mozzarella + Cheddar
-  ],
-  5: [ // Heartland Meat — 2 initiatives
-    [[P[5][0], 24], [P[5][3], 12]],   // Ribeye + Baby Back Ribs
-    [[P[5][5], 15], [P[5][6],  8]],   // Brisket + Filet Mignon
-  ],
-  6: [ // Pacific Coast — 2 initiatives
-    [[P[6][0], 20], [P[6][1], 48]],   // Sourdough Boule + Pretzel Bun
-    [[P[6][3], 36], [P[6][6], 40]],   // Brioche Bun + Croissant
-  ],
-  7: [ // Alpine Foods — 2 initiatives
-    [[P[7][0], 48], [P[7][4], 100]],  // Mac & Cheese + Potato Wedge
-    [[P[7][1], 36], [P[7][7],  72]],  // Chicken Alfredo + Chicken Nugget
-  ],
-};
-
-const STAGES   = ['planning', 'in_process', 'won', 'lost'];
-const DUE_DATES = ['2026-01-31','2026-02-15','2026-02-28','2026-03-15','2026-03-31','2026-04-15','2026-04-30'];
-const tier1Mfrs = [1, 2, 3, 4, 5, 6, 7];
-const repUsers  = reps.slice(1); // skip reps[0] = Bob (manager)
-
-let octTotal = 0;
-for (let ri = 0; ri < repUsers.length; ri++) {
-  const repId = repUsers[ri];
-
-  // 4 KH initiatives per rep
-  for (let k = 0; k < 4; k++) {
-    const acct    = allAccounts[(ri * 4 + k) % allAccounts.length];
-    const prodPair = initProducts[0][k];
-    const stage   = STAGES[(ri + k) % STAGES.length];
-    const due     = DUE_DATES[(ri * 2 + k) % DUE_DATES.length];
-    const oppId   = createInitOpp(acct.id, `${acct.name} — Kraft Heinz Initiative`, stage, due, prodPair);
-    const tid     = insertOCT.run(repId, M[0], 2026, 1, acct.name, due, 'KH condiment & sauce program.', U[0]).lastInsertRowid;
-    insertOCTC.run(tid, acct.id, acct.name, 1, oppId);
-    octTotal++;
-  }
-
-  // 2 initiatives per Tier 1 manufacturer
-  for (const mfrIdx of tier1Mfrs) {
-    for (let k = 0; k < 2; k++) {
-      const acct    = allAccounts[(ri * 2 + k + mfrIdx * 3) % allAccounts.length];
-      const prodPair = initProducts[mfrIdx][k];
-      const stage   = STAGES[(ri + k + mfrIdx) % STAGES.length];
-      const due     = DUE_DATES[(ri + k + mfrIdx) % DUE_DATES.length];
-      const oppId   = createInitOpp(acct.id, `${acct.name} — ${mfrNames[mfrIdx]} Initiative`, stage, due, prodPair);
-      const tid     = insertOCT.run(repId, M[mfrIdx], 2026, 1, acct.name, due, '', U[0]).lastInsertRowid;
-      insertOCTC.run(tid, acct.id, acct.name, 1, oppId);
-      octTotal++;
-    }
-  }
-}
-console.log(`✓ ${octTotal} operator call targets (4 KH + 2 per Tier 1 per rep)`);
-
-// ── Distributor Initiatives — 1-2 products per initiative ─────────────────────
-// Each = 1 rep targeting 1 distributor to present 1-2 products from 1 manufacturer
-// Format: [repIdx, mfrIdx, distIdx, contactName, contactTitle, dueDate, notes, stage, [[prodName, vol], ...]]
-const insertDI = db.prepare(`
-  INSERT INTO distributor_initiatives
-    (user_id, manufacturer_id, distributor_id, distributor_name, contact_name, contact_title,
-     year, quarter, due_date, notes, created_by)
-  VALUES (?, ?, ?, ?, ?, ?, 2026, 1, ?, ?, ?)
-`);
-const insertDIP = db.prepare(`
-  INSERT INTO distributor_initiative_products (initiative_id, product_name, target_volume, stage)
-  VALUES (?, ?, ?, ?)
-`);
-
-const distNames = ['Sysco Chicago','US Foods Midwest','Gordon Food Service','Performance Food Group'];
-// [repIdx, mfrIdx, distIdx, contactName, contactTitle, due, notes, products: [[name, vol, stage]]]
-const distInitData = [
-  // Ashley (reps[6]) — Q1 2026 focus: get KH Philly Cream Cheese onto Sysco's line card
-  [6, 0, 0, 'Dave Brogan',    'Broadline Category Manager', '2026-03-15',
-   'Philadelphia Cream Cheese + BBQ Sauce — Q1 line review push.',
-   [['Philadelphia Cream Cheese 3lb', 120, 'in_process'], ['Heinz BBQ Sauce Hickory 1gal', 80, 'planning']]],
-
-  // Ashley — Q1 2026: American Dairy butter program at US Foods
-  [6, 4, 1, 'Pam Hendricks',  'Dairy Category Manager',    '2026-04-15',
-   'American Dairy Butter + Heavy Cream — spring line review.',
-   [['Unsalted Butter Sheet Grade AA', 60, 'planning'], ['Heavy Cream 40% Butterfat 1qt 12ct', 45, 'planning']]],
-
-  // Mattie (reps[0]) — Summit Ridge chicken at Sysco
-  [0, 1, 0, 'Dave Brogan',    'Proteins Category Manager', '2026-03-20',
-   'Summit Ridge IQF Chicken Breast — high-volume program pitch.',
-   [['Chicken Breast IQF 6oz', 200, 'in_process'], ['Chicken Wing Jumbo 40lb', 150, 'planning']]],
-
-  // Carlos (reps[1]) — American Dairy at Gordon Food Service
-  [1, 4, 2, 'Mike Callahan',  'Dairy & Beverage Buyer',    '2026-04-01',
-   'American Dairy cheese program — Mozz + Cheddar for GFS restaurant accounts.',
-   [['Shredded Mozzarella Part-Skim 5lb', 80, 'planning'], ['Cheddar Shredded 5lb', 70, 'planning']]],
-
-  // Priya (reps[2]) — Heartland Meat at US Foods
-  [2, 5, 1, 'Pam Hendricks',  'Proteins Category Manager', '2026-03-25',
-   'Heartland USDA Choice beef — Ribeye + Filet for upscale restaurant segment.',
-   [['Ribeye Steak USDA Choice 14oz', 60, 'in_process'], ['Filet Mignon 6oz USDA Choice', 30, 'planning']]],
-
-  // Jake (reps[3]) — Kraft Heinz condiments at Sysco
-  [3, 0, 0, 'Dave Brogan',    'Center of Plate Category Mgr', '2026-02-28',
-   'KH full condiment rack — Ketchup, Mustard, BBQ anchor line card items.',
-   [['Heinz Tomato Ketchup #10 Can', 300, 'won'], ['Heinz Yellow Mustard 1gal', 200, 'won']]],
-
-  // Sarah (reps[4]) — Blue Harbor at Performance Food Group
-  [4, 2, 3, 'Janet Wu',       'Seafood Category Manager',  '2026-04-10',
-   'Blue Harbor Atlantic Salmon + Shrimp — mid-tier restaurant focus.',
-   [['Atlantic Salmon Fillet 6-8oz', 50, 'planning'], ['Shrimp 16/20 P&D IQF', 40, 'planning']]],
-
-  // Marcus (reps[5]) — Heartland at Sysco
-  [5, 5, 0, 'Dave Brogan',    'Proteins Category Manager', '2026-04-20',
-   'Heartland Burger Patty + Baby Back Ribs — casual dining focus.',
-   [['Beef Burger Patty 4oz Formed', 150, 'in_process'], ['Baby Back Ribs 1.75lb avg', 80, 'planning']]],
-
-  // Derek (reps[7]) — Summit Ridge at Gordon Food Service
-  [7, 1, 2, 'Mike Callahan',  'Proteins Buyer',            '2026-03-18',
-   'Summit Ridge chicken line — Breast + Tenders for GFS quick-service accounts.',
-   [['Chicken Breast IQF 6oz', 180, 'planning'], ['Chicken Tender IQF 4oz', 120, 'planning']]],
-
-  // Tanya (reps[8]) — American Dairy at Performance Food Group
-  [8, 4, 3, 'Janet Wu',       'Dairy Category Manager',    '2026-04-05',
-   'American Dairy Greek Yogurt + Cream Cheese — health-segment push.',
-   [['Greek Yogurt Plain 4lb', 60, 'planning'], ['Cream Cheese Block 3lb', 50, 'planning']]],
-
-  // Ryan (reps[9]) — Blue Harbor at Sysco
-  [9, 2, 0, 'Dave Brogan',    'Seafood Category Manager',  '2026-03-30',
-   'Blue Harbor Salmon + Shrimp — Sysco restaurant account volume program.',
-   [['Atlantic Salmon Fillet 6-8oz', 90, 'planning'], ['Shrimp 16/20 P&D IQF', 70, 'in_process']]],
-];
-
-let diCount = 0;
-for (const [ri, mi, di, contact, title, due, notes, products] of distInitData) {
-  const iid = insertDI.run(
-    reps[ri], M[mi], D[di], distNames[di], contact, title, due, notes, U[0]
-  ).lastInsertRowid;
-  for (const [name, vol, stage] of products) {
-    insertDIP.run(iid, name, vol, stage);
-  }
-  diCount++;
-}
-console.log(`✓ ${diCount} distributor initiatives seeded (1-2 products each)`);
-
-// ── Sales Logs (per-rep call activity — used for rep rankings) ────────────────
-// repIdx → [callsFullYear, salesFullYear] spread across 2026 dates
-// reps order: Mattie(0) Carlos(1) Priya(2) Jake(3) Sarah(4) Marcus(5) Ashley(6) Derek(7) Tanya(8) Ryan(9)
-const repCallData = [
-  [reps[3], 30, 8],   // Jake Thompson  → #1 calls / #1 sales
-  [reps[4], 28, 7],   // Sarah O'Brien  → #2
-  [reps[2], 25, 6],   // Priya Patel    → #3
-  [reps[0], 22, 5],   // Mattie Johnson → #4
-  [reps[5], 20, 4],   // Marcus Williams→ #5
-  [reps[7], 19, 3],   // Derek Foster   → #6
-  [reps[1], 18, 3],   // Carlos Rivera  → #7
-  [reps[6], 15, 2],   // Ashley Chen    → #8
-  [reps[9], 14, 2],   // Ryan Kowalski  → #9
-  [reps[8], 12, 1],   // Tanya Nguyen   → #10
-];
-const operators2 = [
-  'The Golden Fork','Holy Smokes BBQ','Stadium Grill & Bar','Rush Medical Center',
-  'Café Lumière','Noodle House Chicago','Riverside Hotel & Suites','Antler & Oak Steakhouse',
-  'Lake Shore Community College','Lincoln Elementary School',
-];
-const insertSL = db.prepare(`
-  INSERT INTO sales_logs (user_id, type, stage, outcome, operator_name, manufacturer_id, activity_date, notes)
-  VALUES (?, 'operator_call', 'complete', ?, ?, ?, ?, '')
-`);
-const jan1 = new Date('2026-01-05');
-function snapToWeekday(d) {
-  const dow = d.getUTCDay();
-  if (dow === 0) d.setUTCDate(d.getUTCDate() + 1); // Sun → Mon
-  else if (dow === 6) d.setUTCDate(d.getUTCDate() + 2); // Sat → Mon
-  return d;
-}
-for (const [userId, callCount, saleCount] of repCallData) {
-  for (let i = 0; i < callCount; i++) {
-    const d = new Date(jan1);
-    d.setDate(d.getDate() + Math.floor(i * (340 / callCount)));
-    snapToWeekday(d);
-    insertSL.run(userId, 'no_sale', operators2[i % operators2.length], M[i % M.length], d.toISOString().slice(0, 10));
-  }
-  for (let i = 0; i < saleCount; i++) {
-    const d = new Date(jan1);
-    d.setDate(d.getDate() + Math.floor(i * (300 / Math.max(saleCount, 1)) + 10));
-    snapToWeekday(d);
-    insertSL.run(userId, 'sale', operators2[i % operators2.length], M[i % M.length], d.toISOString().slice(0, 10));
-  }
-}
-const slTotal = db.prepare('SELECT COUNT(*) as n FROM sales_logs').get().n;
-console.log(`✓ ${slTotal} sales_log entries seeded (per-rep activity for rep rankings)`);
-
-// ── Upcoming Appointments: 3/day per rep, Tue–Thu, 4 weeks ───────────────────
-// 80/20 split: 7 operator + 2 distributor per week per rep (≈ 78/22%, closest integer to 80/20)
-// Day layout: Tue(2 op + 1 dist), Wed(3 op), Thu(2 op + 1 dist)
-const insertAppt = db.prepare(`
-  INSERT INTO sales_logs
-    (user_id, type, stage, operator_name, distributor_id, distributor_name, manufacturer_id, activity_date, notes)
-  VALUES (?, ?, 'planning', ?, ?, ?, ?, ?, '')
-`);
-
-const apptOperatorNames = [
-  'The Golden Fork', 'Antler & Oak Steakhouse', 'Stadium Grill & Bar', 'Café Lumière',
-  'Holy Smokes BBQ', 'Noodle House Chicago', 'The Lakeshore Grill',
-  'Riverside Hotel & Suites', 'The Grant Park Inn', 'Schaumburg Conf Ctr',
-  'Lincoln Elementary', 'Northshore Unified District', 'Lake Shore CC',
-  'Sunrise Senior Living', 'Rush Medical Center', 'Elmhurst Rehabilitation',
-  'Chicago Corporate Catering', 'Taste of Elegance Events',
-];
-const apptDistributors = [
-  { id: D[0], name: 'Sysco Chicago' },
-  { id: D[1], name: 'US Foods Midwest' },
-  { id: D[2], name: 'Gordon Food Service' },
-  { id: D[3], name: 'Performance Food Group' },
-];
-// Priority: KH first (M[0]), then Tier 1 (M[1..7])
-const apptMfrs = [...M.slice(0, 8), ...M.slice(8)];
-
-// 4 weeks: Tue 2026-03-31 → Thu 2026-04-23
-const apptWeeks = [];
-const apptAnchor = new Date('2026-03-31T12:00:00Z');
-for (let w = 0; w < 4; w++) {
-  const tue = new Date(apptAnchor); tue.setUTCDate(tue.getUTCDate() + w * 7);
-  const wed = new Date(tue);        wed.setUTCDate(wed.getUTCDate() + 1);
-  const thu = new Date(tue);        thu.setUTCDate(thu.getUTCDate() + 2);
-  apptWeeks.push([
-    tue.toISOString().slice(0, 10),
-    wed.toISOString().slice(0, 10),
-    thu.toISOString().slice(0, 10),
-  ]);
-}
-
-const apptDayLayouts = [
-  ['op', 'op', 'dist'],  // Tuesday
-  ['op', 'op', 'op'],    // Wednesday
-  ['op', 'op', 'dist'],  // Thursday
-];
-
-let apptTotal = 0;
-const apptReps = repUsers; // 11 actual reps (Bob excluded)
-
-for (let ri = 0; ri < apptReps.length; ri++) {
-  const repId   = apptReps[ri];
-  let opIdx     = ri * 5;
-  let distIdx   = ri;
-  let mfrIdx    = ri * 3;
-
-  for (const [tue, wed, thu] of apptWeeks) {
-    const dates = [tue, wed, thu];
-    for (let di = 0; di < 3; di++) {
-      const date = dates[di];
-      for (const callType of apptDayLayouts[di]) {
-        const mfrId = apptMfrs[mfrIdx % apptMfrs.length];
-        if (callType === 'op') {
-          const opName = apptOperatorNames[opIdx % apptOperatorNames.length];
-          insertAppt.run(repId, 'operator_call', opName, null, null, mfrId, date);
-          opIdx++;
-        } else {
-          const dist = apptDistributors[distIdx % apptDistributors.length];
-          insertAppt.run(repId, 'distributor_call', null, dist.id, dist.name, mfrId, date);
-          distIdx++;
-        }
-        mfrIdx++;
-        apptTotal++;
-      }
-    }
-  }
-}
-console.log(`✓ ${apptTotal} upcoming appointments (${apptReps.length} reps × 9/week × 4 weeks, ~78% operator / ~22% distributor)`);
+// ── 2026: the full year of demo activity ─────────────────────────────────────
+// Sales logs, calls, deals won and lost, initiatives, targets, trade shows,
+// campaigns, samples and recaps from January through today. See lib/demoYear.js.
+require('./lib/demoYear').seedDemoYear(db);
 
 syncAnnualCasesFromSkus();
