@@ -1269,7 +1269,7 @@ export default function OperatorTargets() {
           ← Dashboard
         </Link>
         <div className="flex items-center justify-between gap-4 flex-wrap mt-1">
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
             {manufacturer ? `${manufacturer.name} — Initiatives` : 'Initiatives'}
           </h1>
           <button onClick={() => setShowNewForm(true)} disabled={showNewForm}

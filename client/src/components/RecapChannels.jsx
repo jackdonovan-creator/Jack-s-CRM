@@ -30,8 +30,8 @@ export default function RecapChannels() {
   if (!channels) return null;
 
   return (
-    <div className="bg-white rounded-xl border p-4 space-y-4" style={{ borderColor: '#DDDBDA' }}>
-      <h3 className="text-sm font-bold text-[#032D60]">Send a recap from anywhere</h3>
+    <div className="bg-white rounded-xl border p-4 space-y-4" style={{ borderColor: '#E8E6E3' }}>
+      <h3 className="text-sm font-bold text-gray-900">Send a recap from anywhere</h3>
 
       {channels.ai_configured === false && (
         <p className="text-xs text-red-600 bg-red-50 rounded px-3 py-2">AI is not set up on the server yet (ANTHROPIC_API_KEY), so recaps can be saved but not drafted.</p>
@@ -51,7 +51,7 @@ export default function RecapChannels() {
           <p className="font-semibold">Email or forward</p>
           {channels.email ? (
             <p className="text-xs text-gray-500">
-              Send or forward to <a className="font-mono text-[#0176D3] break-all" href={`mailto:${channels.email}?subject=Recap`}>{channels.email}</a> from {currentUser?.email ? <span className="font-mono">{currentUser.email}</span> : 'the email on your CRM profile'}.
+              Send or forward to <a className="font-mono text-[#0E6F66] break-all" href={`mailto:${channels.email}?subject=Recap`}>{channels.email}</a> from {currentUser?.email ? <span className="font-mono">{currentUser.email}</span> : 'the email on your CRM profile'}.
               Forwarded threads with buyers work too.
             </p>
           ) : (
@@ -65,7 +65,7 @@ export default function RecapChannels() {
         <div className="text-sm text-gray-700 flex-1 min-w-0">
           <p className="font-semibold">Text</p>
           {channels.sms ? (
-            <p className="text-xs text-gray-500">Text your recap to <a className="font-mono text-[#0176D3]" href={`sms:${channels.sms}`}>{channels.sms}</a> from your linked mobile number.</p>
+            <p className="text-xs text-gray-500">Text your recap to <a className="font-mono text-[#0E6F66]" href={`sms:${channels.sms}`}>{channels.sms}</a> from your linked mobile number.</p>
           ) : (
             <p className="text-xs text-gray-400">Not set up yet. Texting needs a Twilio number. You can link your mobile now so it's ready.</p>
           )}
@@ -81,7 +81,7 @@ export default function RecapChannels() {
               onClick={savePhone}
               disabled={phone === savedPhone}
               className="px-3 py-1.5 text-xs font-semibold rounded-lg text-white disabled:opacity-40"
-              style={{ background: '#0176D3' }}
+              style={{ background: '#0E6F66' }}
             >
               Save
             </button>

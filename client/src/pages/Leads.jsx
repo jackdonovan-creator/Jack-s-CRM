@@ -234,7 +234,7 @@ export default function Leads() {
     <div className="p-4 sm:p-6 space-y-5 max-w-5xl">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Leads</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Leads</h1>
           <p className="text-sm text-gray-500 max-w-xl">
             Multi-manufacturer opportunities picked from your real sales, operator menus, past visits and unfollowed trade show contacts, aimed at your quarterly gaps. Nothing goes into your pipeline until you add it.
           </p>

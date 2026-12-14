@@ -821,7 +821,7 @@ export default function Opportunities() {
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Pipeline</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Pipeline</h1>
           <p className="text-gray-500 text-sm">
             {oppRowCount} opportunities{iniRowCount > 0 ? ` + ${iniRowCount} initiative${iniRowCount !== 1 ? 's' : ''}` : ''} — {loading ? '…' : periodLabel}
           </p>

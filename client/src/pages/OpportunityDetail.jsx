@@ -54,7 +54,7 @@ export default function OpportunityDetail() {
       <div className="card p-5 mb-6">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">{opp.title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{opp.title}</h1>
             <div className="flex items-center gap-3 mt-2">
               <StageBadge stage={opp.stage} />
             </div>

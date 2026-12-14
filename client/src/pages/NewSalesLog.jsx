@@ -657,7 +657,7 @@ export default function NewSalesLog() {
           ← Back
         </button>
         <div className="flex-1">
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
             {TYPE_OPTIONS.find(o => o.value === type)?.icon}{' '}
             {TYPE_OPTIONS.find(o => o.value === type)
               ? `${TYPE_OPTIONS.find(o => o.value === type).label}${TYPE_OPTIONS.find(o => o.value === type).sub ? ` – ${TYPE_OPTIONS.find(o => o.value === type).sub}` : ''}`

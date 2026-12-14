@@ -429,7 +429,7 @@ export default function EmailDrafts() {
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold text-gray-900">Email Drafts</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Email Drafts</h1>
         {tab === 'weekly' && (
           <button onClick={() => setShowForm(s => !s)} className="btn-primary">
             {showForm ? 'Cancel' : '+ Generate Draft'}
