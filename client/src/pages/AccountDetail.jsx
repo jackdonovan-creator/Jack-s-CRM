@@ -111,6 +111,50 @@ function ActivityForm({ initial = {}, accountId, contacts = [], onSubmit, onCanc
   );
 }
 
+// Menu items (pasted or typed) feed Generate Leads' product matching.
+function MenuCard({ account, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(account.menu_text || '');
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const r = await api.updateAccountMenu(account.id, text);
+      onSaved(r);
+      setEditing(false);
+    } finally { setSaving(false); }
+  };
+  return (
+    <div className="card p-5 mb-6">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="font-semibold text-gray-900">Menu</h2>
+        {!editing && (
+          <button onClick={() => { setText(account.menu_text || ''); setEditing(true); }} className="text-sm text-brand-600 hover:underline">
+            {account.menu_text ? 'Edit' : 'Add menu'}
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <textarea className="input text-sm" rows={6} value={text} onChange={e => setText(e.target.value)}
+            placeholder="Paste menu items or a menu link, e.g. Fish tacos, shrimp po' boy, wings (buffalo, BBQ), Caesar salad…" />
+          <div className="flex gap-2 mt-2">
+            <button onClick={save} disabled={saving} className="btn-primary text-sm px-3 disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+            <button onClick={() => setEditing(false)} className="text-sm text-gray-500 px-2">Cancel</button>
+          </div>
+        </>
+      ) : account.menu_text ? (
+        <>
+          <p className="text-sm text-gray-700 whitespace-pre-line">{account.menu_text}</p>
+          {account.menu_updated_at && <p className="text-xs text-gray-400 mt-2">Updated {account.menu_updated_at.slice(0, 10)}</p>}
+        </>
+      ) : (
+        <p className="text-sm text-gray-500">No menu on file. Adding menu items helps Generate Leads match the right products to this operator.</p>
+      )}
+    </div>
+  );
+}
+
 export default function AccountDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -244,6 +288,8 @@ export default function AccountDetail() {
           <div className="mt-4 pt-4 border-t border-gray-100 text-sm text-gray-600">{account.notes}</div>
         )}
       </div>
+
+      <MenuCard account={account} onSaved={r => setAccount(a => ({ ...a, ...r }))} />
 
       {/* Quick stats */}
       <div className="grid grid-cols-3 gap-4 mb-6">

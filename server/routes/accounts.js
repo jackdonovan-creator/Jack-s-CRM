@@ -97,6 +97,17 @@ router.put('/:id', (req, res) => {
   res.json(db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.params.id));
 });
 
+// PUT /api/accounts/:id/menu { menu_text } — menu items or a menu link, used by Generate Leads
+router.put('/:id/menu', (req, res) => {
+  const text = String(req.body?.menu_text ?? '').trim();
+  const r = db.prepare(`
+    UPDATE accounts SET menu_text = ?, menu_updated_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END,
+      updated_at = datetime('now') WHERE id = ?
+  `).run(text || null, text || null, req.params.id);
+  if (!r.changes) return res.status(404).json({ error: 'Account not found' });
+  res.json(db.prepare('SELECT id, menu_text, menu_updated_at FROM accounts WHERE id = ?').get(req.params.id));
+});
+
 // DELETE account
 router.delete('/:id', (req, res) => {
   const account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.params.id);

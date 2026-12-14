@@ -34,6 +34,7 @@ import SampleRoom from './pages/SampleRoom';
 import SampleOrders from './pages/SampleOrders';
 import SampleSummary from './pages/SampleSummary';
 import WarehouseCheck from './pages/WarehouseCheck';
+import Leads from './pages/Leads';
 import { UserProvider, useUser } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="accounts/:id" element={<AccountDetail />} />
           <Route path="contacts" element={<Contacts />} />
           <Route path="contacts/:id" element={<ContactDetail />} />
+          <Route path="leads" element={<Leads />} />
           <Route path="opportunities" element={<Opportunities />} />
           <Route path="opportunities/:id" element={<OpportunityDetail />} />
           <Route path="activities" element={<Activities />} />

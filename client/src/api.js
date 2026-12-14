@@ -110,6 +110,14 @@ export const api = {
   deleteTradeShow: (id) => request(`/trade-shows/${id}`, { method: 'DELETE' }),
   addTradeShowAttendee: (id, data) => request(`/trade-shows/${id}/attendees`, { method: 'POST', body: data }),
   removeTradeShowAttendee: (showId, attendeeId) => request(`/trade-shows/${showId}/attendees/${attendeeId}`, { method: 'DELETE' }),
+  updateTradeShowAttendee: (showId, attendeeId, data) => request(`/trade-shows/${showId}/attendees/${attendeeId}`, { method: 'PUT', body: data }),
+
+  // Generate Leads
+  getLeads: (params = {}) => request(`/leads?${new URLSearchParams(params)}`),
+  generateLeads: (data) => request('/leads/generate', { method: 'POST', body: data }),
+  acceptLead: (id, data = {}) => request(`/leads/${id}/accept`, { method: 'POST', body: data }),
+  dismissLead: (id, reason) => request(`/leads/${id}/dismiss`, { method: 'POST', body: { reason } }),
+  updateAccountMenu: (id, menu_text) => request(`/accounts/${id}/menu`, { method: 'PUT', body: { menu_text } }),
   addTradeShowProduct: (id, data) => request(`/trade-shows/${id}/products`, { method: 'POST', body: data }),
   removeTradeShowProduct: (showId, productId) => request(`/trade-shows/${showId}/products/${productId}`, { method: 'DELETE' }),
 

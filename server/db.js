@@ -876,3 +876,39 @@ try {
 try {
   require('./lib/samples').ensureSchema(db);
 } catch (e) { console.error('sample room schema:', e.message); }
+
+// ── Generate Leads ──────────────────────────────────────────────────────────
+// Menu information on accounts, follow-up tracking on trade show attendees, and
+// the leads Claude drafts for a rep. A lead becomes an opportunity only when the
+// rep accepts it.
+for (const col of ['menu_text TEXT', 'menu_updated_at TEXT']) {
+  try { db.exec(`ALTER TABLE accounts ADD COLUMN ${col}`); } catch (_) {}
+}
+for (const col of ['followed_up_at TEXT', 'interest TEXT']) {
+  try { db.exec(`ALTER TABLE trade_show_attendees ADD COLUMN ${col}`); } catch (_) {}
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS leads (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL,
+    batch_id        TEXT NOT NULL,
+    year            INTEGER NOT NULL,
+    quarter         INTEGER NOT NULL,
+    account_id      INTEGER,
+    account_name    TEXT NOT NULL,
+    title           TEXT NOT NULL,
+    pitch           TEXT,
+    lines_json      TEXT NOT NULL DEFAULT '[]',
+    sources_json    TEXT NOT NULL DEFAULT '[]',
+    est_annual_cases REAL,
+    generated_by    TEXT NOT NULL DEFAULT 'claude' CHECK(generated_by IN ('claude','rules')),
+    status          TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','accepted','dismissed')),
+    dismiss_reason  TEXT,
+    opportunity_id  INTEGER,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
+  )
+`);
