@@ -18,7 +18,7 @@ const baseNavGroups = [
     items: [
       { to: '/', label: 'Dashboard', icon: '◈', end: true },
       { to: '/recaps', label: 'Recap My Day', icon: '◉' },
-      { to: '/leads', label: 'Generate Leads', icon: '✦' },
+      { to: '/leads', label: 'Generate Leads', icon: '✦', repOnly: true },
       { to: '/initiatives', label: 'Initiatives', icon: '◎' },
       { to: '/opportunities', label: 'Pipeline', icon: '◆' },
       { to: '/calendar', label: 'Calendar', icon: '◻' },
@@ -210,6 +210,10 @@ export default function Layout() {
     : isManager
     ? withSamples([baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)])
     : withSamples(baseNavGroups);
+  // Generate Leads is for sales reps only.
+  const visibleNavGroups = navGroups.map(g => ({
+    ...g, items: g.items.filter(i => !i.repOnly || currentUser?.role === 'rep'),
+  }));
 
   // Sample requests waiting for the office manager, shown next to Sample Orders.
   const canApproveSamples = ['office_manager', 'manager', 'ceo'].includes(currentUser?.role);
@@ -364,7 +368,7 @@ export default function Layout() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-2">
-          {navGroups.map(({ label, items, collapsible }) => {
+          {visibleNavGroups.map(({ label, items, collapsible }) => {
             const isCollapsed = collapsible && collapsedGroups[label];
             return (
             <div key={label} className="mb-1">

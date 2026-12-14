@@ -40,6 +40,9 @@ router.get('/', (req, res) => {
 router.post('/generate', async (req, res) => {
   const userId = parseInt(req.body?.user_id);
   if (!userId) return res.status(400).json({ error: 'user_id is required' });
+  const user = db.prepare('SELECT role FROM users WHERE id = ?').get(userId);
+  if (!user) return res.status(404).json({ error: 'Unknown user' });
+  if (user.role !== 'rep') return res.status(403).json({ error: 'Generate Leads is for sales reps' });
   const { year, quarter } = period(req);
   try {
     const result = await leadGen.generateLeads(db, { userId, year, quarter, client: getAnthropic() });

@@ -101,12 +101,12 @@ export default function Dashboard() {
           <p className="text-gray-500 text-sm">{periodLabel}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
+          {currentUser?.role === 'rep' && <Link
             to="/leads?generate=1"
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold px-3 py-1.5 shadow-sm hover:bg-brand-700"
           >
             ✦ Generate Leads
-          </Link>
+          </Link>}
           <select
             value={year}
             onChange={e => setYear(e.target.value)}

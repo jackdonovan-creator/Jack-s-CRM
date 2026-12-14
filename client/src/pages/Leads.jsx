@@ -190,14 +190,14 @@ export default function Leads() {
   const autoRan = useRef(false);
 
   const load = useCallback(async () => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.role !== 'rep') return;
     try {
       setData(await api.getLeads({ user_id: currentUser.id }));
     } catch (e) { setError(e.message); } finally { setLoading(false); }
   }, [currentUser?.id]);
 
   const generate = useCallback(async () => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.role !== 'rep') return;
     setBusy(true); setError(null);
     try {
       setRun(await api.generateLeads({ user_id: currentUser.id }));
@@ -215,6 +215,14 @@ export default function Leads() {
       generate();
     }
   }, [params, currentUser, generate, setParams]);
+
+  if (currentUser && currentUser.role !== 'rep') {
+    return (
+      <div className="p-6">
+        <div className="card p-8 text-center text-sm text-gray-500">Generate Leads is for sales reps. Switch to a sales rep to use it.</div>
+      </div>
+    );
+  }
 
   const update = (id, patch) => setData(d => ({ ...d, leads: d.leads.map(l => l.id === id ? { ...l, ...patch } : l) }));
   const leads = data?.leads || [];
