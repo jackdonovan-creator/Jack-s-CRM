@@ -112,13 +112,13 @@ router.post('/:id/attendees', (req, res) => {
   const show = db.prepare('SELECT * FROM trade_shows WHERE id = ?').get(req.params.id);
   if (!show) return res.status(404).json({ error: 'Trade show not found' });
 
-  const { account_id, contact_id, notes } = req.body;
+  const { account_id, contact_id, notes, interest } = req.body;
   if (!account_id) return res.status(400).json({ error: 'account_id is required' });
 
   const result = db.prepare(`
-    INSERT INTO trade_show_attendees (trade_show_id, account_id, contact_id, notes)
-    VALUES (?, ?, ?, ?)
-  `).run(req.params.id, account_id, contact_id || null, notes || null);
+    INSERT INTO trade_show_attendees (trade_show_id, account_id, contact_id, notes, interest)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(req.params.id, account_id, contact_id || null, notes || null, interest || null);
 
   res.status(201).json(db.prepare(`
     SELECT tsa.*, a.name as account_name, c.first_name || ' ' || c.last_name as contact_name
@@ -127,6 +127,20 @@ router.post('/:id/attendees', (req, res) => {
     LEFT JOIN contacts c ON c.id = tsa.contact_id
     WHERE tsa.id = ?
   `).get(result.lastInsertRowid));
+});
+
+// PUT attendee follow-up: { followed_up: true|false, interest? }
+// Unfollowed attendees feed Generate Leads.
+router.put('/:id/attendees/:attendeeId', (req, res) => {
+  const row = db.prepare('SELECT * FROM trade_show_attendees WHERE id = ? AND trade_show_id = ?')
+    .get(req.params.attendeeId, req.params.id);
+  if (!row) return res.status(404).json({ error: 'Attendee not found' });
+  const { followed_up, interest } = req.body || {};
+  const followedUpAt = followed_up === undefined ? row.followed_up_at
+    : followed_up ? (row.followed_up_at || new Date().toISOString().slice(0, 10)) : null;
+  db.prepare('UPDATE trade_show_attendees SET followed_up_at = ?, interest = ? WHERE id = ?')
+    .run(followedUpAt, interest === undefined ? row.interest : (interest || null), row.id);
+  res.json(db.prepare('SELECT * FROM trade_show_attendees WHERE id = ?').get(row.id));
 });
 
 // DELETE attendee

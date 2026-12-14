@@ -18,6 +18,7 @@ const baseNavGroups = [
     items: [
       { to: '/', label: 'Dashboard', icon: '◈', end: true },
       { to: '/recaps', label: 'Recap My Day', icon: '◉' },
+      { to: '/leads', label: 'Generate Leads', icon: '✦' },
       { to: '/initiatives', label: 'Initiatives', icon: '◎' },
       { to: '/opportunities', label: 'Pipeline', icon: '◆' },
       { to: '/calendar', label: 'Calendar', icon: '◻' },

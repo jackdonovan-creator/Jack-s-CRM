@@ -66,6 +66,11 @@ export default function TradeShows() {
     } catch (e) { alert(e.message); }
   }
 
+  async function toggleFollowUp(attendee, followed) {
+    const row = await api.updateTradeShowAttendee(detailShow.id, attendee.id, { followed_up: followed });
+    setDetailShow(s => ({ ...s, attendees: s.attendees.map(x => x.id === attendee.id ? { ...x, followed_up_at: row.followed_up_at } : x) }));
+  }
+
   async function removeAttendee(id) {
     await api.removeTradeShowAttendee(detailShow.id, id);
     refreshDetail();
@@ -273,7 +278,13 @@ export default function TradeShows() {
                         <span className="font-medium">{a.account_name}</span>
                         {a.contact_name && <span className="text-gray-400 ml-2">({a.contact_name})</span>}
                       </div>
-                      <button onClick={() => removeAttendee(a.id)} className="text-xs text-red-400 hover:text-red-600">Remove</button>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <label className="flex items-center gap-1 text-xs text-gray-500" title="Unfollowed contacts feed Generate Leads">
+                          <input type="checkbox" checked={!!a.followed_up_at} onChange={e => toggleFollowUp(a, e.target.checked)} />
+                          Followed up
+                        </label>
+                        <button onClick={() => removeAttendee(a.id)} className="text-xs text-red-400 hover:text-red-600">Remove</button>
+                      </div>
                     </div>
                   ))}
                 </div>

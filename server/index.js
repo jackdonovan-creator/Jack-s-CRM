@@ -49,6 +49,7 @@ app.use('/api/inbound-sms', require('./routes/inbound-sms'));
 app.use('/api/recaps', require('./routes/recaps'));
 app.use('/api/import', require('./routes/import'));
 app.use('/api/samples', require('./routes/samples'));
+app.use('/api/leads', require('./routes/leads'));
 
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));

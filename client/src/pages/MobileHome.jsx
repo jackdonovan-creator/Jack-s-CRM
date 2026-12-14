@@ -136,6 +136,21 @@ export default function MobileHome() {
         </div>
       )}
 
+      {/* Generate Leads: multi-manufacturer opportunities aimed at this quarter's gaps */}
+      <div className="px-4 mb-4">
+        <Link
+          to="/leads?generate=1"
+          className="flex items-center gap-3 bg-white rounded-xl px-4 py-3 shadow-sm active:opacity-80"
+          style={{ borderLeft: '4px solid #7C3AED' }}
+        >
+          <span className="text-xl">✦</span>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-[#032D60]">Generate Leads</p>
+            <p className="text-xs text-gray-500 truncate">Fill your quarterly gaps with multi-client pitches</p>
+          </div>
+        </Link>
+      </div>
+
       {/* Single-call forms: the fallback */}
       <div className="px-4 mb-6">
         <button
