@@ -130,7 +130,7 @@ export default function ImportAccounts() {
           const active = stepKeys.indexOf(step) >= i;
           return (
             <div key={label} className="flex items-center gap-2">
-              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${active ? 'bg-[#0E6F66] text-white' : 'bg-gray-200 text-gray-500'}`}>
+              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${active ? 'bg-[#D14614] text-white' : 'bg-gray-200 text-gray-500'}`}>
                 {i + 1}
               </div>
               <span className={active ? 'font-semibold text-gray-800' : 'text-gray-400'}>{label}</span>
@@ -148,7 +148,7 @@ export default function ImportAccounts() {
       {step === 'upload' && (
         <div className="bg-white border border-gray-200 rounded-xl p-6">
           <label
-            className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-[#0E6F66] hover:bg-blue-50/30 transition-colors"
+            className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-[#D14614] hover:bg-blue-50/30 transition-colors"
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); }}
           >
@@ -156,7 +156,7 @@ export default function ImportAccounts() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
             {file ? (
-              <span className="text-sm font-medium text-[#0E6F66]">{file.name}</span>
+              <span className="text-sm font-medium text-[#D14614]">{file.name}</span>
             ) : (
               <>
                 <span className="text-sm font-medium text-gray-600">Drop your file here or click to browse</span>
@@ -170,7 +170,7 @@ export default function ImportAccounts() {
           <div className="mt-5 flex items-center gap-3">
             <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
               <input type="checkbox" checked={clearExisting} onChange={e => setClearExisting(e.target.checked)}
-                className="w-4 h-4 rounded border-gray-300 text-[#0E6F66]" />
+                className="w-4 h-4 rounded border-gray-300 text-[#D14614]" />
               Replace existing accounts (delete all current accounts first)
             </label>
           </div>
@@ -183,7 +183,7 @@ export default function ImportAccounts() {
             onClick={handlePreview}
             disabled={!file || loading}
             className="mt-5 w-full py-2.5 rounded-lg text-white font-semibold text-sm transition-colors disabled:opacity-40"
-            style={{ background: '#0E6F66' }}
+            style={{ background: '#D14614' }}
           >
             {loading ? 'Reading file…' : 'Continue →'}
           </button>
@@ -201,7 +201,7 @@ export default function ImportAccounts() {
               </span>
             </div>
             {preview.groupedByCuisine && (
-              <p className="text-sm text-[#0E6F66] bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mb-3">
+              <p className="text-sm text-[#D14614] bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mb-3">
                 Pivot-table export detected. Lowercase group rows are saved as each account's cuisine and segment, and {preview.skipped} blank/total rows are skipped.
               </p>
             )}
@@ -217,7 +217,7 @@ export default function ImportAccounts() {
                   <select
                     value={mapping[header] || ''}
                     onChange={e => setMapping(m => ({ ...m, [header]: e.target.value }))}
-                    className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0E6F66]"
+                    className="flex-1 text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#D14614]"
                   >
                     {ACCOUNT_COLUMNS.map(c => (
                       <option key={c.value} value={c.value}>{c.label}</option>
@@ -267,7 +267,7 @@ export default function ImportAccounts() {
               onClick={handleImport}
               disabled={!Object.values(mapping).includes('name') || refreshing || !preview.accountCount}
               className="flex-1 py-2.5 rounded-lg text-white font-semibold text-sm transition-colors disabled:opacity-40"
-              style={{ background: '#0E6F66' }}
+              style={{ background: '#D14614' }}
             >
               {clearExisting
                 ? `Import ${preview.accountCount.toLocaleString()} accounts (replace existing)`
@@ -283,7 +283,7 @@ export default function ImportAccounts() {
       {/* Step 3: Importing */}
       {step === 'importing' && (
         <div className="bg-white border border-gray-200 rounded-xl p-10 text-center">
-          <div className="w-12 h-12 border-4 border-[#0E6F66] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-12 h-12 border-4 border-[#D14614] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-gray-700 font-medium">{progress}</p>
           <p className="text-sm text-gray-400 mt-1">This may take a moment for large files…</p>
         </div>
@@ -310,7 +310,7 @@ export default function ImportAccounts() {
             </p>
           )}
           <div className="flex justify-center gap-3">
-            <a href="/accounts" className="px-5 py-2 rounded-lg text-white text-sm font-semibold" style={{ background: '#0E6F66' }}>
+            <a href="/accounts" className="px-5 py-2 rounded-lg text-white text-sm font-semibold" style={{ background: '#D14614' }}>
               View Accounts →
             </a>
             <button onClick={reset} className="px-5 py-2 rounded-lg text-sm font-medium text-gray-600 border border-gray-300 hover:bg-gray-50">

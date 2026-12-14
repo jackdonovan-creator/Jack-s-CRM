@@ -52,7 +52,7 @@ function SummaryCard({ label, value, sub, icon, accent, rank }) {
     orange: 'bg-orange-50 ring-orange-200/70',
   };
   return (
-    <div className="rounded-xl bg-white border border-gray-200/80 p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="rounded-2xl bg-white border border-gray-200 p-5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5">
       <div className="flex items-center justify-between mb-3">
         <span className={`w-9 h-9 rounded-lg ring-1 flex items-center justify-center text-base ${accents[accent] || accents.blue}`}>{icon}</span>
         <div className="flex items-center gap-1.5">
@@ -64,7 +64,7 @@ function SummaryCard({ label, value, sub, icon, accent, rank }) {
           {sub && <span className="text-xs text-gray-500">{sub}</span>}
         </div>
       </div>
-      <div className="text-[28px] leading-8 font-semibold tracking-tight text-gray-900 tabular-nums">{value}</div>
+      <div className="font-display text-4xl leading-10 font-bold tracking-tight text-gray-900 tabular-nums">{value}</div>
       <div className="text-xs font-medium text-gray-500 mt-1">{label}</div>
     </div>
   );

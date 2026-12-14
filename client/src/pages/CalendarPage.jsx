@@ -205,7 +205,7 @@ export default function CalendarPage() {
                 <div className="flex items-center justify-between mb-1">
                   <span className={`w-7 h-7 flex items-center justify-center text-sm font-medium rounded-full ${
                     isToday
-                      ? 'bg-[#0E6F66] text-white'
+                      ? 'bg-[#D14614] text-white'
                       : cell.current
                         ? 'text-gray-800'
                         : 'text-gray-400'
@@ -221,7 +221,7 @@ export default function CalendarPage() {
                   ))}
                   {dayEvents.length > 3 && (
                     <button
-                      className="text-[10px] text-[#0E6F66] font-medium hover:underline w-full text-left pl-1"
+                      className="text-[10px] text-[#D14614] font-medium hover:underline w-full text-left pl-1"
                       onClick={() => setSelectedEvent({ _group: true, events: dayEvents, key })}
                     >
                       +{dayEvents.length - 3} more
@@ -252,7 +252,7 @@ export default function CalendarPage() {
                   {DAYS_SHORT[d.getDay()]}
                 </div>
                 <div className={`mx-auto mt-1 w-9 h-9 flex items-center justify-center rounded-full text-lg font-bold ${
-                  isToday ? 'bg-[#0E6F66] text-white' : 'text-gray-800'
+                  isToday ? 'bg-[#D14614] text-white' : 'text-gray-800'
                 }`}>
                   {d.getDate()}
                 </div>
@@ -605,7 +605,7 @@ export default function CalendarPage() {
                 onClick={() => switchView(v)}
                 className={`px-4 py-1.5 font-medium transition-colors capitalize ${
                   view === v
-                    ? 'bg-[#0E6F66] text-white'
+                    ? 'bg-[#D14614] text-white'
                     : 'text-gray-600 hover:bg-gray-50'
                 }`}
               >
@@ -617,9 +617,9 @@ export default function CalendarPage() {
           <Link
             to="/sales-logs/new"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-white transition-colors shadow-sm"
-            style={{ background: '#0E6F66' }}
-            onMouseOver={e => e.currentTarget.style.background = '#0D5953'}
-            onMouseOut={e => e.currentTarget.style.background = '#0E6F66'}
+            style={{ background: '#D14614' }}
+            onMouseOver={e => e.currentTarget.style.background = '#AD3611'}
+            onMouseOut={e => e.currentTarget.style.background = '#D14614'}
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />

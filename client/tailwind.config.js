@@ -1,19 +1,19 @@
 /** @type {import('tailwindcss').Config} */
 
-// Design tokens for the CRM. Brand is a deep "fresh herb" teal; neutrals are
-// warm stone greys so the app feels lighter than the old Salesforce look.
+// Design tokens for the CRM. Brand is a bold paprika orange on warm ink and
+// cream neutrals; headings use Bricolage Grotesque, body text Inter.
 const brand = {
-  50:  '#EEF8F6',
-  100: '#D4EEEA',
-  200: '#A8DDD5',
-  300: '#72C4B9',
-  400: '#3DA699',
-  500: '#16877B',
-  600: '#0E6F66',
-  700: '#0D5953',
-  800: '#0E4844',
-  900: '#0C3936',
-  950: '#082624',
+  50:  '#FFF4EE',
+  100: '#FFE4D5',
+  200: '#FFC4A6',
+  300: '#FF9C6E',
+  400: '#F7733D',
+  500: '#EA5A1F',
+  600: '#D14614',
+  700: '#AD3611',
+  800: '#8A2D14',
+  900: '#702814',
+  950: '#3D1207',
 };
 
 const stone = {
@@ -35,15 +35,17 @@ export default {
   theme: {
     extend: {
       fontFamily: {
+        display: ['"Bricolage Grotesque Variable"', '"Inter Variable"', 'sans-serif'],
         sans: ['"Inter Variable"', 'Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
       },
       colors: {
         brand,
         gray: stone,
         ink: '#1C1917',
-        canvas: '#F6F5F3',
+        canvas: '#F7F3EC',
+        night: '#171412',
         sf: {
-          navy:   brand[900],
+          navy:   '#171412',
           blue:   brand[600],
           'blue-light': brand[400],
           'blue-bg':    brand[50],

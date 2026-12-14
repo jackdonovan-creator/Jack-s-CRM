@@ -18,7 +18,7 @@ export default function SampleSummary() {
           <p className="text-sm text-gray-500">What's in house, what's on the way, and what's below the baseline we always keep.</p>
         </div>
         <div className="text-sm text-gray-600">
-          Last warehouse walkthrough: {lw ? <Link to="/samples/walkthrough" className="text-[#0E6F66] hover:underline">{when(lw.created_at)} by {lw.user_name}</Link> : <span className="text-amber-700 font-semibold">none yet</span>}
+          Last warehouse walkthrough: {lw ? <Link to="/samples/walkthrough" className="text-[#D14614] hover:underline">{when(lw.created_at)} by {lw.user_name}</Link> : <span className="text-amber-700 font-semibold">none yet</span>}
         </div>
       </div>
 

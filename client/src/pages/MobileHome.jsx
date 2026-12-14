@@ -11,7 +11,7 @@ const LOG_ACTIONS = [
     icon: '🍽️',
     label: 'Operator Call',
     desc: 'Restaurant, hotel, school, or food service operator',
-    color: '#0E6F66',
+    color: '#D14614',
   },
   {
     to: '/sales-logs/new?type=distributor_call',
@@ -103,13 +103,13 @@ export default function MobileHome() {
       {/* Greeting */}
       <div className="px-4 pt-5 pb-3">
         <p className="text-sm text-gray-500 font-medium">Hey, {firstName} 👋</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 mt-0.5">How did today go?</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900 mt-0.5">How did today go?</h1>
       </div>
 
       {/* Recap My Day: the main way to log */}
       <div className="px-4 mb-4">
-        <div className="relative overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 text-white rounded-2xl px-4 py-6 flex flex-col items-center text-center shadow-lg">
-          <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-brand-400/20 blur-2xl" />
+        <div className="relative overflow-hidden bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 text-white rounded-2xl px-4 py-6 flex flex-col items-center text-center shadow-lg">
+          <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber-300/40 blur-2xl" />
           <button
             onClick={() => setRecapModal({ item: null, autoVoice: true })}
             aria-label="Recap my day by voice"
@@ -120,11 +120,11 @@ export default function MobileHome() {
               <path d="M5.5 9.643a.75.75 0 00-1.5 0V10c0 3.06 2.29 5.585 5.25 5.954V17.5h-1.5a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5H10.5v-1.546A6.001 6.001 0 0016 10v-.357a.75.75 0 00-1.5 0V10a4.5 4.5 0 01-9 0v-.357z" />
             </svg>
           </button>
-          <p className="relative text-lg font-semibold tracking-tight mt-4">Recap My Day</p>
-          <p className="relative text-[13px] text-brand-100/80 mt-1 max-w-xs">Tap and talk through every stop. AI logs each call for you to check.</p>
+          <p className="relative font-display text-2xl font-bold tracking-tight mt-4">Recap My Day</p>
+          <p className="relative text-[13px] text-white/85 mt-1 max-w-xs">Tap and talk through every stop. AI logs each call for you to check.</p>
           <div className="relative flex gap-2 mt-4 text-xs">
-            <button onClick={() => setRecapModal({ item: null, autoVoice: false })} className="px-3 py-1.5 rounded-full bg-white/10 ring-1 ring-white/15 font-medium text-white active:bg-white/20">Type instead</button>
-            <Link to="/recaps" className="px-3 py-1.5 rounded-full bg-white/10 ring-1 ring-white/15 font-medium text-white active:bg-white/20">Email or text a recap</Link>
+            <button onClick={() => setRecapModal({ item: null, autoVoice: false })} className="px-3 py-1.5 rounded-full bg-white/15 ring-1 ring-white/25 font-semibold text-white active:bg-white/25">Type instead</button>
+            <Link to="/recaps" className="px-3 py-1.5 rounded-full bg-white/15 ring-1 ring-white/25 font-semibold text-white active:bg-white/25">Email or text a recap</Link>
           </div>
         </div>
       </div>
@@ -181,8 +181,8 @@ export default function MobileHome() {
       {/* Recent activity feed */}
       <div className="px-4 flex-1">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold tracking-tight text-gray-900">Recent activity</h2>
-          <Link to="/activities" className="text-sm font-semibold text-brand-700">
+          <h2 className="text-lg font-bold tracking-tight text-gray-900">Recent activity</h2>
+          <Link to="/activities" className="text-sm font-semibold text-brand-600">
             See all
           </Link>
         </div>

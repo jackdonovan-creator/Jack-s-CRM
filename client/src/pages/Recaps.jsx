@@ -34,7 +34,7 @@ export default function Recaps() {
         />
       )}
 
-      <div className="bg-[#0C3936] text-white rounded-2xl p-5 md:p-6">
+      <div className="bg-[#1C1917] text-white rounded-2xl p-5 md:p-6">
         <h1 className="text-xl font-bold">Recap My Day</h1>
         <p className="text-sm text-brand-200 mt-1">
           Tell the CRM about every call at once. AI writes the logs; you check them and save.
@@ -80,9 +80,9 @@ export default function Recaps() {
 
       <p className="text-xs text-gray-500 text-center">
         Need to log one call in detail?{' '}
-        <Link className="text-[#0E6F66] font-semibold" to="/sales-logs/new?type=operator_call">Operator call</Link>{' · '}
-        <Link className="text-[#0E6F66] font-semibold" to="/sales-logs/new?type=distributor_call">Distributor call</Link>{' · '}
-        <Link className="text-[#0E6F66] font-semibold" to="/sales-logs/new?type=trade_show">Trade show</Link>
+        <Link className="text-[#D14614] font-semibold" to="/sales-logs/new?type=operator_call">Operator call</Link>{' · '}
+        <Link className="text-[#D14614] font-semibold" to="/sales-logs/new?type=distributor_call">Distributor call</Link>{' · '}
+        <Link className="text-[#D14614] font-semibold" to="/sales-logs/new?type=trade_show">Trade show</Link>
       </p>
     </div>
   );

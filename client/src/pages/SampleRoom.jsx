@@ -238,7 +238,7 @@ export default function SampleRoom() {
       <div className="flex items-center gap-1 border-b" style={{ borderColor: '#E8E6E3' }}>
         {[['registry', 'Registry & baseline'], ['log', 'Log']].map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${tab === k ? 'border-[#0E6F66] text-[#0E6F66]' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 ${tab === k ? 'border-[#D14614] text-[#D14614]' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
             {label}
           </button>
         ))}
@@ -251,7 +251,7 @@ export default function SampleRoom() {
           <div className="flex flex-wrap items-center gap-2">
             {[{ key: '', label: 'All', icon: '' }, ...LOCATIONS].map(l => (
               <button key={l.key} onClick={() => setLocation(l.key)}
-                className={`px-3 py-1.5 rounded-full text-sm border ${location === l.key ? 'bg-[#0C3936] text-white border-[#0C3936]' : 'bg-white text-gray-700 border-[#E8E6E3] hover:bg-gray-50'}`}>
+                className={`px-3 py-1.5 rounded-full text-sm border ${location === l.key ? 'bg-[#1C1917] text-white border-[#1C1917]' : 'bg-white text-gray-700 border-[#E8E6E3] hover:bg-gray-50'}`}>
                 {l.icon} {l.label} <span className="opacity-60">{items.filter(i => !l.key || i.location === l.key).length}</span>
               </button>
             ))}
@@ -290,7 +290,7 @@ export default function SampleRoom() {
                       <td className="px-4 py-2.5 text-right text-gray-600">{i.on_order || '—'}</td>
                       <td className="px-4 py-2.5"><Pill cls={st.cls}>{st.label}</Pill></td>
                       <td className="px-4 py-2.5 text-right">
-                        <button className="text-xs font-semibold text-[#0E6F66] hover:underline" onClick={() => setChanging(i)}>
+                        <button className="text-xs font-semibold text-[#D14614] hover:underline" onClick={() => setChanging(i)}>
                           {canEdit ? 'Log change' : 'Pull sample'}
                         </button>
                       </td>
