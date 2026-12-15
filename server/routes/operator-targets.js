@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { callIdeas } = require('../lib/callIdeas');
+const { makeEstimator } = require('../lib/caseEstimate');
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -289,6 +291,88 @@ router.post('/client/:id/opportunity', (req, res) => {
     .run(oppResult.lastInsertRowid, req.params.id);
 
   res.json({ opportunity_id: oppResult.lastInsertRowid });
+});
+
+// ── GET /api/operator-targets/:id/recommendations ───────────────────────────
+// Other clients and products worth bringing to this operator: they match a dish
+// on its menu, aren't on this initiative, and have never been shown there.
+router.get('/:id/recommendations', (req, res) => {
+  const target = db.prepare('SELECT * FROM operator_call_targets WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'Target not found' });
+  const account = db.prepare('SELECT id, name, menu_text, annual_revenue FROM accounts WHERE LOWER(name) = LOWER(?) LIMIT 1')
+    .get(target.operator_name);
+  const clients = db.prepare('SELECT client_name, opportunity_id FROM operator_call_target_clients WHERE target_id = ?').all(target.id);
+  const mfr = db.prepare('SELECT name FROM manufacturers WHERE id = ?').get(target.manufacturer_id);
+  const onInitiative = clients.filter(c => c.opportunity_id).flatMap(c =>
+    db.prepare('SELECT product_id FROM opportunity_products WHERE opportunity_id = ?').all(c.opportunity_id).map(r => r.product_id));
+  if (!account?.menu_text) return res.json({ ideas: [], reason: 'no_menu', has_menu: false });
+  const { ideas, reason } = callIdeas(db, {
+    operatorName: account.name, menu: account.menu_text,
+    showingNames: [...clients.map(c => c.client_name), mfr?.name].filter(Boolean),
+    excludeProductIds: onInitiative, limit: 3, perManufacturer: 2,
+  });
+  const est = makeEstimator(db);
+  for (const i of ideas) for (const p of i.products) p.est_cases = est.line({ product_id: p.product_id }, account);
+  res.json({ ideas, reason, has_menu: true });
+});
+
+// ── POST /api/operator-targets/:id/clients ──────────────────────────────────
+// Add one client (and optionally one product) without touching the others.
+router.post('/:id/clients', (req, res) => {
+  const target = db.prepare('SELECT * FROM operator_call_targets WHERE id = ?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'Target not found' });
+  const name = String(req.body.client_name || '').trim();
+  if (!name) return res.status(400).json({ error: 'client_name is required' });
+  const productId = req.body.product_id ? parseInt(req.body.product_id, 10) : null;
+  const qty = Math.max(0, parseInt(req.body.quantity, 10) || 0);
+
+  const clientId = db.transaction(() => {
+    let client = db.prepare('SELECT * FROM operator_call_target_clients WHERE target_id = ? AND LOWER(client_name) = LOWER(?)')
+      .get(target.id, name);
+    if (!client) {
+      const mfr = db.prepare('SELECT name FROM manufacturers WHERE id = ?').get(target.manufacturer_id);
+      const opp = db.prepare(`
+        INSERT INTO opportunities (account_id, title, stage, expected_close_date, notes)
+        VALUES (?, ?, 'planning', ?, ?)
+      `).run(findOrCreateAccount(target.operator_name), `${mfr?.name || ''} — ${name} (${target.operator_name})`,
+             target.due_date || null, target.notes || null);
+      const order = db.prepare('SELECT COALESCE(MAX(client_order), 0) + 1 AS n FROM operator_call_target_clients WHERE target_id = ?').get(target.id).n;
+      const id = db.prepare(`
+        INSERT INTO operator_call_target_clients (target_id, account_id, client_name, client_order, opportunity_id)
+        VALUES (?, NULL, ?, ?, ?)
+      `).run(target.id, name, order, opp.lastInsertRowid).lastInsertRowid;
+      client = { id, opportunity_id: opp.lastInsertRowid };
+    }
+    if (productId) {
+      let oppId = client.opportunity_id;
+      if (!oppId) {
+        oppId = db.prepare(`INSERT INTO opportunities (account_id, title, stage, expected_close_date) VALUES (?, ?, 'planning', ?)`)
+          .run(findOrCreateAccount(target.operator_name), `${name} (${target.operator_name})`, target.due_date || null).lastInsertRowid;
+        db.prepare('UPDATE operator_call_target_clients SET opportunity_id = ? WHERE id = ?').run(oppId, client.id);
+      }
+      db.prepare(`INSERT OR IGNORE INTO opportunity_products (opportunity_id, product_id, quantity, unit_price, stage)
+        VALUES (?, ?, ?, 0, 'planning')`).run(oppId, productId, qty);
+      db.prepare(`UPDATE opportunities SET annual_cases = (SELECT COALESCE(SUM(quantity), 0) FROM opportunity_products WHERE opportunity_id = ?)
+        WHERE id = ?`).run(oppId, oppId);
+    }
+    return client.id;
+  })();
+  res.status(201).json({ client_id: clientId });
+});
+
+// ── DELETE /api/operator-targets/client/:id ─────────────────────────────────
+// Remove one client; its planning-stage deal goes with it.
+router.delete('/client/:id', (req, res) => {
+  const client = db.prepare('SELECT * FROM operator_call_target_clients WHERE id = ?').get(req.params.id);
+  if (!client) return res.status(404).json({ error: 'Client not found' });
+  db.transaction(() => {
+    db.prepare('DELETE FROM operator_call_target_clients WHERE id = ?').run(client.id);
+    if (client.opportunity_id) {
+      const opp = db.prepare('SELECT stage FROM opportunities WHERE id = ?').get(client.opportunity_id);
+      if (opp?.stage === 'planning') db.prepare('DELETE FROM opportunities WHERE id = ?').run(client.opportunity_id);
+    }
+  })();
+  res.json({ success: true });
 });
 
 module.exports = router;

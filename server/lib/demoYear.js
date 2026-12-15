@@ -453,7 +453,7 @@ function seedDemoYear(db, { asOf } = {}) {
             ? rand.pick(['KH condiment & sauce program.', 'Heinz ketchup and Kraft dressings conversion.', 'Philadelphia cream cheese placement.', 'Oscar Mayer bacon and Heinz sauces.'])
             : rand.pick([`Get ${lines[0].product.name} on the menu.`, `${m.name} focus account for Q${q}.`, 'Tasting set up with the chef.', '']);
           const tid = insOCT.run(rep.id, m.id, YEAR, q, acct.name, due, note, manager?.id || null, stamp(plusDays(from, rand.int(0, 10)), 9)).lastInsertRowid;
-          const cid = insOCTC.run(tid, acct.id, acct.name, deal.id).lastInsertRowid;
+          const cid = insOCTC.run(tid, acct.id, m.name, deal.id).lastInsertRowid;
           for (const l of lines) insOCTCP.run(cid, l.product.name, Math.round(l.qty / 52) || 1);
           (initiativesByRepMfrQ[`${rep.id}:${m.id}:${q}`] ||= []).push(acct);
           octCount++;

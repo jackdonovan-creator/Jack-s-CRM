@@ -137,293 +137,121 @@ function StageSelect({ value, lossReason, onSave }) {
   );
 }
 
-// ── Product (SKU) autocomplete write-in ──────────────────────────────────────
-let _skuListCounter = 0;
-function ProductAutocomplete({ value: currentProductId, products, onSave }) {
-  const listId = `sku-list-${++_skuListCounter}`;
-  const getLabel = p => p.sku ? `${p.sku} · ${p.name}` : p.name;
-  const currentProduct = products.find(p => String(p.id) === String(currentProductId));
-
-  const [text, setText] = useState(currentProduct ? getLabel(currentProduct) : '');
-  const [error, setError] = useState(false);
-  const listIdRef = useRef(`sku-list-${Math.random().toString(36).slice(2)}`);
-
-  useEffect(() => {
-    const p = products.find(p => String(p.id) === String(currentProductId));
-    setText(p ? getLabel(p) : '');
-  }, [currentProductId, products]);
-
-  const handleBlur = async () => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      const p = products.find(p => String(p.id) === String(currentProductId));
-      setText(p ? getLabel(p) : '');
-      return;
-    }
-    const match = products.find(p =>
-      getLabel(p).toLowerCase() === trimmed.toLowerCase() ||
-      p.name.toLowerCase() === trimmed.toLowerCase() ||
-      (p.sku && p.sku.toLowerCase() === trimmed.toLowerCase())
-    );
-    if (match) {
-      setError(false);
-      if (String(match.id) !== String(currentProductId)) await onSave(match.id);
-    } else {
-      setError(true);
-      setTimeout(() => {
-        setError(false);
-        const p = products.find(p => String(p.id) === String(currentProductId));
-        setText(p ? getLabel(p) : '');
-      }, 1400);
-    }
+// ── Quick add: type, then tap a match ────────────────────────────────────────
+function QuickAdd({ placeholder, options, onPick, className = '' }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(null);
+  const t = q.trim().toLowerCase();
+  const matches = t ? options.filter(o => `${o.label} ${o.sub || ''}`.toLowerCase().includes(t)).slice(0, 6) : [];
+  const pick = async (o) => {
+    setBusy(o.id);
+    try { await onPick(o); setQ(''); } finally { setBusy(null); }
   };
-
   return (
-    <>
-      <datalist id={listIdRef.current}>
-        {products.map(p => <option key={p.id} value={getLabel(p)} />)}
-      </datalist>
-      <input
-        list={listIdRef.current}
-        value={text}
-        onChange={e => { setText(e.target.value); setError(false); }}
-        onBlur={handleBlur}
-        placeholder="Type SKU or product name…"
-        className={`text-xs rounded-lg px-2 py-1 w-full focus:outline-none focus:ring-2 transition-colors ${
-          error
-            ? 'border border-red-400 bg-red-50 focus:ring-red-300'
-            : 'border border-gray-200 bg-white focus:ring-brand-400 hover:border-gray-300'
-        }`}
-      />
-    </>
-  );
-}
-
-// ── SKU row (one product line within a client) ───────────────────────────────
-function SkuRow({ oppProd, oppId, mfrProducts, onUpdate, onDelete, isFirst, clientId, onEnsureOpp }) {
-  const products = mfrProducts;
-
-  const handleProductChange = async (productId) => {
-    let resolvedOppId = oppId;
-    if (!resolvedOppId) {
-      const res = await onEnsureOpp(clientId);
-      resolvedOppId = res.opportunity_id;
-    }
-    if (oppProd.id) {
-      // Replace: delete old, add new — or update isn't supported, so delete + add
-      await api.deleteOpportunityProduct(resolvedOppId, oppProd.id);
-    }
-    await api.addOpportunityProduct(resolvedOppId, { product_id: productId, quantity: oppProd.quantity || 1 });
-    onUpdate();
-  };
-
-  const handleVolumeChange = async (quantity) => {
-    if (!oppProd.id || !oppId) return;
-    await api.updateOpportunityProduct(oppId, oppProd.id, { quantity: quantity ?? 0 });
-    onUpdate();
-  };
-
-  const handleStageChange = async (stage, loss_reason) => {
-    if (!oppProd.id || !oppId) return;
-    await api.updateOpportunityProduct(oppId, oppProd.id, { stage, loss_reason });
-    onUpdate();
-  };
-
-  const handleDelete = async () => {
-    if (!oppProd.id || !oppId) return;
-    await api.deleteOpportunityProduct(oppId, oppProd.id);
-    onUpdate();
-  };
-
-  return (
-    <div className={`grid items-center gap-2 ${isFirst ? '' : 'mt-1'}`}
-      style={{ gridTemplateColumns: '2fr 3fr 1fr 1fr auto' }}>
-      {/* Client name placeholder (only first row shows it, via parent) */}
-      <div />
-      {/* SKU select */}
-      <ProductSelect
-        value={oppProd.product_id ? String(oppProd.product_id) : ''}
-        products={products}
-        onSave={handleProductChange}
-      />
-      {/* Volume */}
-      <InlineNumber
-        value={oppProd.quantity}
-        onSave={handleVolumeChange}
-        placeholder="qty"
-      />
-      {/* Stage */}
-      <StageSelect value={oppProd.stage} lossReason={oppProd.loss_reason} onSave={handleStageChange} />
-      {/* Delete */}
-      <button onClick={handleDelete}
-        className="text-gray-300 hover:text-red-400 text-base leading-none transition-colors">×</button>
+    <div className={className}>
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder={placeholder}
+        onKeyDown={e => { if (e.key === 'Enter' && matches[0]) pick(matches[0]); if (e.key === 'Escape') setQ(''); }}
+        className="w-full text-xs bg-transparent border-0 border-b border-dashed border-gray-200 hover:border-gray-300 focus:border-brand-400 focus:outline-none px-1 py-1 placeholder:text-gray-400" />
+      {matches.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {matches.map(o => (
+            <button key={o.id} onClick={() => pick(o)} disabled={busy != null}
+              className="text-xs px-2 py-0.5 rounded-full ring-1 ring-brand-200 bg-white text-gray-800 hover:bg-brand-50 disabled:opacity-60">
+              {busy === o.id ? 'Adding…' : <>+ {o.label}{o.sub && <span className="text-gray-400"> · {o.sub}</span>}</>}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-// ── Client block (one row per client with all its SKUs) ──────────────────────
-function ClientBlock({ client, oppId, mfrId, mfrProducts, allProducts, onRefresh, onDelete, showRepColumn, reps }) {
-  const [localName, setLocalName] = useState(client.client_name || '');
-  const [addingProduct, setAddingProduct] = useState(false);
-  const [newSkuId, setNewSkuId] = useState('');
-  const [newSkuVolume, setNewSkuVolume] = useState('');
-  const [newSkuStatus, setNewSkuStatus] = useState('planning');
-
-  useEffect(() => setLocalName(client.client_name || ''), [client.client_name]);
-
-  const saveName = async (name) => {
-    if (!name.trim()) return;
-    await api.patchInitiativeClient(client.id, { client_name: name.trim() });
-  };
-
-  const ensureOpp = async () => {
-    const res = await api.ensureClientOpportunity(client.id);
-    return res;
-  };
-
-  const handleAddProduct = async () => {
-    if (!newSkuId) return;
-    let resolvedOppId = oppId || client.opportunity_id;
-    if (!resolvedOppId) {
-      const res = await ensureOpp();
-      resolvedOppId = res.opportunity_id;
-    }
-    await api.addOpportunityProduct(resolvedOppId, {
-      product_id: parseInt(newSkuId),
-      quantity: parseInt(newSkuVolume, 10) || 0,
-      stage: newSkuStatus,
-    });
-    setNewSkuId('');
-    setNewSkuVolume('');
-    setNewSkuStatus('planning');
-    setAddingProduct(false);
-    onRefresh();
-  };
-
-  const products = mfrId ? allProducts.filter(p => p.manufacturer_id === parseInt(mfrId)) : allProducts;
-  const resolvedOppId = oppId || client.opportunity_id;
+// ── Client rows (one client with all its SKU lines) ─────────────────────────
+function ClientBlock({ client, allProducts, onRefresh, onDelete }) {
+  const oppId = client.opportunity_id;
+  const ensureOpp = async () => oppId || (await api.ensureClientOpportunity(client.id)).opportunity_id;
+  const onDeal = new Set(client.opp_products.map(p => p.product_id));
+  const own = allProducts.filter(p => (p.manufacturer_name || '').toLowerCase() === (client.client_name || '').toLowerCase());
+  const options = (own.length ? own : allProducts)
+    .filter(p => !onDeal.has(p.id))
+    .map(p => ({ id: p.id, label: p.name, sub: own.length ? p.sku : p.manufacturer_name }));
 
   return (
-    <div className="py-2 border-t border-gray-50 first:border-t-0">
-      {/* Column layout: client name | SKU | Volume | Status | × */}
-      <div className="grid items-start gap-2" style={{ gridTemplateColumns: '2fr 3fr 1fr 1fr auto' }}>
+    <div className="grid gap-x-3 py-1.5 border-t border-gray-100 first:border-t-0 sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="flex items-start gap-1 min-w-0 pt-0.5">
+        <InlineText value={client.client_name} placeholder="Client…"
+          onSave={name => name && api.patchInitiativeClient(client.id, { client_name: name }).then(onRefresh)}
+          className="flex-1 min-w-0 text-sm font-semibold text-gray-900" />
+        {oppId && <Link to={`/opportunities/${oppId}`} title="Open in Pipeline" className="text-brand-600 hover:text-brand-800 text-xs pt-1">↗</Link>}
+        <button onClick={onDelete} title="Remove client" className="text-gray-300 hover:text-red-500 text-sm leading-none pt-1">×</button>
+      </div>
+      <div className="min-w-0">
+        {client.opp_products.map(prod => (
+          <div key={prod.id} className="grid items-center gap-2 grid-cols-[minmax(0,1fr)_4.5rem_6.5rem_1rem] py-0.5">
+            <span className="text-sm text-gray-800 truncate" title={prod.product_name}>{prod.product_name}</span>
+            <InlineNumber value={prod.quantity} placeholder="0"
+              onSave={async qty => { await api.updateOpportunityProduct(oppId, prod.id, { quantity: qty ?? 0 }); onRefresh(); }}
+              className="text-right font-mono text-xs" />
+            <StageSelect value={prod.stage} lossReason={prod.loss_reason}
+              onSave={async (stage, loss_reason) => { await api.updateOpportunityProduct(oppId, prod.id, { stage, loss_reason }); onRefresh(); }} />
+            <button onClick={async () => { await api.deleteOpportunityProduct(oppId, prod.id); onRefresh(); }}
+              title="Remove product" className="text-gray-300 hover:text-red-500 text-sm leading-none">×</button>
+          </div>
+        ))}
+        <QuickAdd placeholder={client.opp_products.length ? '+ product' : '+ add a product'} options={options}
+          className="max-w-md"
+          onPick={async o => { await api.addOpportunityProduct(await ensureOpp(), { product_id: o.id, quantity: 0 }); await onRefresh(); }} />
+      </div>
+    </div>
+  );
+}
 
-        {/* Client name cell (spans all SKU rows) */}
-        <div className="pt-0.5 flex items-center gap-1">
-          {resolvedOppId && (
-            <Link to={`/opportunities/${resolvedOppId}`}
-              title="View in Pipeline"
-              className="text-green-500 hover:text-green-700 text-xs font-bold shrink-0">↗</Link>
-          )}
-          <input
-            value={localName}
-            onChange={e => setLocalName(e.target.value)}
-            onBlur={() => saveName(localName)}
-            placeholder="Client name…"
-            className="flex-1 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5 text-sm font-semibold text-gray-800 transition-colors min-w-0"
-          />
-        </div>
+// ── Suggested clients & products for an initiative ──────────────────────────
+function Suggestions({ targetId, version, onAdded }) {
+  const [recs, setRecs] = useState(null);
+  const [adding, setAdding] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.getInitiativeRecommendations(targetId).then(r => live && setRecs(r)).catch(() => live && setRecs({ ideas: [], has_menu: false }));
+    return () => { live = false; };
+  }, [targetId, version]);
 
-        {/* SKU rows — first one aligns with client name row */}
-        {client.opp_products.length > 0 ? (
-          <div className="col-span-4 space-y-1">
-            {client.opp_products.map((prod, i) => (
-              <div key={prod.id} className="grid items-center gap-2"
-                style={{ gridTemplateColumns: '3fr 1fr 1fr auto' }}>
-                <ProductAutocomplete
-                  value={prod.product_id ? String(prod.product_id) : ''}
-                  products={products}
-                  onSave={async (productId) => {
-                    if (resolvedOppId && prod.id) {
-                      await api.deleteOpportunityProduct(resolvedOppId, prod.id);
-                    }
-                    const oid = resolvedOppId || (await ensureOpp()).opportunity_id;
-                    await api.addOpportunityProduct(oid, { product_id: productId, quantity: prod.quantity || 1 });
-                    onRefresh();
-                  }}
-                />
-                <InlineNumber
-                  value={prod.quantity}
-                  onSave={async (qty) => {
-                    if (resolvedOppId && prod.id)
-                      await api.updateOpportunityProduct(resolvedOppId, prod.id, { quantity: qty ?? 0 });
-                    onRefresh();
-                  }}
-                  placeholder="wk vol"
-                />
-                <StageSelect
-                  value={prod.stage}
-                  lossReason={prod.loss_reason}
-                  onSave={async (stage, loss_reason) => {
-                    if (resolvedOppId && prod.id)
-                      await api.updateOpportunityProduct(resolvedOppId, prod.id, { stage, loss_reason });
-                    onRefresh();
-                  }}
-                />
-                <button
-                  onClick={async () => {
-                    if (resolvedOppId && prod.id) {
-                      await api.deleteOpportunityProduct(resolvedOppId, prod.id);
-                      onRefresh();
-                    }
-                  }}
-                  className="text-gray-300 hover:text-red-400 text-base leading-none transition-colors">×</button>
+  const add = async (idea, p) => {
+    setAdding(p.product_id);
+    try {
+      await api.addInitiativeClient(targetId, { client_name: idea.manufacturer, product_id: p.product_id, quantity: p.est_cases || 0 });
+      await onAdded();
+    } finally { setAdding(null); }
+  };
+
+  return (
+    <div>
+      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-brand-700 mb-1.5">✦ Bring next</p>
+      {!recs ? (
+        <p className="text-xs text-gray-400">Reading the menu…</p>
+      ) : !recs.ideas.length ? (
+        <p className="text-xs text-gray-500">{recs.has_menu
+          ? 'Everything on the menu that we carry is already here or has been shown before.'
+          : 'No menu on file for this operator. Add one on the account page to get ideas.'}</p>
+      ) : (
+        <ul className="space-y-2">
+          {recs.ideas.map(i => (
+            <li key={i.manufacturer_id}>
+              <p className="text-xs font-semibold text-gray-900">{i.manufacturer}
+                {i.tier && <span className="ml-1 font-mono text-[10px] text-gray-400">{i.tier === 'KH' ? 'KH' : `T${i.tier}`}</span>}</p>
+              <p className="text-[11px] text-gray-500 leading-snug line-clamp-2" title={i.why}>{i.why}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {i.products.map(p => (
+                  <button key={p.product_id} onClick={() => add(i, p)} disabled={adding != null}
+                    className="text-[11px] px-2 py-0.5 rounded-full ring-1 ring-brand-200 bg-white text-gray-800 hover:bg-brand-100 disabled:opacity-60">
+                    {adding === p.product_id ? 'Adding…' : <>+ {p.name} <span className="font-mono text-brand-700">~{Math.round(p.est_cases || 0).toLocaleString()} cs</span></>}
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="col-span-3 text-xs text-gray-300 pt-1 italic">no SKUs yet</div>
-        )}
-
-        {/* Delete client button (aligned right on first row) */}
-        {client.opp_products.length === 0 && (
-          <button onClick={onDelete}
-            className="text-gray-200 hover:text-red-400 text-base leading-none transition-colors self-start pt-1">×</button>
-        )}
-      </div>
-
-      {/* Add SKU row */}
-      <div className="mt-2">
-        {addingProduct ? (
-          <div className="grid items-center gap-2" style={{ gridTemplateColumns: '3fr 1fr 1fr auto auto' }}>
-            <select
-              autoFocus
-              value={newSkuId}
-              onChange={e => setNewSkuId(e.target.value)}
-              className="text-xs rounded-lg px-2 py-1 border border-brand-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400"
-            >
-              <option value="">— select product —</option>
-              {products.map(p => (
-                <option key={p.id} value={String(p.id)}>
-                  {p.sku ? `${p.sku} · ${p.name}` : p.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              min={0}
-              value={newSkuVolume}
-              onChange={e => setNewSkuVolume(e.target.value)}
-              placeholder="wk vol"
-              className="text-xs rounded-lg px-2 py-1 border border-brand-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400 text-right"
-            />
-            <select
-              value={newSkuStatus}
-              onChange={e => setNewSkuStatus(e.target.value)}
-              className={`text-xs font-medium px-2 py-1 rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-brand-400 cursor-pointer ${STAGE_COLORS[newSkuStatus]}`}
-            >
-              {STAGES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-            <button onClick={handleAddProduct}
-              className="text-xs bg-brand-600 text-white px-2 py-1 rounded-lg hover:bg-brand-700 font-medium">Add</button>
-            <button onClick={() => { setAddingProduct(false); setNewSkuId(''); setNewSkuVolume(''); setNewSkuStatus('planning'); }}
-              className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
-          </div>
-        ) : (
-          <button onClick={() => setAddingProduct(true)}
-            className="text-xs text-brand-500 hover:text-brand-700 font-medium">+ Add SKU</button>
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -669,193 +497,97 @@ function DraftTextModal({ target, contact, clients, onClose }) {
   );
 }
 
-// ── Initiative card (inline editable, no "Edit" button) ─────────────────────
+// ── Initiative (inline editable; suggestions alongside) ─────────────────────
 function InitiativeCard({
-  target, mfrId, allProducts, distributors, isManager, reps,
-  onRefreshTarget, onDelete, contact, accounts, manufacturers,
+  target, allProducts, distributors, showRep,
+  onDelete, contact, manufacturers,
 }) {
   const distListId = useRef(`dist-${Math.random().toString(36).slice(2)}`);
   const [clients, setClients] = useState(target.clients || []);
-  const [addingClient, setAddingClient] = useState(false);
-  const [newClientName, setNewClientName] = useState('');
+  const [version, setVersion] = useState(0);
   const [showDraftEmail, setShowDraftEmail] = useState(false);
   const [showDraftText, setShowDraftText] = useState(false);
 
   useEffect(() => setClients(target.clients || []), [target]);
 
-  const patchHeader = async (field, value) => {
-    await api.patchOperatorTarget(target.id, { [field]: value });
-  };
+  const patchHeader = (field, value) => api.patchOperatorTarget(target.id, { [field]: value });
 
-  const refresh = useCallback(() => {
-    const params = { year: target.year, quarter: target.quarter };
-    if (mfrId) params.manufacturer_id = mfrId;
-    api.getOperatorTargets(params)
-      .then(all => {
-        const found = all.find(t => t.id === target.id);
-        if (found) setClients(found.clients || []);
-      });
-  }, [target.id, target.year, target.quarter, mfrId]);
+  // Re-read just this initiative so the page doesn't reload around you.
+  const refresh = useCallback(async () => {
+    const all = await api.getOperatorTargets({ year: target.year, quarter: target.quarter, manufacturer_id: target.manufacturer_id });
+    const found = all.find(t => t.id === target.id);
+    if (found) setClients(found.clients || []);
+    setVersion(v => v + 1);
+  }, [target.id, target.year, target.quarter, target.manufacturer_id]);
 
-  const handleAddClient = async () => {
-    if (!newClientName.trim()) return;
-    // Create the client record + opportunity via the full PUT
-    const updated = {
-      operator_name:    target.operator_name,
-      distributor_name: target.distributor_name,
-      due_date:         target.due_date,
-      notes:            target.notes,
-      user_id:          target.user_id,
-      clients: [
-        ...clients.map(c => ({ client_name: c.client_name, products: [] })),
-        { client_name: newClientName.trim(), products: [] },
-      ],
-    };
-    await api.updateOperatorTarget(target.id, updated);
-    setNewClientName('');
-    setAddingClient(false);
-    onRefreshTarget();
-  };
-
-  const handleDeleteClient = async (clientIdx) => {
-    const updated = {
-      operator_name:    target.operator_name,
-      distributor_name: target.distributor_name,
-      due_date:         target.due_date,
-      notes:            target.notes,
-      user_id:          target.user_id,
-      clients: clients
-        .filter((_, i) => i !== clientIdx)
-        .map(c => ({ client_name: c.client_name, products: [] })),
-    };
-    await api.updateOperatorTarget(target.id, updated);
-    onRefreshTarget();
-  };
-
-  const mfrProducts = mfrId
-    ? allProducts.filter(p => p.manufacturer_id === parseInt(mfrId))
-    : allProducts;
+  const onIt = new Set(clients.map(c => (c.client_name || '').toLowerCase()));
+  const mfrOptions = (manufacturers || [])
+    .filter(m => !onIt.has(m.name.toLowerCase()))
+    .map(m => ({ id: m.id, label: m.name, sub: m.tier ? (m.tier === 'KH' ? 'KH' : `Tier ${m.tier}`) : null }));
+  const totalCases = clients.reduce((s, c) => s + c.opp_products.reduce((a, p) => a + (Number(p.quantity) || 0), 0), 0);
+  const due = target.due_date
+    ? new Date(target.due_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : null;
 
   return (
     <>
-    {showDraftText && (
-      <DraftTextModal
-        target={target}
-        contact={contact}
-        clients={clients}
-        onClose={() => setShowDraftText(false)}
-      />
-    )}
-    {showDraftEmail && (
-      <DraftEmailModal
-        target={target}
-        contact={contact}
-        clients={clients}
-        onClose={() => setShowDraftEmail(false)}
-      />
-    )}
-    <div className="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-      {/* ── Card header */}
-      <div className="px-5 py-3 bg-gray-50/80 border-b border-gray-100">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-            <span className="text-xs text-gray-400 shrink-0">via</span>
-            <datalist id={distListId.current}>
-              {(distributors || []).map(d => <option key={d.id} value={d.name} />)}
-            </datalist>
-            <input
-              list={distListId.current}
-              defaultValue={target.distributor_name || ''}
-              onBlur={e => patchHeader('distributor_name', e.target.value.trim() || null)}
-              placeholder="Distributor…"
-              className="text-xs text-gray-500 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5 min-w-[100px]"
-            />
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setShowDraftEmail(true)}
-              className="text-xs text-brand-600 hover:text-brand-800 border border-brand-200 hover:bg-brand-50 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"
-            >
-              ✉ Draft Email
-            </button>
-            <button
-              onClick={() => setShowDraftText(true)}
-              className="text-xs text-green-600 hover:text-green-800 border border-green-200 hover:bg-green-50 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"
-            >
-              💬 Draft Text
-            </button>
-            <button onClick={onDelete}
-              className="text-xs text-red-400 hover:text-red-600 font-medium transition-colors">
-              Delete
-            </button>
-          </div>
-        </div>
-        {/* Notes */}
-        <input
-          type="text"
-          defaultValue={target.notes || ''}
+    {showDraftText && <DraftTextModal target={target} contact={contact} clients={clients} onClose={() => setShowDraftText(false)} />}
+    {showDraftEmail && <DraftEmailModal target={target} contact={contact} clients={clients} onClose={() => setShowDraftEmail(false)} />}
+    <div className="border-t border-gray-100 first:border-t-0">
+      {/* Header: one line */}
+      <div className="px-4 py-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap bg-gray-50/70">
+        <span className="font-display text-sm font-semibold text-gray-900">{target.manufacturer_name}</span>
+        {due && <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-gray-400">Due {due}</span>}
+        {showRep && target.rep_name && <span className="text-xs text-gray-500">{target.rep_name}</span>}
+        <span className="flex items-center gap-1 text-xs text-gray-400">
+          via
+          <datalist id={distListId.current}>
+            {(distributors || []).map(d => <option key={d.id} value={d.name} />)}
+          </datalist>
+          <input list={distListId.current} defaultValue={target.distributor_name || ''}
+            onBlur={e => patchHeader('distributor_name', e.target.value.trim() || null)}
+            placeholder="distributor…"
+            className="w-36 text-xs text-gray-600 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5" />
+        </span>
+        <input type="text" defaultValue={target.notes || ''}
           onBlur={e => patchHeader('notes', e.target.value || null)}
           placeholder="Add a note…"
-          className="mt-1 w-full text-xs text-gray-500 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5 italic placeholder:not-italic placeholder:text-gray-300"
-        />
+          className="flex-1 min-w-[10rem] text-xs text-gray-500 italic bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none px-1 py-0.5 placeholder:not-italic placeholder:text-gray-300" />
+        <span className="font-mono text-[11px] text-gray-500" title="Annual cases on this initiative">{totalCases.toLocaleString()} cs/yr</span>
+        <span className="flex items-center gap-1">
+          <button onClick={() => setShowDraftEmail(true)} title="Draft email"
+            className="text-xs text-brand-700 hover:bg-brand-50 px-2 py-0.5 rounded-md">✉ Email</button>
+          <button onClick={() => setShowDraftText(true)} title="Draft text"
+            className="text-xs text-brand-700 hover:bg-brand-50 px-2 py-0.5 rounded-md">💬 Text</button>
+          <button onClick={onDelete} title="Delete initiative"
+            className="text-xs text-gray-400 hover:text-red-600 hover:bg-red-50 px-1.5 py-0.5 rounded-md">✕</button>
+        </span>
       </div>
 
-      {/* ── Client + SKU table */}
-      <div className="px-5 pb-4 pt-2">
-        {/* Column headers */}
-        <div className="grid gap-2 mb-1 px-1" style={{ gridTemplateColumns: '2fr 3fr 1fr 1fr auto' }}>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Manufacturer</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">SKU</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide text-right">Weekly Volume</span>
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Status</span>
-          <span />
+      {/* Body: clients and products | suggestions */}
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="px-4 py-2 min-w-0">
+          <div className="hidden sm:grid gap-x-3 grid-cols-[13rem_minmax(0,1fr)] font-mono text-[10px] uppercase tracking-[0.1em] text-gray-400 pb-0.5">
+            <span>Client</span>
+            <span className="grid gap-2 grid-cols-[minmax(0,1fr)_4.5rem_6.5rem_1rem]">
+              <span>Product</span><span className="text-right">Cases/yr</span><span>Stage</span><span />
+            </span>
+          </div>
+          {clients.map(client => (
+            <ClientBlock key={client.id} client={client} allProducts={allProducts} onRefresh={refresh}
+              onDelete={async () => {
+                if (client.opp_products.length && !confirm(`Remove ${client.client_name} and its products from this initiative?`)) return;
+                await api.deleteInitiativeClient(client.id);
+                refresh();
+              }} />
+          ))}
+          {clients.length === 0 && <p className="text-xs text-gray-400 italic py-1">No clients yet</p>}
+          <QuickAdd placeholder="+ Add a client: type a manufacturer" options={mfrOptions}
+            className="mt-1 max-w-sm"
+            onPick={async o => { await api.addInitiativeClient(target.id, { client_name: o.label }); await refresh(); }} />
         </div>
-
-        {clients.map((client, ci) => (
-          <ClientBlock
-            key={client.id}
-            client={client}
-            oppId={client.opportunity_id}
-            mfrId={target.manufacturer_id}
-            mfrProducts={mfrProducts}
-            allProducts={allProducts}
-            onRefresh={refresh}
-            onDelete={() => handleDeleteClient(ci)}
-            isManager={isManager}
-            reps={reps}
-          />
-        ))}
-
-        {clients.length === 0 && (
-          <p className="text-xs text-gray-300 italic py-2">No clients yet</p>
-        )}
-
-        {/* Add client */}
-        <div className="mt-2 pt-2 border-t border-gray-50">
-          {addingClient ? (
-            <div className="flex items-center gap-2">
-              <select
-                autoFocus
-                value={newClientName}
-                onChange={e => setNewClientName(e.target.value)}
-                className="flex-1 text-sm border border-brand-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-400 bg-white"
-              >
-                <option value="">— select manufacturer —</option>
-                {(manufacturers || []).map(m => (
-                  <option key={m.id} value={m.name}>{m.name}</option>
-                ))}
-              </select>
-              <button onClick={handleAddClient}
-                className="text-sm bg-brand-600 text-white px-3 py-1.5 rounded-lg hover:bg-brand-700 font-medium">Add</button>
-              <button onClick={() => { setAddingClient(false); setNewClientName(''); }}
-                className="text-sm text-gray-400 hover:text-gray-600">Cancel</button>
-            </div>
-          ) : (
-            <button onClick={() => setAddingClient(true)}
-              className="text-xs text-gray-400 hover:text-brand-600 font-medium transition-colors">
-              + Add client
-            </button>
-          )}
+        <div className="px-4 py-2 border-t lg:border-t-0 lg:border-l border-brand-100 bg-brand-50/40">
+          <Suggestions targetId={target.id} version={version} onAdded={refresh} />
         </div>
       </div>
     </div>
@@ -1022,7 +754,7 @@ function NewInitiativeForm({
 }
 
 // ── Operator group ────────────────────────────────────────────────────────────
-function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, isManager, reps, onRefresh, accounts, contacts, manufacturers }) {
+function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, distributors, showRep, onRefresh, accounts, contacts, manufacturers }) {
   const hasHighlight = targets.some(t => String(t.manufacturer_id) === String(highlightMfrId));
 
   // Resolve operator contact info
@@ -1037,55 +769,37 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
   };
 
   return (
-    <div className={`rounded-xl border shadow-sm overflow-hidden ${hasHighlight ? 'border-brand-200' : 'border-gray-200'}`}>
-      <div className={`px-5 py-3 border-b ${hasHighlight ? 'bg-brand-50 border-brand-100' : 'bg-gray-50 border-gray-100'}`}>
-        <div className="flex items-center gap-3">
-          <span className="font-bold text-gray-900">{operatorName}</span>
-          <span className="text-xs text-gray-400 bg-white border border-gray-200 px-2 py-0.5 rounded-full">
-            {targets.length} initiative{targets.length !== 1 ? 's' : ''}
-          </span>
-        </div>
-        {/* Contact info */}
+    <div className={`bg-white rounded-xl border shadow-sm overflow-hidden ${hasHighlight ? 'border-brand-300' : 'border-gray-200'}`}>
+      <div className="px-4 py-2 border-b border-gray-200 flex items-center gap-x-4 gap-y-0.5 flex-wrap">
+        {account
+          ? <Link to={`/accounts/${account.id}`} className="font-display font-semibold text-gray-900 hover:text-brand-700">{operatorName}</Link>
+          : <span className="font-display font-semibold text-gray-900">{operatorName}</span>}
         {primaryContact && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-4 text-xs text-gray-500">
-            <span className="font-medium text-gray-700">
+          <span className="flex flex-wrap items-center gap-x-3 text-xs text-gray-500">
+            <span className="text-gray-700">
               {primaryContact.first_name} {primaryContact.last_name}
-              {primaryContact.title && <span className="font-normal text-gray-400"> · {primaryContact.title}</span>}
+              {primaryContact.title && <span className="text-gray-400"> · {primaryContact.title}</span>}
             </span>
-            {primaryContact.email && (
-              <a href={`mailto:${primaryContact.email}`}
-                className="text-brand-600 hover:underline"
-                onClick={e => e.stopPropagation()}>
-                {primaryContact.email}
-              </a>
-            )}
-            {primaryContact.mobile && (
-              <a href={`tel:${primaryContact.mobile}`}
-                className="text-gray-500 hover:text-gray-700">
-                {primaryContact.mobile}
-              </a>
-            )}
-          </div>
+            {primaryContact.email && <a href={`mailto:${primaryContact.email}`} className="text-brand-600 hover:underline">{primaryContact.email}</a>}
+            {primaryContact.mobile && <a href={`tel:${primaryContact.mobile}`} className="hover:text-gray-700">{primaryContact.mobile}</a>}
+          </span>
         )}
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.1em] text-gray-400">
+          {targets.length} initiative{targets.length !== 1 ? 's' : ''}
+        </span>
       </div>
-      <div className="p-4 space-y-4 bg-white">
-        {targets.map(target => (
-          <InitiativeCard
-            key={target.id}
-            target={target}
-            mfrId={target.manufacturer_id}
-            allProducts={allProducts}
-            distributors={distributors}
-            isManager={isManager}
-            reps={reps}
-            onRefreshTarget={onRefresh}
-            onDelete={() => handleDelete(target.id)}
-            contact={primaryContact}
-            accounts={accounts}
-            manufacturers={manufacturers}
-          />
-        ))}
-      </div>
+      {targets.map(target => (
+        <InitiativeCard
+          key={target.id}
+          target={target}
+          allProducts={allProducts}
+          distributors={distributors}
+          showRep={showRep}
+          onDelete={() => handleDelete(target.id)}
+          contact={primaryContact}
+          manufacturers={manufacturers}
+        />
+      ))}
     </div>
   );
 }
@@ -1114,7 +828,7 @@ function DistInitGroup({ initiative, onDelete }) {
         />
       )}
       <div className="rounded-xl border border-blue-100 shadow-sm overflow-hidden">
-        <div className="px-5 py-3 border-b bg-blue-50 border-blue-100">
+        <div className="px-4 py-2 border-b bg-blue-50 border-blue-100">
           <div className="flex items-center gap-3">
             <span className="font-bold text-gray-900">{initiative.distributor_name}</span>
             <span className="text-xs font-medium text-blue-600 bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full">
@@ -1130,8 +844,8 @@ function DistInitGroup({ initiative, onDelete }) {
             </div>
           )}
         </div>
-        <div className="p-4 bg-white">
-          <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="px-4 py-2 bg-white">
+          <div className="flex items-start justify-between gap-3 mb-2">
             <div>
               <span className="text-sm font-semibold text-gray-900">{initiative.manufacturer_name}</span>
               {initiative.due_date && (
@@ -1262,52 +976,36 @@ export default function OperatorTargets() {
   const periodLabel = `${year} ${QUARTERS.find(q => q.value === quarter)?.label || ''}`;
 
   return (
-    <div className="p-6 space-y-5 max-w-5xl mx-auto">
-      {/* Header */}
-      <div>
-        <Link to="/" className="text-sm text-brand-600 hover:underline">
-          ← Dashboard
-        </Link>
-        <div className="flex items-center justify-between gap-4 flex-wrap mt-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-            {manufacturer ? `${manufacturer.name} — Initiatives` : 'Initiatives'}
-          </h1>
-          <button onClick={() => setShowNewForm(true)} disabled={showNewForm}
-            className="text-sm bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 font-semibold disabled:opacity-50 transition-colors shadow-sm">
-            + Add Initiative
-          </button>
-        </div>
-      </div>
-
-      {/* Filters bar */}
-      <div className="flex items-center gap-2 flex-wrap bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
-        <select value={year} onChange={e => setYear(e.target.value)}
-          className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+    <div className="p-4 lg:p-6 space-y-3">
+      {/* Header: title, filters, counts and Add on one line */}
+      <div className="flex items-center gap-x-3 gap-y-2 flex-wrap">
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 mr-2">
+          {manufacturer ? `${manufacturer.name} — Initiatives` : 'Initiatives'}
+        </h1>
+        <select value={year} onChange={e => setYear(e.target.value)} className="text-sm border border-gray-300 rounded-lg px-2.5 py-1 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
           {YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
         </select>
-        <select value={quarter} onChange={e => setQuarter(e.target.value)}
-          className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+        <select value={quarter} onChange={e => setQuarter(e.target.value)} className="text-sm border border-gray-300 rounded-lg px-2.5 py-1 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
           {QUARTERS.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}
         </select>
         {isCeo && divisions.length > 0 && (
-          <select value={selectedDivisionId} onChange={e => setSelectedDivisionId(e.target.value)}
-            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <select value={selectedDivisionId} onChange={e => setSelectedDivisionId(e.target.value)} className="text-sm border border-gray-300 rounded-lg px-2.5 py-1 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
             <option value="">All Divisions</option>
             {divisions.map(d => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
           </select>
         )}
         {isManager && (
-          <select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)}
-            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)} className="text-sm border border-gray-300 rounded-lg px-2.5 py-1 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
             <option value="">All Reps</option>
             {reps.map(u => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
           </select>
         )}
-        <div className="ml-auto flex items-center gap-4 text-xs text-gray-500">
-          <span><strong className="text-gray-700">{groups.length}</strong> operators</span>
-          <span><strong className="text-gray-700">{targets.length}</strong> initiatives</span>
-          {distInitiatives.length > 0 && <span><strong className="text-gray-700">{distInitiatives.length}</strong> distributor</span>}
-        </div>
+        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gray-500">
+          {groups.length} operators · {targets.length} initiatives{distInitiatives.length > 0 && ` · ${distInitiatives.length} distributor`}
+        </span>
+        <button onClick={() => setShowNewForm(true)} disabled={showNewForm} className="btn-primary ml-auto disabled:opacity-50">
+          + Add Initiative
+        </button>
       </div>
 
       {/* New initiative form */}
@@ -1337,7 +1035,7 @@ export default function OperatorTargets() {
           <p className="text-sm mt-1">Click "Add Initiative" above to create the first one.</p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {groups.map(([operatorName, opTargets]) => (
             <OperatorGroup
               key={operatorName}
@@ -1346,8 +1044,7 @@ export default function OperatorTargets() {
               highlightMfrId={manufacturerId}
               allProducts={allProducts}
               distributors={distributors}
-              isManager={isManager}
-              reps={reps}
+              showRep={isManager || isCeo}
               onRefresh={loadTargets}
               accounts={accounts}
               contacts={contacts}
