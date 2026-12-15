@@ -298,12 +298,12 @@ function DayColumn({ day, today, onOpen, canGenerate, openKey, maxCases }) {
       </div>
 
       {!empty && (
-        <div className="px-3 py-2 border-t border-gray-100" title="Estimated yearly cases across every product on this day's calls and leads">
+        <div className="px-3 py-2 border-t border-brand-100 bg-brand-50" title="Estimated yearly cases across every product on this day's calls and leads">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-gray-400">Total annual cases</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-brand-700">Total annual cases</p>
             <p className="font-display text-base font-bold text-gray-900">~{cases(day.total_cases)}</p>
           </div>
-          <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+          <div className="mt-1 h-1.5 rounded-full bg-white overflow-hidden">
             <div className="h-full rounded-full bg-brand-500" style={{ width: `${maxCases ? Math.max(4, (day.total_cases / maxCases) * 100) : 0}%` }} />
           </div>
         </div>
