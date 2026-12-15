@@ -49,7 +49,6 @@ const NAV_BY_ROLE = {
   rep: [
     { label: 'Overview', items: [
       { to: '/', label: 'My Week', end: true },
-      { to: '/leads', label: 'Leads' },
       { to: '/initiatives', label: 'Initiatives' },
       { to: '/opportunities', label: 'Pipeline' },
       { to: '/scoreboard', label: 'Scoreboard' },
