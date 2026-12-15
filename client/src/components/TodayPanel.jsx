@@ -35,6 +35,13 @@ const STATUS_STYLE = {
   not_started: { label: () => 'No call yet', cls: 'bg-gray-50 text-gray-600 ring-gray-200' },
 };
 
+// "Mon 14"-style label for a YYYY-MM-DD date, and whether it's today.
+function dayLabel(iso, today) {
+  if (iso === today) return 'Today';
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short' })} ${d}`;
+}
+
 const CALL_LABEL = { operator_call: 'Operator call', distributor_call: 'Distributor call', trade_show: 'Trade show' };
 
 function Section({ title, hint, total, shown, moreLink, children, compact, tall = true }) {
@@ -88,14 +95,14 @@ function Skeleton({ rows = 3 }) {
 }
 
 /**
- * The three "what should I do today?" lists plus today's calendar.
+ * "My week": this week's calendar plus the three what-to-do lists.
  * `compact` trims each list to 3 rows for the phone home screen.
  */
 export default function TodayPanel({ data, loading, error, compact = false }) {
   const limit = compact ? 3 : 6;
 
   if (error) {
-    return <div className="bg-white rounded-xl border border-red-200 p-4 text-sm text-red-600">Couldn't load today's plan: {error}</div>;
+    return <div className="bg-white rounded-xl border border-red-200 p-4 text-sm text-red-600">Couldn't load your week: {error}</div>;
   }
 
   const scheduled = data?.scheduled ?? [];
@@ -105,15 +112,18 @@ export default function TodayPanel({ data, loading, error, compact = false }) {
 
   return (
     <div className="space-y-4">
-      {/* Today's calendar */}
-      <Section title="On your calendar today" total={scheduled.length} shown={scheduled.length} compact={compact} tall={false}>
+      {/* This week's calendar */}
+      <Section title="On your calendar this week" total={scheduled.length} shown={scheduled.length} compact={compact} tall={false}>
         {loading ? <Skeleton rows={2} /> : scheduled.length === 0 ? (
-          <Empty>Nothing booked today. The suggested visits below are a good place to start.</Empty>
+          <Empty>Nothing booked this week. Generate leads or start with the suggested visits below.</Empty>
         ) : scheduled.map(s => (
           <Row key={s.id}
             to={s.account_id ? `/accounts/${s.account_id}` : '/calendar'}
-            title={s.name || 'Scheduled call'}
-            detail={[CALL_LABEL[s.type] || 'Call', s.manufacturer_name, s.account_city].filter(Boolean).join(' · ')} />
+            title={<><span className={`inline-block w-16 font-mono text-[11px] uppercase tracking-[0.06em] ${s.activity_date === data?.today ? 'text-brand-700' : 'text-gray-400'}`}>{dayLabel(s.activity_date, data?.today)}</span>{s.name || 'Scheduled call'}</>}
+            detail={[CALL_LABEL[s.type] || 'Call', s.manufacturer_name, s.account_city].filter(Boolean).join(' · ')}
+            badge={s.stage === 'complete' && (
+              <span className="flex-shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full ring-1 bg-green-50 text-green-700 ring-green-200">Logged</span>
+            )} />
         ))}
       </Section>
 

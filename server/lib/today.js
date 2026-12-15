@@ -60,21 +60,31 @@ function initiativeStatus({ dueDate, year, quarter, lastCallDate }, today) {
 const STATUS_ORDER = { overdue: 0, due_soon: 1, not_started: 2 };
 const TIER_ORDER = { KH: 0, '1': 1, '2': 2, '3': 3 };
 
+// Monday..Sunday of the week that contains `iso`.
+function weekBounds(iso) {
+  const dow = (new Date(toDate(iso)).getUTCDay() + 6) % 7; // Monday = 0
+  const start = addDays(iso, -dow);
+  return { start, end: addDays(start, 6) };
+}
+
 function buildToday(db, { userId, today }) {
   const user = db.prepare('SELECT id, name, role FROM users WHERE id = ?').get(userId);
   if (!user) return null;
+  const week = weekBounds(today);
 
-  // ── Today's calendar ──────────────────────────────────────────────────────
+  // ── This week's calendar (Mon–Sun): calls booked, plus ones already logged ──
   const scheduled = db.prepare(`
-    SELECT sl.id, sl.type, sl.activity_date, sl.notes,
+    SELECT sl.id, sl.type, sl.activity_date, sl.notes, sl.stage,
       COALESCE(sl.operator_name, sl.distributor_name) AS name,
       m.name AS manufacturer_name, a.id AS account_id, a.city AS account_city
     FROM sales_logs sl
     LEFT JOIN manufacturers m ON m.id = sl.manufacturer_id
     LEFT JOIN accounts a ON LOWER(a.name) = LOWER(sl.operator_name)
-    WHERE sl.user_id = ? AND sl.stage = 'planning' AND sl.activity_date = ?
-    ORDER BY sl.id
-  `).all(userId, today);
+    WHERE sl.user_id = ? AND sl.activity_date BETWEEN ? AND ?
+      AND ((sl.stage = 'planning' AND sl.activity_date >= ?)      -- still to do
+        OR (sl.stage = 'complete' AND sl.activity_date <= ?))     -- already done this week
+    ORDER BY sl.activity_date, sl.id
+  `).all(userId, week.start, week.end, today, today);
 
   // ── Initiatives that are behind ───────────────────────────────────────────
   const behind = [];
@@ -227,7 +237,7 @@ function buildToday(db, { userId, today }) {
     SELECT LOWER(operator_name) AS n FROM sales_logs
     WHERE user_id = ? AND stage = 'planning' AND operator_name IS NOT NULL
       AND activity_date BETWEEN ? AND ?
-  `).all(userId, today, addDays(today, 7)).map(r => r.n));
+  `).all(userId, today, week.end < addDays(today, 7) ? addDays(today, 7) : week.end).map(r => r.n));
 
   const myTargetAccounts = new Set(opTargets.filter(t => !t.resolved && t.account_id).map(t => t.account_id));
   const myTargetNames = new Set(opTargets.filter(t => !t.resolved).map(t => t.operator_name.toLowerCase()));
@@ -277,6 +287,8 @@ function buildToday(db, { userId, today }) {
   return {
     user: { id: user.id, name: user.name, role: user.role },
     today,
+    week_start: week.start,
+    week_end: week.end,
     scheduled,
     follow_ups: { total: followUps.length, items: followUps.slice(0, LIST_LIMIT) },
     behind_initiatives: { total: behind.length, items: behind.slice(0, LIST_LIMIT) },
@@ -284,4 +296,4 @@ function buildToday(db, { userId, today }) {
   };
 }
 
-module.exports = { buildToday, initiativeStatus, daysBetween, quarterBounds };
+module.exports = { buildToday, initiativeStatus, daysBetween, quarterBounds, weekBounds };
