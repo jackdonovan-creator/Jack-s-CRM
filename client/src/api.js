@@ -126,6 +126,7 @@ export const api = {
   // Generate Leads
   getLeads: (params = {}) => request(`/leads?${new URLSearchParams(params)}`),
   generateLeads: (data) => request('/leads/generate', { method: 'POST', body: data }),
+  planLeadsDay: (data) => request('/leads/plan-day', { method: 'POST', body: data }),
   acceptLead: (id, data = {}) => request(`/leads/${id}/accept`, { method: 'POST', body: data }),
   dismissLead: (id, reason) => request(`/leads/${id}/dismiss`, { method: 'POST', body: { reason } }),
   updateAccountMenu: (id, menu_text) => request(`/accounts/${id}/menu`, { method: 'PUT', body: { menu_text } }),

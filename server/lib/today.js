@@ -60,11 +60,19 @@ function initiativeStatus({ dueDate, year, quarter, lastCallDate }, today) {
 const STATUS_ORDER = { overdue: 0, due_soon: 1, not_started: 2 };
 const TIER_ORDER = { KH: 0, '1': 1, '2': 2, '3': 3 };
 
-// Monday..Sunday of the week that contains `iso`.
+// Monday..Friday of the week that contains `iso` (a weekend date counts toward
+// the week just ending).
 function weekBounds(iso) {
   const dow = (new Date(toDate(iso)).getUTCDay() + 6) % 7; // Monday = 0
   const start = addDays(iso, -dow);
-  return { start, end: addDays(start, 6) };
+  return { start, end: addDays(start, 4) };
+}
+
+// The weekdays of this week and next: what My Week can scroll across.
+function weekdays(weekStart, weeks = 2) {
+  const days = [];
+  for (let w = 0; w < weeks; w++) for (let d = 0; d < 5; d++) days.push(addDays(weekStart, w * 7 + d));
+  return days;
 }
 
 function buildToday(db, { userId, today }) {
@@ -72,7 +80,10 @@ function buildToday(db, { userId, today }) {
   if (!user) return null;
   const week = weekBounds(today);
 
-  // ── This week's calendar (Mon–Sun): calls booked, plus ones already logged ──
+  const days = weekdays(week.start);
+  const lastDay = days[days.length - 1];
+
+  // ── Calendar, this week and next (Mon–Fri): calls booked, plus ones logged ──
   const scheduled = db.prepare(`
     SELECT sl.id, sl.type, sl.activity_date, sl.notes, sl.stage,
       COALESCE(sl.operator_name, sl.distributor_name) AS name,
@@ -84,7 +95,18 @@ function buildToday(db, { userId, today }) {
       AND ((sl.stage = 'planning' AND sl.activity_date >= ?)      -- still to do
         OR (sl.stage = 'complete' AND sl.activity_date <= ?))     -- already done this week
     ORDER BY sl.activity_date, sl.id
-  `).all(userId, week.start, week.end, today, today);
+  `).all(userId, week.start, lastDay, today, today);
+
+  // Leads the rep generated for a particular day.
+  let dayLeads = [];
+  try {
+    dayLeads = db.prepare(`
+      SELECT id, account_id, account_name, title, pitch, status, opportunity_id, planned_date
+      FROM leads WHERE user_id = ? AND planned_date BETWEEN ? AND ? AND status != 'dismissed'
+      ORDER BY planned_date, id
+    `).all(userId, week.start, lastDay);
+  } catch (e) { /* no leads table yet */ }
+
 
   // ── Initiatives that are behind ───────────────────────────────────────────
   const behind = [];
@@ -237,7 +259,7 @@ function buildToday(db, { userId, today }) {
     SELECT LOWER(operator_name) AS n FROM sales_logs
     WHERE user_id = ? AND stage = 'planning' AND operator_name IS NOT NULL
       AND activity_date BETWEEN ? AND ?
-  `).all(userId, today, week.end < addDays(today, 7) ? addDays(today, 7) : week.end).map(r => r.n));
+  `).all(userId, today, lastDay).map(r => r.n));
 
   const myTargetAccounts = new Set(opTargets.filter(t => !t.resolved && t.account_id).map(t => t.account_id));
   const myTargetNames = new Set(opTargets.filter(t => !t.resolved).map(t => t.operator_name.toLowerCase()));
@@ -289,7 +311,13 @@ function buildToday(db, { userId, today }) {
     today,
     week_start: week.start,
     week_end: week.end,
-    scheduled,
+    days: days.map(date => ({
+      date,
+      calls: scheduled.filter(s => s.activity_date === date),
+      leads: dayLeads.filter(l => l.planned_date === date),
+    })),
+    // This week's calls, for the phone's compact list.
+    scheduled: scheduled.filter(s => s.activity_date <= week.end),
     follow_ups: { total: followUps.length, items: followUps.slice(0, LIST_LIMIT) },
     behind_initiatives: { total: behind.length, items: behind.slice(0, LIST_LIMIT) },
     suggested_accounts: { total: suggestions.length, items: suggestions.slice(0, LIST_LIMIT) },

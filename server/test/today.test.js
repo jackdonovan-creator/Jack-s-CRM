@@ -92,7 +92,7 @@ test('returns null for an unknown user', () => {
   assert.strictEqual(buildToday(makeDb(), { userId: 99, today: '2026-12-11' }), null);
 });
 
-test('the calendar covers the whole week: calls still to do plus ones already logged', () => {
+test('the calendar covers Monday to Friday: calls still to do plus ones already logged', () => {
   const db = makeDb();
   db.exec(`
     INSERT INTO sales_logs (user_id, type, stage, operator_name, manufacturer_id, activity_date) VALUES
@@ -104,7 +104,11 @@ test('the calendar covers the whole week: calls still to do plus ones already lo
   `);
   const d = buildToday(db, { userId: 1, today: '2026-12-11' });
   assert.strictEqual(d.week_start, '2026-12-07');
-  assert.strictEqual(d.week_end, '2026-12-13');
-  // Missed Monday (planned, never logged) is a follow-up, not a calendar entry.
-  assert.deepStrictEqual(d.scheduled.map(s => s.name), ['Done Tuesday', 'Friday Lunch', 'Sunday Brunch']);
+  assert.strictEqual(d.week_end, '2026-12-11');
+  // Missed Monday (planned, never logged) is a follow-up, not a calendar entry;
+  // the weekend is left out; next week's calls sit on next week's days.
+  assert.deepStrictEqual(d.scheduled.map(s => s.name), ['Done Tuesday', 'Friday Lunch']);
+  assert.deepStrictEqual(d.days.map(x => x.date), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11',
+    '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+  assert.deepStrictEqual(d.days[5].calls.map(c => c.name), ['Next Week Cafe']);
 });

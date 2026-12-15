@@ -98,7 +98,7 @@ function Skeleton({ rows = 3 }) {
  * "My week": this week's calendar plus the three what-to-do lists.
  * `compact` trims each list to 3 rows for the phone home screen.
  */
-export default function TodayPanel({ data, loading, error, compact = false }) {
+export default function TodayPanel({ data, loading, error, compact = false, showCalendar = true }) {
   const limit = compact ? 3 : 6;
 
   if (error) {
@@ -112,8 +112,8 @@ export default function TodayPanel({ data, loading, error, compact = false }) {
 
   return (
     <div className="space-y-4">
-      {/* This week's calendar */}
-      <Section title="On your calendar this week" total={scheduled.length} shown={scheduled.length} compact={compact} tall={false}>
+      {/* This week's calendar (My Week on desktop draws its own day columns) */}
+      {showCalendar && <Section title="On your calendar this week" total={scheduled.length} shown={scheduled.length} compact={compact} tall={false}>
         {loading ? <Skeleton rows={2} /> : scheduled.length === 0 ? (
           <Empty>Nothing booked this week. Generate leads or start with the suggested visits below.</Empty>
         ) : scheduled.map(s => (
@@ -125,7 +125,7 @@ export default function TodayPanel({ data, loading, error, compact = false }) {
               <span className="flex-shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full ring-1 bg-green-50 text-green-700 ring-green-200">Logged</span>
             )} />
         ))}
-      </Section>
+      </Section>}
 
       <div className={compact ? 'space-y-4' : 'grid gap-4 lg:grid-cols-3'}>
         <Section title="Suggested visits" hint="Most at stake, least recently seen"
