@@ -3,6 +3,7 @@
 // shared with the dashboard scoreboard (cases sold etc. live in routes/dashboard.js).
 
 const { callIdeas } = require('./callIdeas');
+const { makeEstimator } = require('./caseEstimate');
 const DAY_MS = 86400000;
 const DUE_SOON_DAYS = 14;      // a due date this close counts as "due soon"
 const STALE_DEAL_DAYS = 21;    // an open deal untouched this long needs a follow-up
@@ -104,11 +105,22 @@ function buildToday(db, { userId, today }) {
   let dayLeads = [];
   try {
     dayLeads = db.prepare(`
-      SELECT id, account_id, account_name, title, pitch, status, opportunity_id, planned_date
+      SELECT id, account_id, account_name, title, pitch, status, opportunity_id, planned_date, est_annual_cases, lines_json
       FROM leads WHERE user_id = ? AND planned_date BETWEEN ? AND ? AND status != 'dismissed'
       ORDER BY planned_date, id
     `).all(userId, week.start, lastDay);
   } catch (e) { /* no leads table yet */ }
+
+  // Rough annual cases at stake on each call and lead, so a day reads as big or small fish.
+  const est = makeEstimator(db);
+  for (const c of scheduled) c.est_cases = callCases(db, est, c.id, c.name).total;
+  for (const l of dayLeads) {
+    const lines = JSON.parse(l.lines_json || '[]');
+    const account = accountSize(db, l.account_id);
+    l.est_cases = l.est_annual_cases
+      || lines.reduce((s, ln) => s + (ln.est_annual_cases || (ln.products || []).reduce((t, p) => t + est.line(p, account), 0)), 0);
+    delete l.lines_json;
+  }
 
 
   // ── Initiatives that are behind ───────────────────────────────────────────
@@ -318,6 +330,8 @@ function buildToday(db, { userId, today }) {
       date,
       calls: scheduled.filter(s => s.activity_date === date),
       leads: dayLeads.filter(l => l.planned_date === date),
+      total_cases: [...scheduled.filter(s => s.activity_date === date), ...dayLeads.filter(l => l.planned_date === date)]
+        .reduce((sum, x) => sum + (x.est_cases || 0), 0),
     })),
     // This week's calls, for the phone's compact list.
     scheduled: scheduled.filter(s => s.activity_date <= week.end),
@@ -325,6 +339,24 @@ function buildToday(db, { userId, today }) {
     behind_initiatives: { total: behind.length, items: behind.slice(0, LIST_LIMIT) },
     suggested_accounts: { total: suggestions.length, items: suggestions.slice(0, LIST_LIMIT) },
   };
+}
+
+function accountSize(db, accountId) {
+  try { return accountId ? db.prepare('SELECT annual_revenue FROM accounts WHERE id = ?').get(accountId) : null; }
+  catch (e) { return null; }
+}
+
+/** Estimated annual cases for each product in a call's bag, and their total. */
+function callCases(db, est, callId, operatorName) {
+  try {
+    const account = operatorName ? db.prepare('SELECT annual_revenue FROM accounts WHERE LOWER(name) = LOWER(?) LIMIT 1').get(operatorName) : null;
+    const products = db.prepare(`
+      SELECT slp.id, slp.product_id, slp.product_name FROM sales_log_products slp
+      JOIN sales_log_clients slc ON slc.id = slp.client_id WHERE slc.sales_log_id = ?
+    `).all(callId);
+    const byProduct = new Map(products.map(p => [p.id, est.line(p, account)]));
+    return { byProduct, total: [...byProduct.values()].reduce((a, b) => a + b, 0), account };
+  } catch (e) { return { byProduct: new Map(), total: 0, account: null }; }
 }
 
 /**
@@ -353,10 +385,15 @@ function callDetail(db, id) {
         FROM contacts WHERE account_id = ? ORDER BY is_primary DESC, last_name, first_name
       `).all(account.id)
     : [];
-  const products = db.prepare('SELECT product_name, result, weekly_volume FROM sales_log_products WHERE client_id = ? ORDER BY id');
+  const est = makeEstimator(db);
+  const cases = callCases(db, est, id, call.operator_name);
+  const products = db.prepare('SELECT id, product_name, result, weekly_volume FROM sales_log_products WHERE client_id = ? ORDER BY id');
   const showing = db.prepare('SELECT id, client_name FROM sales_log_clients WHERE sales_log_id = ? ORDER BY client_number')
     .all(id)
-    .map(c => ({ client_name: c.client_name, products: products.all(c.id) }));
+    .map(c => {
+      const prods = products.all(c.id).map(({ id: pid, ...p }) => ({ ...p, est_cases: cases.byProduct.get(pid) || 0 }));
+      return { client_name: c.client_name, products: prods, est_cases: prods.reduce((s, p) => s + p.est_cases, 0) };
+    });
   const lastVisit = call.operator_name
     ? db.prepare(`
         SELECT activity_date, notes FROM sales_logs
@@ -368,7 +405,8 @@ function callDetail(db, id) {
   const ideas = account && call.type === 'operator_call'
     ? callIdeas(db, { operatorName: account.name, menu: account.menu_text, showingNames: showing.map(c => c.client_name) })
     : { ideas: [], reason: null };
-  return { ...call, account, contacts, showing, last_visit: lastVisit, ideas: ideas.ideas, ideas_reason: ideas.reason };
+  for (const i of ideas.ideas) i.est_cases = i.products.reduce((s, p) => s + est.line({ product_id: p.product_id }, cases.account), 0);
+  return { ...call, account, contacts, showing, est_cases: cases.total, last_visit: lastVisit, ideas: ideas.ideas, ideas_reason: ideas.reason };
 }
 
 /** Put a suggested client (and its products) in the bag for a call. */
