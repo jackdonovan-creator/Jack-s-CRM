@@ -535,7 +535,7 @@ function InitiativeCard({
     {showDraftEmail && <DraftEmailModal target={target} contact={contact} clients={clients} onClose={() => setShowDraftEmail(false)} />}
     <div className="border-t border-gray-100 first:border-t-0">
       {/* Header: one line */}
-      <div className="px-4 py-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap bg-gray-50/70">
+      <div className="px-4 py-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap bg-white border-b border-gray-100">
         <span className="font-display text-sm font-semibold text-gray-900">{target.manufacturer_name}</span>
         {due && <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-gray-400">Due {due}</span>}
         {showRep && target.rep_name && <span className="text-xs text-gray-500">{target.rep_name}</span>}
@@ -770,7 +770,7 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
 
   return (
     <div className={`bg-white rounded-xl border shadow-sm overflow-hidden ${hasHighlight ? 'border-brand-300' : 'border-gray-200'}`}>
-      <div className="px-4 py-2 border-b border-gray-200 flex items-center gap-x-4 gap-y-0.5 flex-wrap">
+      <div className="px-4 py-2.5 bg-brand-100 border-b border-brand-200 flex items-center gap-x-4 gap-y-0.5 flex-wrap">
         {account
           ? <Link to={`/accounts/${account.id}`} className="font-display font-semibold text-gray-900 hover:text-brand-700">{operatorName}</Link>
           : <span className="font-display font-semibold text-gray-900">{operatorName}</span>}
@@ -784,7 +784,7 @@ function OperatorGroup({ operatorName, targets, highlightMfrId, allProducts, dis
             {primaryContact.mobile && <a href={`tel:${primaryContact.mobile}`} className="hover:text-gray-700">{primaryContact.mobile}</a>}
           </span>
         )}
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.1em] text-gray-400">
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.1em] text-brand-800">
           {targets.length} initiative{targets.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -1035,7 +1035,7 @@ export default function OperatorTargets() {
           <p className="text-sm mt-1">Click "Add Initiative" above to create the first one.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-5">
           {groups.map(([operatorName, opTargets]) => (
             <OperatorGroup
               key={operatorName}
