@@ -15,6 +15,8 @@ function greeting() {
 function toLocal(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
 const fmt = (iso, opts) => toLocal(iso).toLocaleDateString('en-US', opts);
 
+const cases = n => Math.round(n || 0).toLocaleString();
+
 const RESULT_STYLE = {
   sale: 'bg-green-50 text-green-700 ring-green-200',
   no_sale: 'bg-red-50 text-red-700 ring-red-200',
@@ -55,6 +57,7 @@ function CallBubble({ call, anchor, onClose, onChanged }) {
           {[fmt(call.activity_date, { weekday: 'short', month: 'short', day: 'numeric' }), CALL_LABEL[call.type] || 'Call'].join(' · ')}
           {call.stage === 'complete' && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>}
         </p>
+        {d?.est_cases > 0 && <p className="text-xs font-semibold text-brand-700 mt-1">~{cases(d.est_cases)} annual cases at stake</p>}
         <button onClick={onClose} aria-label="Close" className="absolute top-2 right-2 w-7 h-7 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700">✕</button>
       </div>
       {err && <p className="px-4 py-3 text-sm text-red-600">Couldn't load this call: {err}</p>}
@@ -94,7 +97,9 @@ function CallBubble({ call, anchor, onClose, onChanged }) {
             <Label>In the bag{d.showing.length > 1 ? ` · ${d.showing.length} clients` : ''}</Label>
             {d.showing.length ? d.showing.map(cl => (
               <div key={cl.client_name} className="mb-1.5">
-                <p className="font-medium text-gray-900">{cl.client_name}</p>
+                <p className="font-medium text-gray-900 flex justify-between gap-2">{cl.client_name}
+                  {cl.est_cases > 0 && <span className="font-mono text-[11px] font-normal text-gray-500">~{cases(cl.est_cases)} cs/yr</span>}
+                </p>
                 {cl.products.length ? (
                   <ul className="mt-0.5 flex flex-wrap gap-1">
                     {cl.products.map((p, i) => (
@@ -116,7 +121,9 @@ function CallBubble({ call, anchor, onClose, onChanged }) {
                   {d.ideas.map(i => (
                     <li key={i.manufacturer_id}>
                       <div className="flex items-start justify-between gap-2">
-                        <p className="font-medium text-gray-900">{i.manufacturer}</p>
+                        <p className="font-medium text-gray-900">{i.manufacturer}
+                          {i.est_cases > 0 && <span className="ml-1.5 font-mono text-[11px] font-normal text-brand-700">+~{cases(i.est_cases)} cs/yr</span>}
+                        </p>
                         <button onClick={() => addIdea(i)} disabled={adding != null}
                           className="flex-shrink-0 text-[11px] font-semibold text-brand-700 hover:underline disabled:opacity-60">
                           {adding === i.manufacturer_id ? 'Adding…' : '+ Add to call'}
@@ -248,7 +255,7 @@ function LeadBubble({ lead, anchor, onClose, onRemoved }) {
 }
 
 /** One weekday: its booked calls, the leads generated for it, and a button to add more. */
-function DayColumn({ day, today, onOpen, canGenerate, openKey }) {
+function DayColumn({ day, today, onOpen, canGenerate, openKey, maxCases }) {
   const isToday = day.date === today;
   const past = day.date < today;
   const empty = day.calls.length === 0 && day.leads.length === 0;
@@ -290,6 +297,18 @@ function DayColumn({ day, today, onOpen, canGenerate, openKey }) {
         {empty && <p className="px-3 py-3 text-xs text-gray-400">{past ? 'Nothing logged.' : 'Nothing booked yet.'}</p>}
       </div>
 
+      {!empty && (
+        <div className="px-3 py-2 border-t border-gray-100" title="Estimated yearly cases across every product on this day's calls and leads">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-gray-400">Total annual cases</p>
+            <p className="font-display text-base font-bold text-gray-900">~{cases(day.total_cases)}</p>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+            <div className="h-full rounded-full bg-brand-500" style={{ width: `${maxCases ? Math.max(4, (day.total_cases / maxCases) * 100) : 0}%` }} />
+          </div>
+        </div>
+      )}
+
       {canGenerate && !past && (
         <div className="p-2 border-t border-gray-100">
           <button onClick={e => onOpen({ kind: 'options', item: day }, e.currentTarget)}
@@ -316,6 +335,8 @@ export default function Today() {
   const thisWeek = days.slice(0, 5);
   const nextWeek = days.slice(5, 10);
   const shown = onNextWeek ? nextWeek : thisWeek;
+  // The bar under each day is sized against the biggest day in view: big fish vs small fish.
+  const maxCases = Math.max(0, ...days.map(d => d.total_cases || 0));
 
   // Keep the header label in step with whichever week is scrolled into view.
   useEffect(() => {
@@ -368,7 +389,7 @@ export default function Today() {
             ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-80 rounded-xl bg-gray-100 animate-pulse" />)
             : days.map((d, i) => (
                 <div key={d.date} className={i === 5 ? 'h-full pl-3 border-l-2 border-dashed border-gray-200' : 'h-full'}>
-                  <DayColumn day={d} today={data.today} openKey={openKey}
+                  <DayColumn day={d} today={data.today} openKey={openKey} maxCases={maxCases}
                     canGenerate={currentUser?.role === 'rep'} onOpen={onOpen} />
                 </div>
               ))}
