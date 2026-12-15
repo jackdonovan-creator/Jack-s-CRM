@@ -254,90 +254,47 @@ function LeadBubble({ lead, anchor, onClose, onRemoved }) {
   );
 }
 
-/** Product names without pack sizes, so a card can list several on one line. */
-const shortName = n => String(n || '').replace(/\s+(#?\d[\w./×x-]*\s*)+$/i, '').replace(/\s+\d+(\.\d+)?\s*(lb|oz|gal|ct|in)\b.*$/i, '');
-
-/** A call on a day: what's in the bag by client, and up to two more clients to bring, one tap to add. */
-function CallCard({ c, open, onOpen, onAdded }) {
-  const [adding, setAdding] = useState(null);
-  async function add(e, idea) {
-    e.stopPropagation();
-    setAdding(idea.manufacturer_id);
-    try { await api.addClientToCall(c.id, { manufacturer: idea.manufacturer, products: idea.products }); await onAdded(); }
-    finally { setAdding(null); }
-  }
-  return (
-    <div role="button" tabIndex={0} onClick={e => onOpen({ kind: 'call', item: c }, e.currentTarget)}
-      onKeyDown={e => e.key === 'Enter' && onOpen({ kind: 'call', item: c }, e.currentTarget)}
-      className={`rounded-lg ring-1 px-2.5 py-2 cursor-pointer transition-colors ${open ? 'ring-brand-300 bg-brand-50/60' : 'ring-gray-200 hover:ring-gray-300 hover:bg-gray-50/60'}`}>
-      <div className="flex items-start justify-between gap-1">
-        <p className="text-sm font-semibold text-gray-900 leading-snug">{c.name || 'Scheduled call'}</p>
-        {c.stage === 'complete'
-          ? <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>
-          : c.est_cases > 0 && <span className="flex-shrink-0 font-mono text-[10px] text-gray-500 mt-0.5">~{cases(c.est_cases)}</span>}
-      </div>
-      {c.bag?.length ? (
-        <ul className="mt-1 space-y-0.5">
-          {c.bag.map(b => (
-            <li key={b.client_name} className="text-[11px] leading-snug">
-              <span className="font-medium text-gray-700">{b.client_name}</span>
-              <span className="text-gray-400"> · {b.products.map(shortName).join(', ')}</span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="text-[11px] text-gray-500">{[CALL_LABEL[c.type] || 'Call', c.manufacturer_name].filter(Boolean).join(' · ')}</p>}
-      {c.ideas?.length > 0 && (
-        <div className="mt-1.5 pt-1.5 border-t border-dashed border-gray-200">
-          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-brand-700 mb-1">✦ Also bring</p>
-          <div className="space-y-1">
-            {c.ideas.map(i => (
-              <button key={i.manufacturer_id} onClick={e => add(e, i)} disabled={adding != null}
-                title={`${i.products.map(p => p.name).join(', ')}. ${i.why}`}
-                className="w-full truncate text-[11px] px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100 disabled:opacity-60 text-left">
-                {adding === i.manufacturer_id ? 'Adding…' : <>+ {i.manufacturer} <span className="text-gray-500">· {shortName(i.products[0]?.name)}{i.products.length > 1 ? ` +${i.products.length - 1}` : ''}</span></>}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** One weekday: its booked calls, the leads generated for it, and a button to add more. */
-function DayColumn({ day, today, onOpen, canGenerate, openKey, maxCases, onAdded }) {
+function DayColumn({ day, today, onOpen, canGenerate, openKey, maxCases }) {
   const isToday = day.date === today;
   const past = day.date < today;
   const empty = day.calls.length === 0 && day.leads.length === 0;
   return (
     <section
       data-date={day.date}
-      className={`snap-start h-full flex flex-col bg-white rounded-xl border shadow-sm ${isToday ? 'border-brand-300 ring-1 ring-brand-200' : 'border-gray-200'} ${past ? 'opacity-70' : ''}`}
+      className={`snap-start h-full flex flex-col bg-white rounded-xl border shadow-sm min-h-[22rem] ${isToday ? 'border-brand-300 ring-1 ring-brand-200' : 'border-gray-200'} ${past ? 'opacity-70' : ''}`}
     >
-      <header className="px-3 py-2 border-b border-gray-100 flex items-baseline justify-between gap-2">
-        <p className="font-display text-base font-bold text-gray-900 leading-tight">
-          {fmt(day.date, { weekday: 'short' })} <span className="font-normal text-gray-500">{fmt(day.date, { month: 'short', day: 'numeric' })}</span>
+      <header className="px-3 pt-3 pb-2 border-b border-gray-100">
+        <p className={`font-mono text-[10px] uppercase tracking-[0.1em] ${isToday ? 'text-brand-700' : 'text-gray-400'}`}>
+          {isToday ? 'Today' : fmt(day.date, { weekday: 'long' })}
         </p>
-        {isToday && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-brand-700">Today</span>}
+        <p className="font-display text-lg font-bold text-gray-900 leading-tight">{fmt(day.date, { month: 'short', day: 'numeric' })}</p>
       </header>
 
-      <div className="flex-1 p-2 space-y-1.5">
+      <div className="flex-1 divide-y divide-gray-50">
         {day.calls.map(c => (
-          <CallCard key={`c${c.id}`} c={c} open={openKey === `call${c.id}`} onOpen={onOpen} onAdded={onAdded} />
+          <button key={`c${c.id}`} onClick={e => onOpen({ kind: 'call', item: c }, e.currentTarget)}
+            className={`block w-full text-left px-3 py-2 hover:bg-gray-50 ${openKey === `call${c.id}` ? 'bg-brand-50' : ''}`}>
+            <div className="flex items-start justify-between gap-1">
+              <p className="text-sm font-semibold text-gray-900 leading-snug">{c.name || 'Scheduled call'}</p>
+              {c.stage === 'complete' && <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>}
+            </div>
+            <p className="text-xs text-gray-500">{c.clients || [CALL_LABEL[c.type] || 'Call', c.manufacturer_name].filter(Boolean).join(' · ')}</p>
+          </button>
         ))}
         {day.leads.map(l => (
           <button key={`l${l.id}`} onClick={e => onOpen({ kind: 'lead', item: l }, e.currentTarget)}
-            className={`block w-full text-left rounded-lg ring-1 ring-dashed ring-brand-200 px-2.5 py-2 hover:bg-brand-50 ${openKey === `lead${l.id}` ? 'bg-brand-50' : 'bg-brand-50/40'}`}>
+            className={`block w-full text-left px-3 py-2 hover:bg-brand-50 ${openKey === `lead${l.id}` ? 'bg-brand-50' : 'bg-brand-50/50'}`}>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-semibold text-gray-900 leading-snug">{l.account_name}</p>
               <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white text-brand-700 ring-1 ring-brand-200">
                 {l.status === 'accepted' ? 'In pipeline' : 'Lead'}
               </span>
             </div>
-            <p className="text-[11px] text-gray-500 line-clamp-2">{l.title.replace(`${l.account_name}: `, '')}</p>
+            <p className="text-xs text-gray-500 line-clamp-2">{l.title.replace(`${l.account_name}: `, 'Pitch ')}</p>
           </button>
         ))}
-        {empty && <p className="px-1 py-1 text-xs text-gray-400">{past ? 'Nothing logged.' : 'Open day. Generate leads to fill it.'}</p>}
+        {empty && <p className="px-3 py-3 text-xs text-gray-400">{past ? 'Nothing logged.' : 'Nothing booked yet.'}</p>}
       </div>
 
       {!empty && (
@@ -407,13 +364,13 @@ export default function Today() {
   const range = shown.length ? `${fmt(shown[0].date, { month: 'short', day: 'numeric' })} – ${fmt(shown[shown.length - 1].date, { month: 'short', day: 'numeric' })}` : '';
 
   return (
-    <div className="px-5 py-4 space-y-4">
+    <div className="p-6 space-y-5 max-w-7xl">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-gray-500">
             {onNextWeek ? 'Next week' : 'This week'}{range && ` · ${range}`}
           </p>
-          <h1 className="font-display text-xl font-bold text-gray-900 mt-0.5">
+          <h1 className="font-display text-2xl font-bold text-gray-900 mt-0.5">
             {greeting()}{firstName ? `, ${firstName}` : ''}. Here's your week.
           </h1>
         </div>
@@ -432,7 +389,7 @@ export default function Today() {
             ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-80 rounded-xl bg-gray-100 animate-pulse" />)
             : days.map((d, i) => (
                 <div key={d.date} className={i === 5 ? 'h-full pl-3 border-l-2 border-dashed border-gray-200' : 'h-full'}>
-                  <DayColumn day={d} today={data.today} openKey={openKey} maxCases={maxCases} onAdded={reload}
+                  <DayColumn day={d} today={data.today} openKey={openKey} maxCases={maxCases}
                     canGenerate={currentUser?.role === 'rep'} onOpen={onOpen} />
                 </div>
               ))}
