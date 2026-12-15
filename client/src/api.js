@@ -21,6 +21,7 @@ export const api = {
   getCeoDashboardDetail: (params = {}) => request(`/dashboard/ceo/detail?${new URLSearchParams(params)}`),
   getToday: (params = {}) => request(`/today?${new URLSearchParams(params)}`),
   getTodayCall: (id) => request(`/today/calls/${id}`),
+  addClientToCall: (id, data) => request(`/today/calls/${id}/clients`, { method: 'POST', body: data }),
   search: (q, role) => request(`/search?${new URLSearchParams({ q, role: role || '' })}`),
 
   // Business development (prospective manufacturers to sign)

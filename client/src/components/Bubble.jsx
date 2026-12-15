@@ -17,10 +17,13 @@ export default function Bubble({ anchor, onClose, width = 360, children, label }
     const vw = window.innerWidth, vh = window.innerHeight, gap = 8;
     const w = Math.min(width, vw - 16);
     const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
-    const below = vh - r.bottom - gap;
-    const top = below >= h || below >= r.top ? r.bottom + gap : Math.max(8, r.top - gap - h);
+    const below = vh - r.bottom - gap - 8;
+    const above = r.top - gap - 8;
+    const down = below >= h || below >= above;
+    const maxH = Math.max(160, down ? below : above);
+    const top = down ? r.bottom + gap : r.top - gap - Math.min(h, maxH);
     const arrow = Math.max(16, Math.min(r.left + r.width / 2 - left, w - 16));
-    setPos({ left, top, w, up: top < r.top, arrow });
+    setPos({ left, top, w, up: !down, arrow, maxH });
   }, [anchor, width, children]);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export default function Bubble({ anchor, onClose, width = 360, children, label }
         <span className={`absolute w-3 h-3 bg-white border-gray-200 rotate-45 ${pos.up ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-l border-t'}`}
           style={{ left: pos.arrow - 6 }} />
       )}
-      <div className="relative max-h-[70vh] overflow-y-auto rounded-xl">{children}</div>
+      <div className="relative overflow-y-auto overscroll-contain rounded-xl" style={{ maxHeight: pos?.maxH ?? '70vh' }}>{children}</div>
     </div>,
     document.body
   );

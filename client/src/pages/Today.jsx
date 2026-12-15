@@ -29,9 +29,16 @@ function Spinner({ text }) {
 }
 
 /** The pop-up behind a call: who to see, how to reach them, what you're showing. */
-function CallBubble({ call, anchor, onClose }) {
+function CallBubble({ call, anchor, onClose, onChanged }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
+  const [adding, setAdding] = useState(null);
+  async function addIdea(idea) {
+    setAdding(idea.manufacturer_id);
+    try { setD(await api.addClientToCall(call.id, { manufacturer: idea.manufacturer, products: idea.products })); onChanged?.(); }
+    catch (e) { setErr(e.message); }
+    finally { setAdding(null); }
+  }
   useEffect(() => {
     let live = true;
     api.getTodayCall(call.id).then(r => live && setD(r)).catch(e => live && setErr(e.message));
@@ -45,7 +52,7 @@ function CallBubble({ call, anchor, onClose }) {
       <div className="px-4 pt-3 pb-2 border-b border-gray-100">
         <p className="font-display text-base font-bold text-gray-900 leading-tight pr-6">{call.name || 'Scheduled call'}</p>
         <p className="text-xs text-gray-500 mt-0.5">
-          {[fmt(call.activity_date, { weekday: 'short', month: 'short', day: 'numeric' }), CALL_LABEL[call.type] || 'Call', call.manufacturer_name].filter(Boolean).join(' · ')}
+          {[fmt(call.activity_date, { weekday: 'short', month: 'short', day: 'numeric' }), CALL_LABEL[call.type] || 'Call'].join(' · ')}
           {call.stage === 'complete' && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>}
         </p>
         <button onClick={onClose} aria-label="Close" className="absolute top-2 right-2 w-7 h-7 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700">✕</button>
@@ -84,7 +91,7 @@ function CallBubble({ call, anchor, onClose }) {
           </div>
 
           <div>
-            <Label>What you're showing</Label>
+            <Label>In the bag{d.showing.length > 1 ? ` · ${d.showing.length} clients` : ''}</Label>
             {d.showing.length ? d.showing.map(cl => (
               <div key={cl.client_name} className="mb-1.5">
                 <p className="font-medium text-gray-900">{cl.client_name}</p>
@@ -100,6 +107,35 @@ function CallBubble({ call, anchor, onClose }) {
               </div>
             )) : <p className="text-xs text-gray-400">{d.manufacturer_name ? `${d.manufacturer_name} (no products picked yet)` : 'No products picked yet.'}</p>}
           </div>
+
+          {d.type === 'operator_call' && call.stage !== 'complete' && (
+            <div className="rounded-lg bg-brand-50/60 ring-1 ring-brand-100 p-2.5 -mx-1">
+              <Label>✦ Also bring up</Label>
+              {d.ideas.length ? (
+                <ul className="space-y-2">
+                  {d.ideas.map(i => (
+                    <li key={i.manufacturer_id}>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-medium text-gray-900">{i.manufacturer}</p>
+                        <button onClick={() => addIdea(i)} disabled={adding != null}
+                          className="flex-shrink-0 text-[11px] font-semibold text-brand-700 hover:underline disabled:opacity-60">
+                          {adding === i.manufacturer_id ? 'Adding…' : '+ Add to call'}
+                        </button>
+                      </div>
+                      <ul className="mt-0.5 flex flex-wrap gap-1">
+                        {i.products.map(p => <li key={p.product_id} className="text-xs px-2 py-0.5 rounded-full bg-white text-gray-700 ring-1 ring-gray-200">{p.name}</li>)}
+                      </ul>
+                      <p className="text-xs text-gray-500 mt-0.5">{i.why}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-gray-500">
+                  {d.ideas_reason === 'no_menu' ? 'No menu on file for this operator. Add one on the account to get ideas.' : 'Nothing new on the menu that the bag doesn\'t already cover.'}
+                </p>
+              )}
+            </div>
+          )}
 
           {d.notes && <div><Label>Notes</Label><p className="text-gray-700 whitespace-pre-line">{d.notes}</p></div>}
           {d.last_visit && (
@@ -236,7 +272,7 @@ function DayColumn({ day, today, onOpen, canGenerate, openKey }) {
               <p className="text-sm font-semibold text-gray-900 leading-snug">{c.name || 'Scheduled call'}</p>
               {c.stage === 'complete' && <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>}
             </div>
-            <p className="text-xs text-gray-500">{[CALL_LABEL[c.type] || 'Call', c.manufacturer_name].filter(Boolean).join(' · ')}</p>
+            <p className="text-xs text-gray-500">{c.clients || [CALL_LABEL[c.type] || 'Call', c.manufacturer_name].filter(Boolean).join(' · ')}</p>
           </button>
         ))}
         {day.leads.map(l => (
@@ -341,7 +377,7 @@ export default function Today() {
 
       <TodayPanel data={data} loading={loading} error={null} showCalendar={false} />
 
-      {open?.kind === 'call' && <CallBubble key={openKey} call={open.item} anchor={open.anchor} onClose={close} />}
+      {open?.kind === 'call' && <CallBubble key={openKey} call={open.item} anchor={open.anchor} onClose={close} onChanged={reload} />}
       {open?.kind === 'lead' && <LeadBubble key={openKey} lead={open.item} anchor={open.anchor} onClose={close} onRemoved={reload} />}
       {open?.kind === 'options' && (
         <LeadOptionsBubble key={openKey} date={open.item.date} anchor={open.anchor} userId={currentUser.id} onClose={close} onAdded={reload} />
