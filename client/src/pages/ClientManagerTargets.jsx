@@ -275,17 +275,6 @@ export default function ClientManagerTargets() {
                             )}
                           </div>
 
-                          {/* Notes */}
-                          <div className="flex-1 min-w-48">
-                            <label className="block text-xs text-gray-500 mb-1 font-medium">Notes (optional)</label>
-                            <input
-                              type="text"
-                              value={edit.notes}
-                              onChange={e => handleEdit(mfr.id, div.id, 'notes', e.target.value)}
-                              placeholder="Focus area, context…"
-                              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-400"
-                            />
-                          </div>
 
                           {/* Save button */}
                           <div className="flex items-end pb-0.5 shrink-0">
