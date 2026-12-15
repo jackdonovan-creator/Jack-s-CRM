@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const { callIdeas } = require('../lib/callIdeas');
+const { makeEstimator } = require('../lib/caseEstimate');
 const db = require('../db');
 
 const VALID_STAGES = ['planning', 'in_process', 'won', 'lost'];
@@ -167,6 +169,23 @@ router.get('/:id', (req, res) => {
   `).all(req.params.id);
 
   res.json(opp);
+});
+
+// GET /api/opportunities/:id/recommendations — products worth adding to this deal:
+// they match a dish on the operator's menu and have never been shown there.
+router.get('/:id/recommendations', (req, res) => {
+  const opp = db.prepare(`
+    SELECT o.id, a.name AS account_name, a.menu_text, a.annual_revenue
+    FROM opportunities o JOIN accounts a ON a.id = o.account_id WHERE o.id = ?
+  `).get(req.params.id);
+  if (!opp) return res.status(404).json({ error: 'Opportunity not found' });
+  const onDeal = db.prepare('SELECT product_id FROM opportunity_products WHERE opportunity_id = ?').all(opp.id).map(r => r.product_id);
+  const { ideas, reason } = callIdeas(db, {
+    operatorName: opp.account_name, menu: opp.menu_text, excludeProductIds: onDeal, limit: 4, perManufacturer: 3,
+  });
+  const est = makeEstimator(db);
+  for (const i of ideas) for (const p of i.products) p.est_cases = est.line({ product_id: p.product_id }, opp);
+  res.json({ ideas, reason, has_menu: !!opp.menu_text });
 });
 
 // POST create opportunity

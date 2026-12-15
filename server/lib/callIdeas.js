@@ -41,10 +41,11 @@ function matchProduct(product, dishes) {
   return hits;
 }
 
-function callIdeas(db, { operatorName, menu, showingNames = [], limit = 3 }) {
+function callIdeas(db, { operatorName, menu, showingNames = [], excludeProductIds = [], limit = 3, perManufacturer = 2 }) {
   const dishes = menuDishes(menu);
   if (!dishes.length) return { ideas: [], reason: 'no_menu' };
   const onCall = new Set(showingNames.map(n => n.toLowerCase()));
+  const excluded = new Set(excludeProductIds.map(Number));
 
   // Products already shown to this operator on any call, whatever the result.
   const shownBefore = new Set(db.prepare(`
@@ -63,7 +64,7 @@ function callIdeas(db, { operatorName, menu, showingNames = [], limit = 3 }) {
   const TIER_RANK = { KH: 0, 1: 1, 2: 2, 3: 3 };
   const byMfr = new Map();
   for (const p of catalog) {
-    if (onCall.has(p.manufacturer.toLowerCase()) || shownBefore.has(p.name.toLowerCase())) continue;
+    if (onCall.has(p.manufacturer.toLowerCase()) || excluded.has(p.id) || shownBefore.has(p.name.toLowerCase())) continue;
     const hits = matchProduct(p, dishes);
     if (!hits.length) continue;
     hits.sort((a, b) => b.shared.length - a.shared.length);
@@ -77,7 +78,7 @@ function callIdeas(db, { operatorName, menu, showingNames = [], limit = 3 }) {
   const ideas = [...byMfr.values()]
     .map(e => {
       e.products.sort((a, b) => b.score - a.score);
-      e.products = e.products.filter(p => p.score === e.score).slice(0, 2);
+      e.products = e.products.filter(p => p.score === e.score).slice(0, perManufacturer);
       const dishes = [...new Set(e.products.map(p => p.dish))];
       return {
         manufacturer_id: e.manufacturer_id, manufacturer: e.manufacturer, tier: e.tier,
