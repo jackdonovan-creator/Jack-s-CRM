@@ -86,10 +86,9 @@ const NAV_BY_ROLE = {
     { label: 'Client Management', items: [
       { to: '/', label: 'KH & T1 Dashboard', end: true },
       { to: '/targets', label: 'Targets' },
-      { to: '/client-manager-reports', label: 'Revenue Reports' },
+      { to: '/client-manager-reports', label: 'Activity Reports' },
     ] },
     INFO_SALES, MARKETING,
-    { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS, SAMPLE_SUMMARY] },
     REPORTING,
   ],
   office_manager: [
@@ -201,7 +200,7 @@ const MOBILE_TABS_BY_ROLE = {
   client_manager: [
     { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
     { to: '/targets', icon: 'targets', label: 'Targets' },
-    { to: '/client-manager-reports', icon: 'reports', label: 'Revenue' },
+    { to: '/client-manager-reports', icon: 'reports', label: 'Activity' },
   ],
   office_manager: [
     { to: '/', end: true, icon: 'samples', label: 'Sample room' },
