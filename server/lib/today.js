@@ -324,4 +324,43 @@ function buildToday(db, { userId, today }) {
   };
 }
 
-module.exports = { buildToday, initiativeStatus, daysBetween, quarterBounds, weekBounds };
+/**
+ * Everything the rep needs before a call on My Week: the operator's address and
+ * phone, its contacts, the manufacturers and products being shown, and notes.
+ */
+function callDetail(db, id) {
+  const call = db.prepare(`
+    SELECT sl.id, sl.user_id, sl.type, sl.stage, sl.outcome, sl.activity_date, sl.notes,
+      sl.operator_name, sl.distributor_name, m.name AS manufacturer_name
+    FROM sales_logs sl LEFT JOIN manufacturers m ON m.id = sl.manufacturer_id
+    WHERE sl.id = ?
+  `).get(id);
+  if (!call) return null;
+  const account = call.operator_name
+    ? db.prepare(`
+        SELECT a.id, a.name, a.type, a.address, a.city, a.state, a.zip, a.phone, a.email, a.website, d.name AS distributor_name
+        FROM accounts a LEFT JOIN distributors d ON d.id = a.distributor_id
+        WHERE LOWER(a.name) = LOWER(?) ORDER BY a.id LIMIT 1
+      `).get(call.operator_name) || null
+    : null;
+  const contacts = account
+    ? db.prepare(`
+        SELECT id, first_name, last_name, title, phone, mobile, email, is_primary
+        FROM contacts WHERE account_id = ? ORDER BY is_primary DESC, last_name, first_name
+      `).all(account.id)
+    : [];
+  const products = db.prepare('SELECT product_name, result, weekly_volume FROM sales_log_products WHERE client_id = ? ORDER BY id');
+  const showing = db.prepare('SELECT id, client_name FROM sales_log_clients WHERE sales_log_id = ? ORDER BY client_number')
+    .all(id)
+    .map(c => ({ client_name: c.client_name, products: products.all(c.id) }));
+  const lastVisit = call.operator_name
+    ? db.prepare(`
+        SELECT activity_date, notes FROM sales_logs
+        WHERE LOWER(operator_name) = LOWER(?) AND stage = 'complete' AND activity_date < ? AND id != ?
+        ORDER BY activity_date DESC, id DESC LIMIT 1
+      `).get(call.operator_name, call.activity_date, id) || null
+    : null;
+  return { ...call, account, contacts, showing, last_visit: lastVisit };
+}
+
+module.exports = { buildToday, callDetail, initiativeStatus, daysBetween, quarterBounds, weekBounds };

@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import TodayPanel, { useToday } from '../components/TodayPanel';
+import Bubble from '../components/Bubble';
 
 const CALL_LABEL = { operator_call: 'Operator call', distributor_call: 'Distributor call', trade_show: 'Trade show' };
 
@@ -14,8 +15,204 @@ function greeting() {
 function toLocal(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
 const fmt = (iso, opts) => toLocal(iso).toLocaleDateString('en-US', opts);
 
+const RESULT_STYLE = {
+  sale: 'bg-green-50 text-green-700 ring-green-200',
+  no_sale: 'bg-red-50 text-red-700 ring-red-200',
+};
+
+function Label({ children }) {
+  return <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-gray-400 mb-1">{children}</p>;
+}
+
+function Spinner({ text }) {
+  return <p className="px-4 py-6 text-sm text-gray-500 flex items-center gap-2"><span className="w-3 h-3 rounded-full border-2 border-brand-300 border-t-transparent animate-spin" />{text}</p>;
+}
+
+/** The pop-up behind a call: who to see, how to reach them, what you're showing. */
+function CallBubble({ call, anchor, onClose }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let live = true;
+    api.getTodayCall(call.id).then(r => live && setD(r)).catch(e => live && setErr(e.message));
+    return () => { live = false; };
+  }, [call.id]);
+
+  const a = d?.account;
+  const addr = a && [a.address, [a.city, a.state].filter(Boolean).join(', '), a.zip].filter(Boolean).join(' ');
+  return (
+    <Bubble anchor={anchor} onClose={onClose} width={380} label={`Call with ${call.name}`}>
+      <div className="px-4 pt-3 pb-2 border-b border-gray-100">
+        <p className="font-display text-base font-bold text-gray-900 leading-tight pr-6">{call.name || 'Scheduled call'}</p>
+        <p className="text-xs text-gray-500 mt-0.5">
+          {[fmt(call.activity_date, { weekday: 'short', month: 'short', day: 'numeric' }), CALL_LABEL[call.type] || 'Call', call.manufacturer_name].filter(Boolean).join(' · ')}
+          {call.stage === 'complete' && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>}
+        </p>
+        <button onClick={onClose} aria-label="Close" className="absolute top-2 right-2 w-7 h-7 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700">✕</button>
+      </div>
+      {err && <p className="px-4 py-3 text-sm text-red-600">Couldn't load this call: {err}</p>}
+      {!d && !err && <Spinner text="Loading call…" />}
+      {d && (
+        <div className="px-4 py-3 space-y-3 text-sm">
+          {a ? (
+            <div>
+              <Label>Operator</Label>
+              {addr && <a href={`https://maps.google.com/?q=${encodeURIComponent(addr)}`} target="_blank" rel="noreferrer" className="block text-gray-800 hover:text-brand-700">📍 {addr}</a>}
+              {a.phone && <a href={`tel:${a.phone}`} className="block text-gray-800 hover:text-brand-700">📞 {a.phone}</a>}
+              {a.distributor_name && <p className="text-xs text-gray-500 mt-0.5">Buys through {a.distributor_name}</p>}
+            </div>
+          ) : d.operator_name && <p className="text-xs text-gray-500">{d.operator_name} isn't in Accounts yet.</p>}
+
+          <div>
+            <Label>Contacts</Label>
+            {d.contacts.length ? (
+              <ul className="space-y-1.5">
+                {d.contacts.slice(0, 4).map(c => (
+                  <li key={c.id}>
+                    <p className="font-medium text-gray-900">{c.first_name} {c.last_name}
+                      {c.title && <span className="font-normal text-gray-500"> · {c.title}</span>}
+                      {!!c.is_primary && <span className="ml-1 text-[10px] font-semibold text-brand-700">PRIMARY</span>}
+                    </p>
+                    <p className="text-xs text-gray-600 flex flex-wrap gap-x-3">
+                      {(c.mobile || c.phone) && <a href={`tel:${c.mobile || c.phone}`} className="hover:text-brand-700">{c.mobile || c.phone}</a>}
+                      {c.email && <a href={`mailto:${c.email}`} className="hover:text-brand-700 truncate">{c.email}</a>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-xs text-gray-400">No contacts on file.</p>}
+          </div>
+
+          <div>
+            <Label>What you're showing</Label>
+            {d.showing.length ? d.showing.map(cl => (
+              <div key={cl.client_name} className="mb-1.5">
+                <p className="font-medium text-gray-900">{cl.client_name}</p>
+                {cl.products.length ? (
+                  <ul className="mt-0.5 flex flex-wrap gap-1">
+                    {cl.products.map((p, i) => (
+                      <li key={i} className={`text-xs px-2 py-0.5 rounded-full ring-1 ${RESULT_STYLE[p.result] || 'bg-gray-50 text-gray-700 ring-gray-200'}`}>
+                        {p.product_name}{p.weekly_volume ? ` · ${p.weekly_volume}/wk` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-xs text-gray-400">No products picked yet.</p>}
+              </div>
+            )) : <p className="text-xs text-gray-400">{d.manufacturer_name ? `${d.manufacturer_name} (no products picked yet)` : 'No products picked yet.'}</p>}
+          </div>
+
+          {d.notes && <div><Label>Notes</Label><p className="text-gray-700 whitespace-pre-line">{d.notes}</p></div>}
+          {d.last_visit && (
+            <div><Label>Last visit · {fmt(d.last_visit.activity_date, { month: 'short', day: 'numeric' })}</Label>
+              <p className="text-xs text-gray-600 line-clamp-3">{d.last_visit.notes || 'No notes.'}</p></div>
+          )}
+        </div>
+      )}
+      {a && (
+        <div className="px-4 py-2.5 border-t border-gray-100 flex justify-end">
+          <Link to={`/accounts/${a.id}`} className="text-xs font-semibold text-brand-700 hover:underline">Open account →</Link>
+        </div>
+      )}
+    </Bubble>
+  );
+}
+
+/** Five suggested operators for one day; clicking one adds it to that day. */
+function LeadOptionsBubble({ date, anchor, userId, onClose, onAdded }) {
+  const [state, setState] = useState({ loading: true, options: [], warning: null, error: '' });
+  const [adding, setAdding] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.dayLeadOptions({ user_id: userId, date })
+      .then(r => live && setState({ loading: false, options: r.options, warning: r.warning, error: '' }))
+      .catch(e => live && setState({ loading: false, options: [], warning: null,
+        error: /fetch/i.test(e.message) ? "Couldn't reach the server. It may be waking up, so try again in a moment." : e.message }));
+    return () => { live = false; };
+  }, [date, userId]);
+
+  async function pick(o) {
+    setAdding(o.account_id);
+    try { await api.addDayLead({ user_id: userId, date, lead: o }); onAdded(); onClose(); }
+    catch (e) { setState(s => ({ ...s, error: e.message })); setAdding(null); }
+  }
+
+  // "Near your other stops" only helps when it sets an option apart.
+  const someFar = state.options.some(o => !o.near_day_calls);
+  return (
+    <Bubble anchor={anchor} onClose={onClose} width={400} label="Lead options">
+      <div className="px-4 pt-3 pb-2 border-b border-gray-100">
+        <p className="font-display text-base font-bold text-gray-900">Leads for {fmt(date, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
+        <p className="text-xs text-gray-500">Pick the best one and it goes on your day.</p>
+        <button onClick={onClose} aria-label="Close" className="absolute top-2 right-2 w-7 h-7 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700">✕</button>
+      </div>
+      {state.loading && <Spinner text="Finding five good options…" />}
+      {state.error && <p className="px-4 py-3 text-sm text-red-600">{state.error}</p>}
+      {state.warning && <p className="mx-4 mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">{state.warning}</p>}
+      {!state.loading && !state.error && !state.options.length && (
+        <p className="px-4 py-4 text-sm text-gray-500">No new options for this day. Your best prospects are already planned or reviewed.</p>
+      )}
+      <ul className="p-2 space-y-1">
+        {state.options.map((o, i) => (
+          <li key={o.account_id}>
+            <button onClick={() => pick(o)} disabled={adding != null}
+              className="w-full text-left rounded-lg px-3 py-2 hover:bg-brand-50 focus:bg-brand-50 disabled:opacity-60 group">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-semibold text-gray-900 leading-snug">
+                  <span className="font-mono text-[10px] text-gray-400 mr-1.5">{i + 1}</span>{o.account_name}
+                </p>
+                <span className="flex-shrink-0 text-[10px] font-semibold text-brand-700 opacity-0 group-hover:opacity-100">
+                  {adding === o.account_id ? 'Adding…' : '+ Add'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500">
+                {[o.city, someFar && o.near_day_calls && 'near your other stops', o.est_annual_cases && `~${o.est_annual_cases.toLocaleString()} cases/yr`].filter(Boolean).join(' · ')}
+              </p>
+              <p className="text-xs text-gray-700 mt-0.5 line-clamp-2">
+                {(o.lines || []).map(l => l.manufacturer).filter(Boolean).join(' + ') || o.title.replace(`${o.account_name}: `, '')}
+                {o.pitch && <span className="text-gray-500"> · {o.pitch}</span>}
+              </p>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Bubble>
+  );
+}
+
+/** A lead already on a day: the pitch, why it was picked, and a way to drop it. */
+function LeadBubble({ lead, anchor, onClose, onRemoved }) {
+  const [busy, setBusy] = useState(false);
+  async function remove() {
+    setBusy(true);
+    try { await api.dismissLead(lead.id, 'Removed from My Week'); onRemoved(); onClose(); }
+    catch { setBusy(false); }
+  }
+  return (
+    <Bubble anchor={anchor} onClose={onClose} width={360} label={`Lead: ${lead.account_name}`}>
+      <div className="px-4 pt-3 pb-2 border-b border-gray-100">
+        <p className="font-display text-base font-bold text-gray-900 pr-6">{lead.account_name}</p>
+        <p className="text-xs text-gray-500">{lead.status === 'accepted' ? 'In your pipeline' : 'Lead for this day'}</p>
+        <button onClick={onClose} aria-label="Close" className="absolute top-2 right-2 w-7 h-7 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-700">✕</button>
+      </div>
+      <div className="px-4 py-3 space-y-2 text-sm">
+        <p className="font-medium text-gray-900">{lead.title.replace(`${lead.account_name}: `, 'Pitch ')}</p>
+        {lead.pitch && <p className="text-gray-700">{lead.pitch}</p>}
+      </div>
+      <div className="px-4 py-2.5 border-t border-gray-100 flex items-center justify-between">
+        {lead.status !== 'accepted'
+          ? <button onClick={remove} disabled={busy} className="text-xs text-gray-500 hover:text-red-600">{busy ? 'Removing…' : 'Remove from day'}</button>
+          : <span />}
+        <Link to={lead.status === 'accepted' && lead.opportunity_id ? `/opportunities/${lead.opportunity_id}` : '/leads'}
+          className="text-xs font-semibold text-brand-700 hover:underline">
+          {lead.status === 'accepted' ? 'Open deal →' : 'Review in Leads →'}
+        </Link>
+      </div>
+    </Bubble>
+  );
+}
+
 /** One weekday: its booked calls, the leads generated for it, and a button to add more. */
-function DayColumn({ day, today, busy, onGenerate, canGenerate }) {
+function DayColumn({ day, today, onOpen, canGenerate, openKey }) {
   const isToday = day.date === today;
   const past = day.date < today;
   const empty = day.calls.length === 0 && day.leads.length === 0;
@@ -33,17 +230,18 @@ function DayColumn({ day, today, busy, onGenerate, canGenerate }) {
 
       <div className="flex-1 divide-y divide-gray-50">
         {day.calls.map(c => (
-          <Link key={`c${c.id}`} to={c.account_id ? `/accounts/${c.account_id}` : '/calendar'} className="block px-3 py-2 hover:bg-gray-50">
+          <button key={`c${c.id}`} onClick={e => onOpen({ kind: 'call', item: c }, e.currentTarget)}
+            className={`block w-full text-left px-3 py-2 hover:bg-gray-50 ${openKey === `call${c.id}` ? 'bg-brand-50' : ''}`}>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-semibold text-gray-900 leading-snug">{c.name || 'Scheduled call'}</p>
               {c.stage === 'complete' && <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 ring-1 ring-green-200">Logged</span>}
             </div>
             <p className="text-xs text-gray-500">{[CALL_LABEL[c.type] || 'Call', c.manufacturer_name].filter(Boolean).join(' · ')}</p>
-          </Link>
+          </button>
         ))}
         {day.leads.map(l => (
-          <Link key={`l${l.id}`} to={l.status === 'accepted' && l.opportunity_id ? `/opportunities/${l.opportunity_id}` : '/leads'}
-            className="block px-3 py-2 bg-brand-50/50 hover:bg-brand-50">
+          <button key={`l${l.id}`} onClick={e => onOpen({ kind: 'lead', item: l }, e.currentTarget)}
+            className={`block w-full text-left px-3 py-2 hover:bg-brand-50 ${openKey === `lead${l.id}` ? 'bg-brand-50' : 'bg-brand-50/50'}`}>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-semibold text-gray-900 leading-snug">{l.account_name}</p>
               <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white text-brand-700 ring-1 ring-brand-200">
@@ -51,16 +249,16 @@ function DayColumn({ day, today, busy, onGenerate, canGenerate }) {
               </span>
             </div>
             <p className="text-xs text-gray-500 line-clamp-2">{l.title.replace(`${l.account_name}: `, 'Pitch ')}</p>
-          </Link>
+          </button>
         ))}
         {empty && <p className="px-3 py-3 text-xs text-gray-400">{past ? 'Nothing logged.' : 'Nothing booked yet.'}</p>}
       </div>
 
       {canGenerate && !past && (
         <div className="p-2 border-t border-gray-100">
-          <button onClick={() => onGenerate(day.date)} disabled={busy}
-            className="w-full text-xs font-semibold rounded-lg px-2 py-1.5 border border-brand-200 text-brand-700 hover:bg-brand-50 disabled:opacity-60">
-            {busy ? 'Finding leads…' : day.leads.length ? '✦ New leads for this day' : '✦ Generate leads'}
+          <button onClick={e => onOpen({ kind: 'options', item: day }, e.currentTarget)}
+            className={`w-full text-xs font-semibold rounded-lg px-2 py-1.5 border border-brand-200 text-brand-700 hover:bg-brand-50 ${openKey === `options${day.date}` ? 'bg-brand-50' : ''}`}>
+            {day.leads.length ? '✦ Add another lead' : '✦ Generate leads'}
           </button>
         </div>
       )}
@@ -75,8 +273,7 @@ export default function Today() {
   const { currentUser } = useUser();
   const { data, loading, error, reload } = useToday();
   const firstName = currentUser?.name?.split(' ')[0] ?? '';
-  const [busyDay, setBusyDay] = useState(null);
-  const [message, setMessage] = useState('');
+  const [open, setOpen] = useState(null); // { kind: 'call'|'lead'|'options', item, anchor }
   const [onNextWeek, setOnNextWeek] = useState(false);
   const stripRef = useRef(null);
   const days = data?.days ?? [];
@@ -100,16 +297,11 @@ export default function Today() {
     if (target) el.scrollTo({ left: target.offsetLeft - el.offsetLeft, behavior: 'smooth' });
   }
 
-  async function generate(date) {
-    setBusyDay(date); setMessage('');
-    try {
-      const r = await api.planLeadsDay({ user_id: currentUser.id, date });
-      if (r.warning) setMessage(r.warning);
-      else if (!r.count) setMessage(`No new leads for ${fmt(date, { weekday: 'long' })}. Your best prospects are already planned or reviewed.`);
-      reload();
-    } catch (e) {
-      setMessage(e.message || 'Could not generate leads.');
-    } finally { setBusyDay(null); }
+  const close = useCallback(() => setOpen(null), []);
+  const openKey = open && `${open.kind}${open.kind === 'options' ? open.item.date : open.item.id}`;
+  function onOpen(target, anchor) {
+    const key = `${target.kind}${target.kind === 'options' ? target.item.date : target.item.id}`;
+    setOpen(key === openKey ? null : { ...target, anchor });
   }
 
   const range = shown.length ? `${fmt(shown[0].date, { month: 'short', day: 'numeric' })} – ${fmt(shown[shown.length - 1].date, { month: 'short', day: 'numeric' })}` : '';
@@ -131,7 +323,6 @@ export default function Today() {
         </div>
       </div>
 
-      {message && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{message}</p>}
       {error && <p className="text-sm text-red-600">Couldn't load your week: {error}</p>}
 
       {/* Mon–Fri of this week, then next week: scroll right (or use the toggle). */}
@@ -141,14 +332,20 @@ export default function Today() {
             ? Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-80 rounded-xl bg-gray-100 animate-pulse" />)
             : days.map((d, i) => (
                 <div key={d.date} className={i === 5 ? 'h-full pl-3 border-l-2 border-dashed border-gray-200' : 'h-full'}>
-                  <DayColumn day={d} today={data.today} busy={busyDay === d.date}
-                    canGenerate={currentUser?.role === 'rep'} onGenerate={generate} />
+                  <DayColumn day={d} today={data.today} openKey={openKey}
+                    canGenerate={currentUser?.role === 'rep'} onOpen={onOpen} />
                 </div>
               ))}
         </div>
       </div>
 
       <TodayPanel data={data} loading={loading} error={null} showCalendar={false} />
+
+      {open?.kind === 'call' && <CallBubble key={openKey} call={open.item} anchor={open.anchor} onClose={close} />}
+      {open?.kind === 'lead' && <LeadBubble key={openKey} lead={open.item} anchor={open.anchor} onClose={close} onRemoved={reload} />}
+      {open?.kind === 'options' && (
+        <LeadOptionsBubble key={openKey} date={open.item.date} anchor={open.anchor} userId={currentUser.id} onClose={close} onAdded={reload} />
+      )}
     </div>
   );
 }

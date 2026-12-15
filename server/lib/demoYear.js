@@ -623,10 +623,13 @@ function seedDemoYear(db, { asOf } = {}) {
     for (const rep of reps) {
       for (const d of upcomingDays) {
         const n = d === AS_OF ? 2 : d > plusDays(AS_OF, 7) ? rand.int(1, 2) : 3;
+        const booked = new Set(); // one stop per operator per day
         for (let i = 0; i < n; i++) {
           const m = rand.chance(0.35) ? kh : rand.chance(0.7) ? rand.pick(tier1) : rand.pick(mfrs);
-          const pool = territory[rep.id].filter(a => acctFits(a, m));
-          logCall(rep, m, d, { acct: rand.pick(pool.length ? pool : accounts), stage: 'planning' });
+          const pool = territory[rep.id].filter(a => acctFits(a, m) && !booked.has(a.id));
+          const acct = rand.pick(pool.length ? pool : accounts);
+          booked.add(acct.id);
+          logCall(rep, m, d, { acct, stage: 'planning' });
         }
       }
     }
