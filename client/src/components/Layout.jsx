@@ -48,8 +48,8 @@ const WALKTHROUGH   = { to: '/samples/walkthrough', label: 'Monday Walkthrough' 
 const NAV_BY_ROLE = {
   rep: [
     { label: 'Overview', items: [
-      { to: '/', label: 'Today', end: true },
-      { to: '/leads', label: 'Generate Leads' },
+      { to: '/', label: 'My Week', end: true },
+      { to: '/leads', label: 'Leads' },
       { to: '/initiatives', label: 'Initiatives' },
       { to: '/opportunities', label: 'Pipeline' },
       { to: '/calendar', label: 'Calendar' },

@@ -36,6 +36,21 @@ router.get('/', (req, res) => {
   }
 });
 
+// POST /api/leads/plan-day { user_id, date } — fill one day on My Week with leads
+router.post('/plan-day', async (req, res) => {
+  const userId = parseInt(req.body?.user_id);
+  const date = String(req.body?.date || '');
+  if (!userId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'user_id and date are required' });
+  const user = db.prepare('SELECT role FROM users WHERE id = ?').get(userId);
+  if (!user) return res.status(404).json({ error: 'Unknown user' });
+  if (user.role !== 'rep') return res.status(403).json({ error: 'Generate Leads is for sales reps' });
+  try {
+    res.json(await leadGen.planDay(db, { userId, date, client: getAnthropic() }));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
 // POST /api/leads/generate { user_id, year?, quarter? }
 router.post('/generate', async (req, res) => {
   const userId = parseInt(req.body?.user_id);

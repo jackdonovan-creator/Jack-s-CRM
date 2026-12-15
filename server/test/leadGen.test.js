@@ -34,7 +34,7 @@ function makeDb() {
     CREATE TABLE trade_show_products (id INTEGER PRIMARY KEY, trade_show_id INTEGER, product_id INTEGER, manufacturer_id INTEGER);
     CREATE TABLE leads (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, batch_id TEXT, year INTEGER, quarter INTEGER,
       account_id INTEGER, account_name TEXT, title TEXT, pitch TEXT, lines_json TEXT, sources_json TEXT, est_annual_cases REAL,
-      generated_by TEXT, status TEXT DEFAULT 'new', dismiss_reason TEXT, opportunity_id INTEGER,
+      generated_by TEXT, status TEXT DEFAULT 'new', dismiss_reason TEXT, opportunity_id INTEGER, planned_date TEXT,
       created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')));
 
     INSERT INTO users VALUES (1, 'Rep One', 'rep', 1);
@@ -169,4 +169,19 @@ test('accepting a lead creates a planning opportunity and marks the trade show c
   // Regenerating keeps reviewed operators out of the new batch.
   await lg.generateLeads(db, { ...opts, client: null });
   assert.ok(!db.prepare("SELECT 1 FROM leads WHERE status = 'new' AND account_id = 1").get());
+});
+
+test('planning a day tags its leads with the date and leaves other days alone', async () => {
+  const db = makeDb();
+  const first = await lg.planDay(db, { userId: 1, date: '2026-12-16', client: null, count: 1 });
+  assert.strictEqual(first.count, 1);
+  const planned = db.prepare("SELECT account_id, planned_date FROM leads WHERE planned_date = '2026-12-16'").all();
+  assert.strictEqual(planned.length, 1);
+
+  // A quarter-wide run and another day's run don't touch or repeat that lead.
+  await lg.generateLeads(db, { ...opts, client: null });
+  await lg.planDay(db, { userId: 1, date: '2026-12-17', client: null, count: 3 });
+  assert.strictEqual(db.prepare("SELECT COUNT(*) AS c FROM leads WHERE planned_date = '2026-12-16'").get().c, 1);
+  const others = db.prepare("SELECT account_id FROM leads WHERE planned_date = '2026-12-17'").all().map(r => r.account_id);
+  assert.ok(!others.includes(planned[0].account_id));
 });

@@ -550,8 +550,10 @@ async function generateWithClaude(client, ctx, count) {
  * client or null (rules fallback).
  */
 async function generateLeads(db, { userId, year, quarter, today, client, count = DEFAULT_LEAD_COUNT }) {
+  // Skip accounts already reviewed, and ones already planned onto a day on My Week.
   const reviewed = db.prepare(`
-    SELECT account_id FROM leads WHERE user_id = ? AND year = ? AND quarter = ? AND status IN ('accepted','dismissed') AND account_id IS NOT NULL
+    SELECT account_id FROM leads WHERE user_id = ? AND year = ? AND quarter = ? AND account_id IS NOT NULL
+      AND (status IN ('accepted','dismissed') OR planned_date IS NOT NULL)
   `).all(userId, year, quarter);
   const ctx = buildContext(db, { userId, year, quarter, today, excludeAccountIds: new Set(reviewed.map(r => r.account_id)) });
 
@@ -577,7 +579,7 @@ async function generateLeads(db, { userId, year, quarter, today, client, count =
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   db.transaction(() => {
-    db.prepare(`DELETE FROM leads WHERE user_id = ? AND year = ? AND quarter = ? AND status = 'new'`).run(userId, year, quarter);
+    db.prepare(`DELETE FROM leads WHERE user_id = ? AND year = ? AND quarter = ? AND status = 'new' AND planned_date IS NULL`).run(userId, year, quarter);
     for (const l of leads) {
       insert.run(userId, batchId, year, quarter, l.account_id, l.account_name, l.title, l.pitch,
         JSON.stringify(l.lines), JSON.stringify({ evidence: l.sources, keys: l.source_keys }),
@@ -586,6 +588,68 @@ async function generateLeads(db, { userId, year, quarter, today, client, count =
   })();
 
   return { batchId, generatedBy, warning, count: leads.length, notes: missingDataNotes(ctx), coverage: ctx.coverage };
+}
+
+/**
+ * Fill one day on My Week with leads: generate fresh ones, prefer operators in
+ * the same cities as that day's booked calls (so the stops fit one route), and
+ * keep `count` of them tagged with the day. Running it again replaces that day's
+ * unreviewed leads; other days are left alone.
+ */
+async function planDay(db, { userId, date, client, count = 3 }) {
+  const [y, m] = date.split('-').map(Number);
+  const year = y, quarter = Math.floor((m - 1) / 3) + 1;
+  db.prepare(`DELETE FROM leads WHERE user_id = ? AND planned_date = ? AND status = 'new'`).run(userId, date);
+
+  const reviewed = db.prepare(`
+    SELECT account_id FROM leads WHERE user_id = ? AND year = ? AND quarter = ? AND account_id IS NOT NULL
+      AND (status IN ('accepted','dismissed') OR planned_date IS NOT NULL)
+  `).all(userId, year, quarter);
+  // Accounts already booked on the calendar that day aren't leads.
+  const bookedNames = new Set(db.prepare(`
+    SELECT LOWER(operator_name) AS n FROM sales_logs WHERE user_id = ? AND activity_date = ? AND operator_name IS NOT NULL
+  `).all(userId, date).map(r => r.n));
+  const exclude = new Set(reviewed.map(r => r.account_id));
+  for (const a of db.prepare('SELECT id, name FROM accounts').all()) if (bookedNames.has(a.name.toLowerCase())) exclude.add(a.id);
+
+  const ctx = buildContext(db, { userId, year, quarter, excludeAccountIds: exclude });
+  let leads = [];
+  let generatedBy = 'rules';
+  let warning = null;
+  if (ctx.candidates.length) {
+    const want = Math.max(count * 3, count);
+    if (client) {
+      try { leads = await generateWithClaude(client, ctx, want); generatedBy = 'claude'; }
+      catch (e) { warning = `Claude couldn't generate leads (${e.message}). These were built by simple rules instead.`; }
+    }
+    if (generatedBy === 'rules') leads = generateWithRules(ctx, want);
+  }
+
+  // Same city as the day's booked calls first, then keep the generator's order.
+  const dayCities = new Set(db.prepare(`
+    SELECT LOWER(a.city) AS c FROM sales_logs sl JOIN accounts a ON LOWER(a.name) = LOWER(sl.operator_name)
+    WHERE sl.user_id = ? AND sl.activity_date = ? AND a.city IS NOT NULL
+  `).all(userId, date).map(r => r.c));
+  const cityOf = db.prepare('SELECT city FROM accounts WHERE id = ?');
+  const ranked = leads.map((l, i) => {
+    const city = l.account_id ? cityOf.get(l.account_id)?.city : null;
+    return { l, i, near: city && dayCities.has(city.toLowerCase()) ? 0 : 1 };
+  }).sort((a, b) => a.near - b.near || a.i - b.i).slice(0, count).map(x => x.l);
+
+  const batchId = crypto.randomUUID();
+  const insert = db.prepare(`
+    INSERT INTO leads (user_id, batch_id, year, quarter, account_id, account_name, title, pitch,
+                       lines_json, sources_json, est_annual_cases, generated_by, planned_date)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  db.transaction(() => {
+    for (const l of ranked) {
+      insert.run(userId, batchId, year, quarter, l.account_id, l.account_name, l.title, l.pitch,
+        JSON.stringify(l.lines), JSON.stringify({ evidence: l.sources, keys: l.source_keys }),
+        l.est_annual_cases, generatedBy, date);
+    }
+  })();
+  return { date, generatedBy, warning, count: ranked.length };
 }
 
 function hydrateLead(row) {
@@ -665,6 +729,6 @@ function acceptLead(db, leadId, { lines: editedLines, title, today } = {}) {
 
 module.exports = {
   MODEL, currentQuarter, quarterRange, loadGaps, loadAccountSignals, pickCandidates, buildContext,
-  buildPrompt, normalizeLeads, generateWithRules, generateLeads, hydrateLead, acceptLead,
+  buildPrompt, normalizeLeads, generateWithRules, generateLeads, planDay, hydrateLead, acceptLead,
   missingDataNotes, extractJson,
 };

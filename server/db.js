@@ -950,3 +950,9 @@ db.exec(`
     FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE SET NULL
   )
 `);
+
+// Leads a rep generated for a specific day on My Week carry that day.
+try {
+  const leadCols = db.prepare('PRAGMA table_info(leads)').all().map(c => c.name);
+  if (!leadCols.includes('planned_date')) db.exec('ALTER TABLE leads ADD COLUMN planned_date TEXT');
+} catch (e) { console.error('leads planned_date migration:', e.message); }
