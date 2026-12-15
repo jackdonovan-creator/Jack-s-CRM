@@ -705,6 +705,38 @@ try {
   }
 } catch (e) { console.error('divisions seed:', e.message); }
 
+// ── Areas we represent each manufacturer in (manufacturer ↔ division) ────────
+db.exec(`
+  CREATE TABLE IF NOT EXISTS manufacturer_divisions (
+    manufacturer_id INTEGER NOT NULL,
+    division_id     INTEGER NOT NULL,
+    PRIMARY KEY (manufacturer_id, division_id),
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+    FOREIGN KEY (division_id)     REFERENCES divisions(id) ON DELETE CASCADE
+  )
+`);
+
+// Demo coverage (once only): Kraft Heinz in every area, Tier 1 in several,
+// Tier 2 in a few, Tier 3 in Chicago only. Real coverage is edited on the
+// Manufacturers page.
+try {
+  const hasRows = db.prepare('SELECT COUNT(*) AS c FROM manufacturer_divisions').get().c > 0;
+  const divs = db.prepare('SELECT id FROM divisions ORDER BY sort_order, id').all().map(d => d.id);
+  if (!hasRows && divs.length) {
+    const ins = db.prepare('INSERT OR IGNORE INTO manufacturer_divisions (manufacturer_id, division_id) VALUES (?, ?)');
+    const mfrs = db.prepare('SELECT id, tier FROM manufacturers').all();
+    db.transaction(() => {
+      for (const m of mfrs) {
+        const n = m.tier === 'KH' ? divs.length
+          : m.tier === '1' ? 3 + (m.id % 6)
+          : m.tier === '2' ? 1 + (m.id % 4)
+          : 1;
+        for (const d of divs.slice(0, Math.min(n, divs.length))) ins.run(m.id, d);
+      }
+    })();
+  }
+} catch (e) { console.error('manufacturer areas seed:', e.message); }
+
 // Seed Sarah Mitchell as client_manager.
 // Strategy: try the INSERT first; if it fails because the role constraint
 // doesn't include 'client_manager' yet, run the table migration inline and retry.

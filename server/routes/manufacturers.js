@@ -7,7 +7,10 @@ router.get('/', (req, res) => {
   const { search, active } = req.query;
   let query = `
     SELECT m.*,
-      COUNT(DISTINCT p.id) as product_count
+      COUNT(DISTINCT p.id) as product_count,
+      (SELECT COUNT(*) FROM manufacturer_divisions md WHERE md.manufacturer_id = m.id) AS area_count,
+      (SELECT COUNT(*) FROM divisions) AS area_total,
+      (SELECT GROUP_CONCAT(md.division_id) FROM manufacturer_divisions md WHERE md.manufacturer_id = m.id) AS area_ids
     FROM manufacturers m
     LEFT JOIN products p ON p.manufacturer_id = m.id AND p.active = 1
     WHERE 1=1
@@ -26,6 +29,21 @@ router.get('/', (req, res) => {
   query += ` GROUP BY m.id ORDER BY m.name`;
 
   res.json(db.prepare(query).all(...params));
+});
+
+// PUT /api/manufacturers/:id/areas  { division_ids: [..] }  — the areas we represent them in
+router.put('/:id/areas', (req, res) => {
+  const mfr = db.prepare('SELECT id FROM manufacturers WHERE id = ?').get(req.params.id);
+  if (!mfr) return res.status(404).json({ error: 'Manufacturer not found' });
+  const ids = Array.isArray(req.body.division_ids) ? req.body.division_ids.map(Number).filter(Boolean) : [];
+  const valid = new Set(db.prepare('SELECT id FROM divisions').all().map(d => d.id));
+  db.transaction(() => {
+    db.prepare('DELETE FROM manufacturer_divisions WHERE manufacturer_id = ?').run(mfr.id);
+    const ins = db.prepare('INSERT INTO manufacturer_divisions (manufacturer_id, division_id) VALUES (?, ?)');
+    for (const id of new Set(ids)) if (valid.has(id)) ins.run(mfr.id, id);
+  })();
+  const area_count = db.prepare('SELECT COUNT(*) AS c FROM manufacturer_divisions WHERE manufacturer_id = ?').get(mfr.id).c;
+  res.json({ id: mfr.id, area_count, area_total: valid.size });
 });
 
 // GET single manufacturer with products and activity summary

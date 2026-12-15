@@ -110,8 +110,7 @@ const NAV_BY_ROLE = {
   business_developer: [
     { label: 'Business Development', items: [
       { to: '/', label: 'New Client Pipeline', end: true },
-      { to: '/calendar', label: 'Calendar' },
-      { to: '/manufacturers', label: 'Manufacturers' },
+      { to: '/manufacturers', label: 'Current Manufacturers' },
     ] },
   ],
 };
@@ -213,7 +212,6 @@ const MOBILE_TABS_BY_ROLE = {
   ],
   business_developer: [
     { to: '/', end: true, icon: 'pipeline', label: 'Pipeline' },
-    { to: '/calendar', icon: 'calendar', label: 'Calendar' },
     { to: '/manufacturers', icon: 'manufacturers', label: 'Manufacturers' },
   ],
 };
