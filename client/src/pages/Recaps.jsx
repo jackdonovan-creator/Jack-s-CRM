@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import DayRecapModal from '../components/DayRecapModal';
@@ -78,12 +77,6 @@ export default function Recaps() {
         </section>
       )}
 
-      <p className="text-xs text-gray-500 text-center">
-        Need to log one call in detail?{' '}
-        <Link className="text-[#3B8060] font-semibold" to="/sales-logs/new?type=operator_call">Operator call</Link>{' · '}
-        <Link className="text-[#3B8060] font-semibold" to="/sales-logs/new?type=distributor_call">Distributor call</Link>{' · '}
-        <Link className="text-[#3B8060] font-semibold" to="/sales-logs/new?type=trade_show">Trade show</Link>
-      </p>
     </div>
   );
 }

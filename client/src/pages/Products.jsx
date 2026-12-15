@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import Modal from '../components/Modal';
 import EmptyState from '../components/EmptyState';
@@ -74,7 +75,8 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [manufacturers, setManufacturers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [filterCategory, setFilterCategory] = useState('');
   const [filterMfr, setFilterMfr] = useState('');
   const [showForm, setShowForm] = useState(false);

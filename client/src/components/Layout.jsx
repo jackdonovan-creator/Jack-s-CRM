@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 import { useIsMobile } from '../hooks/useIsMobile';
-import DayRecapModal from './DayRecapModal';
+import GlobalSearch from './GlobalSearch';
 import { useRecapInbox } from './RecapInbox';
 import { api } from '../api';
 
@@ -12,91 +12,113 @@ const ACTIVITY_TYPES = [
   { to: '/sales-logs/new?type=trade_show',               icon: '🎪', label: 'Trade Show' },
 ];
 
-const baseNavGroups = [
-  {
-    label: 'Overview',
-    items: [
-      { to: '/', label: 'Dashboard', icon: '◈', end: true },
-      { to: '/recaps', label: 'Recap My Day', icon: '◉' },
-      { to: '/leads', label: 'Generate Leads', icon: '✦', repOnly: true },
-      { to: '/initiatives', label: 'Initiatives', icon: '◎' },
-      { to: '/opportunities', label: 'Pipeline', icon: '◆' },
-      { to: '/calendar', label: 'Calendar', icon: '◻' },
-    ],
-  },
-  {
-    label: 'Information',
-    collapsible: true,
-    items: [
-      { to: '/accounts', label: 'Operators', icon: '▦' },
-      { to: '/contacts', label: 'Contacts', icon: '◉' },
-      { to: '/manufacturers', label: 'Manufacturers', icon: '◧' },
-      { to: '/products', label: 'Products', icon: '◫' },
-      { to: '/distributors', label: 'Distributors', icon: '▣' },
-      { to: '/import-accounts', label: 'Import Accounts', icon: '⇪' },
-    ],
-  },
-  {
-    label: 'Marketing',
-    items: [
-      { to: '/campaigns', label: 'Campaigns', icon: '◈' },
-      { to: '/trade-shows', label: 'Trade Shows', icon: '◎' },
-    ],
-  },
-  {
-    label: 'Reporting',
-    items: [
-{ to: '/reports', label: 'Client Reports', icon: '◧' },
-      { to: '/email-drafts', label: 'Email Drafts', icon: '◉' },
-    ],
-  },
-];
-
-const managerGroup = {
-  label: 'Management',
+// ── Sidebar, one list per role ───────────────────────────────────────────────
+// Each role sees only the pages it works in. "/" is always that role's home.
+const INFO_SALES = {
+  label: 'Information',
+  collapsible: true,
   items: [
-    { to: '/manager-dashboard', label: 'Team Dashboard', icon: '◈' },
-    { to: '/manager-goals', label: 'Sales Targets', icon: '◎' },
+    { to: '/accounts', label: 'Operators' },
+    { to: '/contacts', label: 'Contacts' },
+    { to: '/manufacturers', label: 'Manufacturers' },
+    { to: '/products', label: 'Products' },
+    { to: '/distributors', label: 'Distributors' },
+  ],
+};
+const INFO_ADMIN = { ...INFO_SALES, items: [...INFO_SALES.items, { to: '/import-accounts', label: 'Import Accounts' }] };
+const MARKETING = {
+  label: 'Marketing',
+  items: [
+    { to: '/campaigns', label: 'Campaigns' },
+    { to: '/trade-shows', label: 'Trade Shows' },
+  ],
+};
+const REPORTING = {
+  label: 'Reporting',
+  items: [
+    { to: '/reports', label: 'Client Reports' },
+    { to: '/email-drafts', label: 'Email Drafts' },
+  ],
+};
+const SAMPLE_ROOM   = { to: '/samples', label: 'Sample Room', end: true };
+const SAMPLE_ORDERS = { to: '/samples/orders', label: 'Sample Orders' };
+const SAMPLE_SUMMARY = { to: '/samples/summary', label: 'Samples Summary' };
+const WALKTHROUGH   = { to: '/samples/walkthrough', label: 'Monday Walkthrough' };
+
+const NAV_BY_ROLE = {
+  rep: [
+    { label: 'Overview', items: [
+      { to: '/', label: 'Today', end: true },
+      { to: '/leads', label: 'Generate Leads' },
+      { to: '/initiatives', label: 'Initiatives' },
+      { to: '/opportunities', label: 'Pipeline' },
+      { to: '/calendar', label: 'Calendar' },
+      { to: '/scoreboard', label: 'Scoreboard' },
+    ] },
+    INFO_SALES, MARKETING,
+    { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS] },
+    REPORTING,
+  ],
+  manager: [
+    { label: 'Overview', items: [
+      { to: '/', label: 'Team Dashboard', end: true },
+      { to: '/initiatives', label: 'Initiatives' },
+      { to: '/opportunities', label: 'Pipeline' },
+      { to: '/calendar', label: 'Calendar' },
+      { to: '/targets', label: 'Targets' },
+    ] },
+    INFO_ADMIN, MARKETING,
+    { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH] },
+    REPORTING,
+  ],
+  ceo: [
+    { label: 'Executive', items: [
+      { to: '/', label: 'Executive Dashboard', end: true },
+      { to: '/business-development', label: 'New Client Pipeline' },
+      { to: '/opportunities', label: 'Pipeline' },
+      { to: '/targets', label: 'Targets' },
+    ] },
+    INFO_ADMIN, MARKETING,
+    { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH] },
+    REPORTING,
+  ],
+  client_manager: [
+    { label: 'Client Management', items: [
+      { to: '/', label: 'KH & T1 Dashboard', end: true },
+      { to: '/targets', label: 'Targets' },
+      { to: '/client-manager-reports', label: 'Revenue Reports' },
+    ] },
+    INFO_SALES, MARKETING,
+    { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS, SAMPLE_SUMMARY] },
+    REPORTING,
+  ],
+  office_manager: [
+    { label: 'Samples', items: [
+      { to: '/', label: 'Sample Room', end: true },
+      SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH,
+    ] },
+    { label: 'Information', items: [
+      { to: '/manufacturers', label: 'Manufacturers' },
+      { to: '/products', label: 'Products' },
+    ] },
+  ],
+  warehouse_manager: [
+    { label: 'Samples', items: [
+      { to: '/', label: 'Monday Walkthrough', end: true },
+      SAMPLE_ROOM,
+    ] },
+  ],
+  business_developer: [
+    { label: 'Business Development', items: [
+      { to: '/', label: 'New Client Pipeline', end: true },
+      { to: '/calendar', label: 'Calendar' },
+      { to: '/manufacturers', label: 'Manufacturers' },
+    ] },
   ],
 };
 
-const ceoGroup = {
-  label: 'Executive',
-  items: [
-    { to: '/ceo-dashboard', label: 'Executive Dashboard', icon: '▦' },
-    { to: '/business-development', label: 'New Client Pipeline', icon: '◆' },
-  ],
-};
-
-// Business developer: works the pipeline of manufacturers the agency wants to sign.
-const bizDevGroup = {
-  label: 'Business Development',
-  items: [
-    { to: '/', label: 'New Client Pipeline', icon: '◆', end: true },
-    { to: '/calendar', label: 'Calendar', icon: '◻' },
-  ],
-};
-
-const clientManagerGroup = {
-  label: 'Client Management',
-  items: [
-    { to: '/client-manager-dashboard', label: 'KH & T1 Dashboard', icon: '◈' },
-    { to: '/client-manager-targets',   label: 'Set Targets',        icon: '◎' },
-    { to: '/client-manager-reports',   label: 'Revenue Reports',    icon: '◆' },
-  ],
-};
-
-// Samples: everyone can see the room and ask for samples; managers get the
-// summary; the people who keep the room get the Monday walkthrough.
-function samplesGroup(role) {
-  const items = [
-    { to: '/samples', label: 'Sample Room', icon: '❄', end: true },
-    { to: '/samples/orders', label: 'Sample Orders', icon: '✉' },
-  ];
-  if (['manager', 'ceo', 'office_manager', 'client_manager'].includes(role)) items.push({ to: '/samples/summary', label: 'Samples Summary', icon: '▦' });
-  if (['office_manager', 'warehouse_manager', 'manager', 'ceo'].includes(role)) items.push({ to: '/samples/walkthrough', label: 'Monday Walkthrough', icon: '◎' });
-  return { label: 'Samples', items };
-}
+// People who sell (log calls and recap their day).
+export const SELLING_ROLES = ['rep', 'manager'];
 
 const roleLabel = (role) => {
   if (role === 'ceo')            return 'CEO';
@@ -138,58 +160,75 @@ function UserAvatar({ user, size = 'md' }) {
   );
 }
 
-const MOBILE_TABS = [
-  {
-    to: '/',
-    end: true,
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-        <path d="M11 20v-7H4l9-13v7h7L11 20z" />
-      </svg>
-    ),
-    label: 'Log',
-  },
-  {
-    to: '/activities',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-      </svg>
-    ),
-    label: 'Activities',
-  },
-  {
-    to: '/accounts',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-      </svg>
-    ),
-    label: 'Accounts',
-  },
-  {
-    to: '/contacts',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-    ),
-    label: 'Contacts',
-  },
+// ── Phone bottom tabs, one set per role ──────────────────────────────────────
+const strokeIcon = (d) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
+    <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+  </svg>
+);
+const ICONS = {
+  log: (
+    <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M11 20v-7H4l9-13v7h7L11 20z" /></svg>
+  ),
+  activities: strokeIcon('M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'),
+  accounts: strokeIcon('M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'),
+  contacts: strokeIcon('M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'),
+  dashboard: strokeIcon('M4 19V9m5 10V5m5 14v-7m5 7V3'),
+  pipeline: strokeIcon('M3 4h18l-7 8v6l-4 2v-8L3 4z'),
+  targets: strokeIcon('M12 21a9 9 0 100-18 9 9 0 000 18zm0-4a5 5 0 100-10 5 5 0 000 10zm0-4a1 1 0 100-2 1 1 0 000 2z'),
+  reports: strokeIcon('M9 17v-6m3 6V7m3 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z'),
+  samples: strokeIcon('M12 3v18m-7.8-4.5L19.8 7.5M4.2 7.5l15.6 9'),
+  orders: strokeIcon('M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'),
+  walkthrough: strokeIcon('M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'),
+  calendar: strokeIcon('M8 7V3m8 4V3M5 11h14M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'),
+  manufacturers: strokeIcon('M3 21h18M5 21V10l5 3V10l5 3V6l4 2v13'),
+};
+
+const SELLER_TABS = [
+  { to: '/', end: true, icon: 'log', label: 'Log' },
+  { to: '/activities', icon: 'activities', label: 'Activities' },
+  { to: '/accounts', icon: 'accounts', label: 'Accounts' },
+  { to: '/contacts', icon: 'contacts', label: 'Contacts' },
 ];
+const MOBILE_TABS_BY_ROLE = {
+  rep: SELLER_TABS,
+  manager: SELLER_TABS,
+  ceo: [
+    { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
+    { to: '/business-development', icon: 'pipeline', label: 'New clients' },
+    { to: '/reports', icon: 'reports', label: 'Reports' },
+  ],
+  client_manager: [
+    { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
+    { to: '/targets', icon: 'targets', label: 'Targets' },
+    { to: '/client-manager-reports', icon: 'reports', label: 'Revenue' },
+  ],
+  office_manager: [
+    { to: '/', end: true, icon: 'samples', label: 'Sample room' },
+    { to: '/samples/orders', icon: 'orders', label: 'Orders' },
+    { to: '/samples/walkthrough', icon: 'walkthrough', label: 'Walkthrough' },
+  ],
+  warehouse_manager: [
+    { to: '/', end: true, icon: 'walkthrough', label: 'Walkthrough' },
+    { to: '/samples', icon: 'samples', label: 'Sample room' },
+  ],
+  business_developer: [
+    { to: '/', end: true, icon: 'pipeline', label: 'Pipeline' },
+    { to: '/calendar', icon: 'calendar', label: 'Calendar' },
+    { to: '/manufacturers', icon: 'manufacturers', label: 'Manufacturers' },
+  ],
+};
 
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
+  const location = useLocation();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [recapOpen, setRecapOpen] = useState(false);
-  const [inboxKey, setInboxKey] = useState(0);
-  const { items: recapInbox } = useRecapInbox(inboxKey);
+  const { items: recapInbox } = useRecapInbox(location.pathname);
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const activityRef = useRef(null);
   const switcherRef = useRef(null);
   const isMobile = useIsMobile();
-  const location = useLocation();
 
   useEffect(() => {
     function close(e) {
@@ -206,28 +245,10 @@ export default function Layout() {
     api.getRecapStatus().then(s => setRecapsPending(s.pending)).catch(() => {});
   }, [location.pathname]);
 
-  const isManager       = currentUser?.role === 'manager';
-  const isCeo           = currentUser?.role === 'ceo';
-  const isClientManager = currentUser?.role === 'client_manager';
-  const isOfficeStaff   = ['office_manager', 'warehouse_manager'].includes(currentUser?.role);
-  const isBizDev        = currentUser?.role === 'business_developer';
-  const samples = samplesGroup(currentUser?.role);
-  const withSamples = (groups) => [...groups.slice(0, -1), samples, groups[groups.length - 1]];
-  const navGroups = isOfficeStaff
-    ? [samples, baseNavGroups[1]]
-    : isBizDev
-    ? [bizDevGroup, baseNavGroups[1]]
-    : isCeo
-    ? withSamples([ceoGroup, ...baseNavGroups.slice(1)])
-    : isClientManager
-    ? withSamples([clientManagerGroup, ...baseNavGroups.slice(1)])
-    : isManager
-    ? withSamples([baseNavGroups[0], managerGroup, ...baseNavGroups.slice(1)])
-    : withSamples(baseNavGroups);
-  // Generate Leads is for sales reps only.
-  const visibleNavGroups = navGroups.map(g => ({
-    ...g, items: g.items.filter(i => !i.repOnly || currentUser?.role === 'rep'),
-  }));
+  const role = currentUser?.role;
+  const isSeller = SELLING_ROLES.includes(role);
+  const visibleNavGroups = NAV_BY_ROLE[role] || NAV_BY_ROLE.rep;
+  const mobileTabs = MOBILE_TABS_BY_ROLE[role] || SELLER_TABS;
 
   // Sample requests waiting for the office manager, shown next to Sample Orders.
   const canApproveSamples = ['office_manager', 'manager', 'ceo'].includes(currentUser?.role);
@@ -294,7 +315,7 @@ export default function Layout() {
 
         {/* Mobile bottom tab bar */}
         <nav className="flex-shrink-0 bg-white/95 backdrop-blur border-t border-gray-200 flex items-stretch px-2" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          {MOBILE_TABS.map(({ to, end, icon, label }) => {
+          {mobileTabs.map(({ to, end, icon, label }) => {
             const isActive = end ? location.pathname === to : location.pathname.startsWith(to);
             return (
               <NavLink
@@ -303,7 +324,7 @@ export default function Layout() {
                 end={end}
                 className={`flex-1 flex flex-col items-center justify-center pt-2 pb-1.5 gap-1 text-[11px] font-semibold transition-colors ${isActive ? 'text-brand-700' : 'text-gray-500'}`}
               >
-                <span className={`flex items-center justify-center w-14 h-8 rounded-full transition-colors ${isActive ? 'bg-brand-100 text-brand-700' : 'text-gray-500'}`}>{icon}</span>
+                <span className={`flex items-center justify-center w-14 h-8 rounded-full transition-colors ${isActive ? 'bg-brand-100 text-brand-700' : 'text-gray-500'}`}>{ICONS[icon]}</span>
                 {label}
               </NavLink>
             );
@@ -455,39 +476,23 @@ export default function Layout() {
       <main className="flex-1 overflow-auto flex flex-col min-w-0">
         {/* Salesforce-style top bar */}
         <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 py-0" style={{ minHeight: '60px' }}>
-          {/* Left: global search placeholder */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 w-80">
-              <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <span className="text-sm text-gray-400">Search...</span>
-            </div>
-          </div>
+          <GlobalSearch className="w-80" />
 
-          {/* Right: actions */}
+          {/* Right: Recap My Day and single-call forms, for people who sell */}
+          {isSeller && (
           <div className="flex items-center gap-2" ref={activityRef}>
-            {recapInbox.length > 0 && (
-              <Link
-                to="/recaps"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-gray-200 bg-white text-gray-800 transition-colors hover:bg-brand-50"
-                title="Recaps waiting for review"
-              >
-                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px]">{recapInbox.length}</span>
-                to review
-              </Link>
-            )}
-
-            {/* Recap My Day: the main way to log activity */}
-            <button
-              onClick={() => setRecapOpen(true)}
+            <Link
+              to="/recaps"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors bg-brand-600 hover:bg-brand-700 shadow-sm"
+              title={recapInbox.length > 0 ? `${recapInbox.length} recap${recapInbox.length === 1 ? '' : 's'} waiting for review` : undefined}
             >
               <span>🎙️</span>
               Recap My Day
-            </button>
+              {recapInbox.length > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-white text-brand-800 text-[10px] font-bold">{recapInbox.length}</span>
+              )}
+            </Link>
 
-            {/* Single-call forms: the fallback */}
             <div className="relative">
               <button
                 onClick={() => setActivityOpen(o => !o)}
@@ -515,6 +520,7 @@ export default function Layout() {
               )}
             </div>
           </div>
+          )}
         </header>
 
         <div className="flex-1">
@@ -522,12 +528,6 @@ export default function Layout() {
         </div>
       </main>
 
-      {recapOpen && (
-        <DayRecapModal
-          onClose={() => { setRecapOpen(false); setInboxKey(k => k + 1); }}
-          onSaved={() => setInboxKey(k => k + 1)}
-        />
-      )}
     </div>
   );
 }

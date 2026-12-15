@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import TeamEmailModal from '../components/TeamEmailModal';
@@ -147,18 +146,6 @@ export default function ClientManagerDashboard() {
           >
             ✉️ Team Email
           </button>
-          <Link
-            to="/client-manager-targets"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium transition-colors shadow-sm"
-          >
-            📐 Set Targets
-          </Link>
-          <Link
-            to="/client-manager-reports"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 hover:border-brand-400 text-gray-700 hover:text-brand-700 text-sm font-medium transition-colors"
-          >
-            📊 Revenue Reports
-          </Link>
           <select
             value={year}
             onChange={e => setYear(e.target.value)}

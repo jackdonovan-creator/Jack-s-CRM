@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -221,6 +221,7 @@ export default function BusinessDevelopment() {
   const [summary, setSummary] = useState(null);
   const [view, setView] = useState(null);
   const [open, setOpen] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const canEdit = EDIT_ROLES.includes(currentUser?.role);
 
   const load = useCallback(() => {
@@ -228,6 +229,14 @@ export default function BusinessDevelopment() {
     api.getProspectSummary({ year }).then(setSummary);
   }, [year]);
   useEffect(() => { api.getProspectMeta().then(setMeta); load(); }, [load]);
+  // Opened from the top-bar search: show that prospect.
+  const wanted = searchParams.get('q');
+  useEffect(() => {
+    if (!wanted || !rows) return;
+    const hit = rows.find(r => r.company === wanted);
+    if (hit) setOpen(hit);
+    setSearchParams({}, { replace: true });
+  }, [wanted, rows, setSearchParams]);
 
   if (!meta || !rows || !summary) return <div className="p-8 text-center text-gray-500">Loading pipeline…</div>;
   const mode = view || (isMobile ? 'list' : 'board');

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import TeamEmailModal from '../components/TeamEmailModal';
@@ -203,21 +203,17 @@ export default function CeoDashboard() {
     setMfrDetail(null);
   }, []);
 
+  const navigate = useNavigate();
   const openDiv = useCallback((div) => {
-    setSelectedDiv(div);
-    setDivDashData(null);
     if (div.rep_count > 0) {
-      // Active division — fetch real manager dashboard data
-      setDivDashLoading(true);
-      const params = { year };
-      if (quarter) params.quarter = quarter;
-      api.getManagerDashboard(params).then(setDivDashData).finally(() => setDivDashLoading(false));
-    } else {
-      // Inactive division — use static dummy data
-      const dummy = DIVISION_DUMMY_DATA[div.name];
-      setDivDashData(dummy || null);
+      // Active division: open the same Team Dashboard its manager uses.
+      navigate('/team');
+      return;
     }
-  }, [year, quarter]);
+    // Divisions without reps yet show sample figures in a quick view.
+    setSelectedDiv(div);
+    setDivDashData(DIVISION_DUMMY_DATA[div.name] || null);
+  }, [navigate]);
 
   const closeDiv = useCallback(() => {
     setSelectedDiv(null);
@@ -260,7 +256,7 @@ export default function CeoDashboard() {
             <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Executive Dashboard</h1>
           </div>
           <p className="text-gray-500 text-sm">
-            Bill Henry — CEO · All Divisions · {loading ? '…' : periodLabel}
+            {currentUser?.name} — CEO · All Divisions · {loading ? '…' : periodLabel}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -270,12 +266,6 @@ export default function CeoDashboard() {
           >
             ✉️ Team Email
           </button>
-          <Link
-            to="/reports"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium transition-colors shadow-sm"
-          >
-            📋 Client Reports
-          </Link>
           <select
             value={year}
             onChange={e => setYear(e.target.value)}

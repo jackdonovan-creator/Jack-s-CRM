@@ -1265,7 +1265,7 @@ export default function OperatorTargets() {
     <div className="p-6 space-y-5 max-w-5xl mx-auto">
       {/* Header */}
       <div>
-        <Link to={isCeo ? '/ceo-dashboard' : isManager ? '/manager-dashboard' : '/'} className="text-sm text-brand-600 hover:underline">
+        <Link to="/" className="text-sm text-brand-600 hover:underline">
           ← Dashboard
         </Link>
         <div className="flex items-center justify-between gap-4 flex-wrap mt-1">

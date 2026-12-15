@@ -97,16 +97,10 @@ export default function Dashboard() {
       {/* ── Header + Period Selector ─────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Scoreboard</h1>
           <p className="text-gray-500 text-sm">{periodLabel}</p>
         </div>
         <div className="flex items-center gap-2">
-          {currentUser?.role === 'rep' && <Link
-            to="/leads?generate=1"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold px-3 py-1.5 shadow-sm hover:bg-brand-700"
-          >
-            ✦ Generate Leads
-          </Link>}
           <select
             value={year}
             onChange={e => setYear(e.target.value)}
@@ -171,7 +165,6 @@ export default function Dashboard() {
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                 <h2 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h2>
-                <Link to="/reports" className="text-sm text-brand-600 hover:text-brand-700 font-medium">Client Reports →</Link>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
