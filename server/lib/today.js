@@ -2,6 +2,7 @@
 // open deals and initiatives. Pure data access + ranking; no metric math is
 // shared with the dashboard scoreboard (cases sold etc. live in routes/dashboard.js).
 
+const { callIdeas } = require('./callIdeas');
 const DAY_MS = 86400000;
 const DUE_SOON_DAYS = 14;      // a due date this close counts as "due soon"
 const STALE_DEAL_DAYS = 21;    // an open deal untouched this long needs a follow-up
@@ -87,7 +88,9 @@ function buildToday(db, { userId, today }) {
   const scheduled = db.prepare(`
     SELECT sl.id, sl.type, sl.activity_date, sl.notes, sl.stage,
       COALESCE(sl.operator_name, sl.distributor_name) AS name,
-      m.name AS manufacturer_name, a.id AS account_id, a.city AS account_city
+      m.name AS manufacturer_name, a.id AS account_id, a.city AS account_city,
+      (SELECT GROUP_CONCAT(client_name, ' + ') FROM (
+         SELECT client_name FROM sales_log_clients WHERE sales_log_id = sl.id ORDER BY client_number)) AS clients
     FROM sales_logs sl
     LEFT JOIN manufacturers m ON m.id = sl.manufacturer_id
     LEFT JOIN accounts a ON LOWER(a.name) = LOWER(sl.operator_name)
@@ -324,4 +327,71 @@ function buildToday(db, { userId, today }) {
   };
 }
 
-module.exports = { buildToday, initiativeStatus, daysBetween, quarterBounds, weekBounds };
+/**
+ * Everything the rep needs before a call on My Week: the operator's address and
+ * phone, its contacts, the manufacturers and products being shown, and notes.
+ */
+function callDetail(db, id) {
+  const call = db.prepare(`
+    SELECT sl.id, sl.user_id, sl.type, sl.stage, sl.outcome, sl.activity_date, sl.notes,
+      sl.operator_name, sl.distributor_name, m.name AS manufacturer_name
+    FROM sales_logs sl LEFT JOIN manufacturers m ON m.id = sl.manufacturer_id
+    WHERE sl.id = ?
+  `).get(id);
+  if (!call) return null;
+  const account = call.operator_name
+    ? db.prepare(`
+        SELECT a.id, a.name, a.type, a.address, a.city, a.state, a.zip, a.phone, a.email, a.website, a.menu_text,
+          d.name AS distributor_name
+        FROM accounts a LEFT JOIN distributors d ON d.id = a.distributor_id
+        WHERE LOWER(a.name) = LOWER(?) ORDER BY a.id LIMIT 1
+      `).get(call.operator_name) || null
+    : null;
+  const contacts = account
+    ? db.prepare(`
+        SELECT id, first_name, last_name, title, phone, mobile, email, is_primary
+        FROM contacts WHERE account_id = ? ORDER BY is_primary DESC, last_name, first_name
+      `).all(account.id)
+    : [];
+  const products = db.prepare('SELECT product_name, result, weekly_volume FROM sales_log_products WHERE client_id = ? ORDER BY id');
+  const showing = db.prepare('SELECT id, client_name FROM sales_log_clients WHERE sales_log_id = ? ORDER BY client_number')
+    .all(id)
+    .map(c => ({ client_name: c.client_name, products: products.all(c.id) }));
+  const lastVisit = call.operator_name
+    ? db.prepare(`
+        SELECT activity_date, notes FROM sales_logs
+        WHERE LOWER(operator_name) = LOWER(?) AND stage = 'complete' AND activity_date < ? AND id != ?
+        ORDER BY activity_date DESC, id DESC LIMIT 1
+      `).get(call.operator_name, call.activity_date, id) || null
+    : null;
+  // Other clients worth bringing, from the menu and what's never been shown here.
+  const ideas = account && call.type === 'operator_call'
+    ? callIdeas(db, { operatorName: account.name, menu: account.menu_text, showingNames: showing.map(c => c.client_name) })
+    : { ideas: [], reason: null };
+  return { ...call, account, contacts, showing, last_visit: lastVisit, ideas: ideas.ideas, ideas_reason: ideas.reason };
+}
+
+/** Put a suggested client (and its products) in the bag for a call. */
+function addClientToCall(db, id, { manufacturer, products = [] }) {
+  const call = db.prepare('SELECT id FROM sales_logs WHERE id = ?').get(id);
+  if (!call) throw Object.assign(new Error('Call not found'), { status: 404 });
+  const name = String(manufacturer || '').trim();
+  if (!name) throw Object.assign(new Error('manufacturer is required'), { status: 400 });
+  const existing = db.prepare('SELECT id FROM sales_log_clients WHERE sales_log_id = ? AND LOWER(client_name) = LOWER(?)').get(id, name);
+  db.transaction(() => {
+    const clientId = existing?.id ?? db.prepare(`
+      INSERT INTO sales_log_clients (sales_log_id, client_number, client_name)
+      VALUES (?, (SELECT COALESCE(MAX(client_number), 0) + 1 FROM sales_log_clients WHERE sales_log_id = ?), ?)
+    `).run(id, id, name).lastInsertRowid;
+    const has = db.prepare('SELECT 1 FROM sales_log_products WHERE client_id = ? AND LOWER(product_name) = LOWER(?)');
+    const ins = db.prepare(`INSERT INTO sales_log_products (client_id, product_id, product_name, result) VALUES (?, ?, ?, 'pending')`);
+    for (const p of products) {
+      const pname = String(p?.name || '').trim();
+      if (pname && !has.get(clientId, pname)) ins.run(clientId, parseInt(p.product_id) || null, pname);
+    }
+    db.prepare("UPDATE sales_logs SET updated_at = datetime('now') WHERE id = ?").run(id);
+  })();
+  return callDetail(db, id);
+}
+
+module.exports = { buildToday, callDetail, addClientToCall, initiativeStatus, daysBetween, quarterBounds, weekBounds };

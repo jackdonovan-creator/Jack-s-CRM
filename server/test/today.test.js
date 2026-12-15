@@ -16,6 +16,7 @@ function makeDb() {
     CREATE TABLE activities (id INTEGER PRIMARY KEY, account_id INTEGER, opportunity_id INTEGER, activity_date TEXT);
     CREATE TABLE sales_logs (id INTEGER PRIMARY KEY, user_id INTEGER, type TEXT, stage TEXT, operator_name TEXT,
       distributor_id INTEGER, distributor_name TEXT, manufacturer_id INTEGER, activity_date TEXT, notes TEXT);
+    CREATE TABLE sales_log_clients (id INTEGER PRIMARY KEY, sales_log_id INTEGER, client_number INTEGER, client_name TEXT);
     CREATE TABLE operator_call_targets (id INTEGER PRIMARY KEY, user_id INTEGER, manufacturer_id INTEGER,
       year INTEGER, quarter INTEGER, operator_name TEXT, due_date TEXT);
     CREATE TABLE operator_call_target_clients (id INTEGER PRIMARY KEY, target_id INTEGER, account_id INTEGER, opportunity_id INTEGER);

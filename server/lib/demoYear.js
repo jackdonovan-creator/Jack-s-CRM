@@ -263,6 +263,7 @@ function seedDemoYear(db, { asOf } = {}) {
   // The year's history stops at today, but always covers at least January and never runs past December.
   const AS_OF = today < `${YEAR}-01-31` ? `${YEAR}-01-31` : today > `${YEAR}-12-31` ? `${YEAR}-12-31` : today;
   const rand = makeRandom(20260101);
+  const planRand = makeRandom(20261215); // extra clients on planned calls
   const stamp = (d, hh = 17, mm = 0) => `${d} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`;
 
   // Share of a 2026 quarter that has already happened (0 to 1).
@@ -537,6 +538,19 @@ function seedDemoYear(db, { asOf } = {}) {
         weekly_volume: result === 'sale' ? vars.cases : null,
         loss_reason: result === 'no_sale' ? rand.pick(LOSS_REASONS) : null,
       }] }];
+      // Planned calls carry two or three clients in the bag. A separate generator
+      // keeps the rest of the demo year exactly as it was.
+      if (stage === 'planning') {
+        clients[0].products.push(...planRand.sample(productsByMfr[m.id].filter(x => x.id !== p.id), planRand.int(0, 1))
+          .map(x => ({ product_id: x.id, product_name: x.name, result: 'pending', weekly_volume: null, loss_reason: null })));
+        const extra = planRand.int(1, 2);
+        for (let k = 0; k < extra; k++) {
+          const pool = mfrs.filter(x => productsByMfr[x.id]?.length && acctFits(acct, x) && !clients.some(c => c.client_name === x.name));
+          const m2 = planRand.weighted(pool, mfrWeight);
+          clients.push({ client_name: m2.name, products: planRand.sample(productsByMfr[m2.id], planRand.int(1, 2))
+            .map(x => ({ product_id: x.id, product_name: x.name, result: 'pending', weekly_volume: null, loss_reason: null })) });
+        }
+      }
       // A third of calls carry a second line in the same bag.
       if (stage !== 'planning' && rand.chance(0.33)) {
         const m2 = rand.weighted(mfrs.filter(x => x.id !== m.id && acctFits(acct, x)), mfrWeight);
@@ -623,10 +637,13 @@ function seedDemoYear(db, { asOf } = {}) {
     for (const rep of reps) {
       for (const d of upcomingDays) {
         const n = d === AS_OF ? 2 : d > plusDays(AS_OF, 7) ? rand.int(1, 2) : 3;
+        const booked = new Set(); // one stop per operator per day
         for (let i = 0; i < n; i++) {
           const m = rand.chance(0.35) ? kh : rand.chance(0.7) ? rand.pick(tier1) : rand.pick(mfrs);
-          const pool = territory[rep.id].filter(a => acctFits(a, m));
-          logCall(rep, m, d, { acct: rand.pick(pool.length ? pool : accounts), stage: 'planning' });
+          const pool = territory[rep.id].filter(a => acctFits(a, m) && !booked.has(a.id));
+          const acct = rand.pick(pool.length ? pool : accounts);
+          booked.add(acct.id);
+          logCall(rep, m, d, { acct, stage: 'planning' });
         }
       }
     }

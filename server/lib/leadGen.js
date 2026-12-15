@@ -526,17 +526,17 @@ function generateWithRules(ctx, count) {
   return leads;
 }
 
-async function generateWithClaude(client, ctx, count) {
+async function generateWithClaude(client, ctx, count, { timeout, effort = 'medium' } = {}) {
   const message = await client.beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
     thinking: { type: 'adaptive' },
-    output_config: { effort: 'medium' },
+    output_config: { effort },
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: SYSTEM_PROMPT,
     messages: [{ role: 'user', content: buildPrompt(ctx, count) }],
-  });
+  }, timeout ? { timeout, maxRetries: 0 } : undefined);
   if (message.stop_reason === 'refusal') throw new Error('Claude declined to generate leads');
   const text = (message.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
   return normalizeLeads(extractJson(text), ctx);
@@ -596,10 +596,19 @@ async function generateLeads(db, { userId, year, quarter, today, client, count =
  * keep `count` of them tagged with the day. Running it again replaces that day's
  * unreviewed leads; other days are left alone.
  */
-async function planDay(db, { userId, date, client, count = 3 }) {
+// Claude gets this long to suggest a day's leads before the rules take over, so
+// the request finishes well inside the host's time limit.
+const DAY_TIMEOUT_MS = 25000;
+
+/**
+ * Suggest `count` leads for one day on My Week without saving them: the rep picks
+ * the one they want and it's saved with addDayLead. Accounts already planned,
+ * reviewed this quarter or booked that day are left out. Same city as the
+ * day's booked calls first.
+ */
+async function proposeDayLeads(db, { userId, date, client, count = 5 }) {
   const [y, m] = date.split('-').map(Number);
   const year = y, quarter = Math.floor((m - 1) / 3) + 1;
-  db.prepare(`DELETE FROM leads WHERE user_id = ? AND planned_date = ? AND status = 'new'`).run(userId, date);
 
   const reviewed = db.prepare(`
     SELECT account_id FROM leads WHERE user_id = ? AND year = ? AND quarter = ? AND account_id IS NOT NULL
@@ -617,39 +626,53 @@ async function planDay(db, { userId, date, client, count = 3 }) {
   let generatedBy = 'rules';
   let warning = null;
   if (ctx.candidates.length) {
-    const want = Math.max(count * 3, count);
+    const want = count + 3; // a few spare so the same-city ones can rise to the top
     if (client) {
-      try { leads = await generateWithClaude(client, ctx, want); generatedBy = 'claude'; }
-      catch (e) { warning = `Claude couldn't generate leads (${e.message}). These were built by simple rules instead.`; }
+      try { leads = await generateWithClaude(client, ctx, want, { timeout: DAY_TIMEOUT_MS, effort: 'low' }); generatedBy = 'claude'; }
+      catch (e) { warning = `Claude took too long or failed (${e.message}), so these options were built by simple rules.`; }
     }
     if (generatedBy === 'rules') leads = generateWithRules(ctx, want);
   }
 
-  // Same city as the day's booked calls first, then keep the generator's order.
   const dayCities = new Set(db.prepare(`
     SELECT LOWER(a.city) AS c FROM sales_logs sl JOIN accounts a ON LOWER(a.name) = LOWER(sl.operator_name)
     WHERE sl.user_id = ? AND sl.activity_date = ? AND a.city IS NOT NULL
   `).all(userId, date).map(r => r.c));
-  const cityOf = db.prepare('SELECT city FROM accounts WHERE id = ?');
-  const ranked = leads.map((l, i) => {
-    const city = l.account_id ? cityOf.get(l.account_id)?.city : null;
-    return { l, i, near: city && dayCities.has(city.toLowerCase()) ? 0 : 1 };
-  }).sort((a, b) => a.near - b.near || a.i - b.i).slice(0, count).map(x => x.l);
+  const acct = db.prepare('SELECT city FROM accounts WHERE id = ?');
+  const seen = new Set();
+  const options = leads
+    .filter(l => l.account_id && !seen.has(l.account_id) && seen.add(l.account_id))
+    .map((l, i) => {
+      const a = acct.get(l.account_id) || {};
+      const near = !!(a.city && dayCities.has(a.city.toLowerCase()));
+      return { ...l, city: a.city || null, near_day_calls: near, i };
+    })
+    .sort((a, b) => (b.near_day_calls - a.near_day_calls) || a.i - b.i)
+    .slice(0, count)
+    .map(({ i, ...l }) => ({ ...l, generated_by: generatedBy }));
+  return { date, generatedBy, warning, options };
+}
 
-  const batchId = crypto.randomUUID();
-  const insert = db.prepare(`
+/** Save the option the rep picked as a lead planned for that day. */
+function addDayLead(db, { userId, date, lead }) {
+  const accountId = parseInt(lead?.account_id);
+  const account = accountId && db.prepare('SELECT id, name FROM accounts WHERE id = ?').get(accountId);
+  if (!account) throw Object.assign(new Error('Pick one of the suggested operators'), { status: 400 });
+  const [y, m] = date.split('-').map(Number);
+  const year = y, quarter = Math.floor((m - 1) / 3) + 1;
+  const dup = db.prepare(`SELECT id FROM leads WHERE user_id = ? AND account_id = ? AND planned_date = ? AND status != 'dismissed'`)
+    .get(userId, accountId, date);
+  if (dup) return { id: dup.id, date, duplicate: true };
+  const lines = Array.isArray(lead.lines) ? lead.lines : [];
+  const r = db.prepare(`
     INSERT INTO leads (user_id, batch_id, year, quarter, account_id, account_name, title, pitch,
                        lines_json, sources_json, est_annual_cases, generated_by, planned_date)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  db.transaction(() => {
-    for (const l of ranked) {
-      insert.run(userId, batchId, year, quarter, l.account_id, l.account_name, l.title, l.pitch,
-        JSON.stringify(l.lines), JSON.stringify({ evidence: l.sources, keys: l.source_keys }),
-        l.est_annual_cases, generatedBy, date);
-    }
-  })();
-  return { date, generatedBy, warning, count: ranked.length };
+  `).run(userId, crypto.randomUUID(), year, quarter, accountId, account.name,
+    String(lead.title || `${account.name}: new opportunity`).slice(0, 300), String(lead.pitch || '').slice(0, 2000),
+    JSON.stringify(lines), JSON.stringify({ evidence: lead.sources || [], keys: lead.source_keys || [] }),
+    Number(lead.est_annual_cases) || null, lead.generated_by === 'claude' ? 'claude' : 'rules', date);
+  return { id: r.lastInsertRowid, date };
 }
 
 function hydrateLead(row) {
@@ -729,6 +752,6 @@ function acceptLead(db, leadId, { lines: editedLines, title, today } = {}) {
 
 module.exports = {
   MODEL, currentQuarter, quarterRange, loadGaps, loadAccountSignals, pickCandidates, buildContext,
-  buildPrompt, normalizeLeads, generateWithRules, generateLeads, planDay, hydrateLead, acceptLead,
+  buildPrompt, normalizeLeads, generateWithRules, generateLeads, proposeDayLeads, addDayLead, hydrateLead, acceptLead,
   missingDataNotes, extractJson,
 };

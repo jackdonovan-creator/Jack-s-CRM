@@ -20,6 +20,8 @@ export const api = {
   getCeoDashboard: (params = {}) => request(`/dashboard/ceo?${new URLSearchParams(params)}`),
   getCeoDashboardDetail: (params = {}) => request(`/dashboard/ceo/detail?${new URLSearchParams(params)}`),
   getToday: (params = {}) => request(`/today?${new URLSearchParams(params)}`),
+  getTodayCall: (id) => request(`/today/calls/${id}`),
+  addClientToCall: (id, data) => request(`/today/calls/${id}/clients`, { method: 'POST', body: data }),
   search: (q, role) => request(`/search?${new URLSearchParams({ q, role: role || '' })}`),
 
   // Business development (prospective manufacturers to sign)
@@ -126,7 +128,8 @@ export const api = {
   // Generate Leads
   getLeads: (params = {}) => request(`/leads?${new URLSearchParams(params)}`),
   generateLeads: (data) => request('/leads/generate', { method: 'POST', body: data }),
-  planLeadsDay: (data) => request('/leads/plan-day', { method: 'POST', body: data }),
+  dayLeadOptions: (data) => request('/leads/day-options', { method: 'POST', body: data }),
+  addDayLead: (data) => request('/leads/day', { method: 'POST', body: data }),
   acceptLead: (id, data = {}) => request(`/leads/${id}/accept`, { method: 'POST', body: data }),
   dismissLead: (id, reason) => request(`/leads/${id}/dismiss`, { method: 'POST', body: { reason } }),
   updateAccountMenu: (id, menu_text) => request(`/accounts/${id}/menu`, { method: 'PUT', body: { menu_text } }),
