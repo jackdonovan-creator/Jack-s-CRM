@@ -113,19 +113,7 @@ function buildToday(db, { userId, today }) {
 
   // Rough annual cases at stake on each call and lead, so a day reads as big or small fish.
   const est = makeEstimator(db);
-  for (const c of scheduled) {
-    const cases = callCases(db, est, c.id, c.name);
-    c.est_cases = cases.total;
-    c.bag = cases.bag;
-    // Two more clients worth bringing on calls still to come, so the day card can offer them.
-    c.ideas = [];
-    if (c.stage === 'planning' && c.type === 'operator_call' && cases.account?.menu_text) {
-      try {
-        c.ideas = callIdeas(db, { operatorName: c.name, menu: cases.account.menu_text, showingNames: cases.bag.map(b => b.client_name), limit: 2, perManufacturer: 2 })
-          .ideas.map(i => ({ ...i, est_cases: i.products.reduce((s2, p) => s2 + est.line({ product_id: p.product_id }, cases.account), 0) }));
-      } catch (e) { /* no catalog tables (tests) */ }
-    }
-  }
+  for (const c of scheduled) c.est_cases = callCases(db, est, c.id, c.name).total;
   for (const l of dayLeads) {
     const lines = JSON.parse(l.lines_json || '[]');
     const account = accountSize(db, l.account_id);
@@ -361,23 +349,14 @@ function accountSize(db, accountId) {
 /** Estimated annual cases for each product in a call's bag, and their total. */
 function callCases(db, est, callId, operatorName) {
   try {
-    let account = null;
-    try { account = operatorName ? db.prepare('SELECT annual_revenue, menu_text FROM accounts WHERE LOWER(name) = LOWER(?) LIMIT 1').get(operatorName) : null; }
-    catch (e) { account = null; }
+    const account = operatorName ? db.prepare('SELECT annual_revenue FROM accounts WHERE LOWER(name) = LOWER(?) LIMIT 1').get(operatorName) : null;
     const products = db.prepare(`
-      SELECT slp.id, slp.product_id, slp.product_name, slc.client_name, slc.client_number FROM sales_log_products slp
+      SELECT slp.id, slp.product_id, slp.product_name FROM sales_log_products slp
       JOIN sales_log_clients slc ON slc.id = slp.client_id WHERE slc.sales_log_id = ?
-      ORDER BY slc.client_number, slp.id
     `).all(callId);
     const byProduct = new Map(products.map(p => [p.id, est.line(p, account)]));
-    const bagMap = new Map();
-    for (const p of products) {
-      const b = bagMap.get(p.client_name) || { client_name: p.client_name, products: [], est_cases: 0 };
-      b.products.push(p.product_name); b.est_cases += byProduct.get(p.id) || 0;
-      bagMap.set(p.client_name, b);
-    }
-    return { byProduct, total: [...byProduct.values()].reduce((a, b) => a + b, 0), account, bag: [...bagMap.values()] };
-  } catch (e) { return { byProduct: new Map(), total: 0, account: null, bag: [] }; }
+    return { byProduct, total: [...byProduct.values()].reduce((a, b) => a + b, 0), account };
+  } catch (e) { return { byProduct: new Map(), total: 0, account: null }; }
 }
 
 /**
