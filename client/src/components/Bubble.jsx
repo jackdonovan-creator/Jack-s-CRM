@@ -3,15 +3,18 @@ import { createPortal } from 'react-dom';
 
 /**
  * A pop-up anchored to the element that opened it: below it when there's room,
- * above it otherwise, kept inside the window. Closes on Escape, an outside
- * click, or a scroll/resize (so it never drifts away from its anchor).
+ * above it otherwise, kept inside the window. Follows its anchor when the page
+ * scrolls, and closes on Escape, an outside click, or when the anchor scrolls
+ * out of view.
  */
 export default function Bubble({ anchor, onClose, width = 360, children, label }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
+  const [tick, setTick] = useState(0); // bumped on scroll/resize to re-place the bubble
 
   useLayoutEffect(() => {
     if (!anchor || !ref.current) return;
+    if (!anchor.isConnected) { onClose(); return; }
     const r = anchor.getBoundingClientRect();
     const h = ref.current.offsetHeight;
     const vw = window.innerWidth, vh = window.innerHeight, gap = 8;
@@ -24,7 +27,7 @@ export default function Bubble({ anchor, onClose, width = 360, children, label }
     const top = down ? r.bottom + gap : r.top - gap - Math.min(h, maxH);
     const arrow = Math.max(16, Math.min(r.left + r.width / 2 - left, w - 16));
     setPos({ left, top, w, up: !down, arrow, maxH });
-  }, [anchor, width, children]);
+  }, [anchor, width, children, tick]);
 
   useEffect(() => {
     const onKey = e => e.key === 'Escape' && onClose();
@@ -32,15 +35,20 @@ export default function Bubble({ anchor, onClose, width = 360, children, label }
       if (ref.current?.contains(e.target) || anchor?.contains(e.target)) return;
       onClose();
     };
-    const onMove = e => { if (!ref.current?.contains(e.target)) onClose(); };
+    const onMove = e => {
+      if (ref.current?.contains(e.target)) return;
+      const r = anchor?.getBoundingClientRect();
+      if (!r || r.bottom < 0 || r.top > window.innerHeight) onClose();
+      else setTick(t => t + 1);
+    };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
-    window.addEventListener('resize', onClose);
+    window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('resize', onClose);
+      window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
   }, [anchor, onClose]);
