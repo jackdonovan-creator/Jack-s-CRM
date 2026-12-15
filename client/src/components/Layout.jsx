@@ -55,7 +55,7 @@ const NAV_BY_ROLE = {
       { to: '/calendar', label: 'Calendar' },
       { to: '/scoreboard', label: 'Scoreboard' },
     ] },
-    INFO_SALES, MARKETING,
+    INFO_SALES,
     { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS] },
     REPORTING,
   ],
