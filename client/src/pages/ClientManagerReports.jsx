@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { useUser } from '../context/UserContext';
 
 const YEARS    = [2025, 2026, 2027];
 const QUARTERS = [
@@ -29,6 +30,8 @@ function Bar({ value, max, color = 'bg-brand-500' }) {
 }
 
 export default function ClientManagerReports() {
+  // The CEO gets the high-level revenue view, without the rep-by-rep call table.
+  const isCeo = useUser().currentUser?.role === 'ceo';
   const [year,    setYear]    = useState(String(new Date().getFullYear()));
   const [quarter, setQuarter] = useState('');
   const [data,    setData]    = useState(null);
@@ -247,7 +250,7 @@ export default function ClientManagerReports() {
           </div>
 
           {/* ── Team Performance ────────────────────────────────────────── */}
-          {team.length > 0 && (
+          {!isCeo && team.length > 0 && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100">
                 <h2 className="font-semibold text-gray-900">Rep Activity — KH &amp; T1 Call Activity</h2>

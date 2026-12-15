@@ -827,15 +827,6 @@ export default function CeoDashboard() {
                   </div>
                 )}
 
-                <div className="flex justify-end pt-1">
-                  <Link
-                    to="/reports"
-                    onClick={closeMfr}
-                    className="text-xs text-brand-600 hover:text-brand-800 font-medium"
-                  >
-                    Open Full Manufacturer Report →
-                  </Link>
-                </div>
               </div>
             )}
           </div>
