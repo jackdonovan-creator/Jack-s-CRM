@@ -52,7 +52,6 @@ const NAV_BY_ROLE = {
       { to: '/leads', label: 'Leads' },
       { to: '/initiatives', label: 'Initiatives' },
       { to: '/opportunities', label: 'Pipeline' },
-      { to: '/calendar', label: 'Calendar' },
       { to: '/scoreboard', label: 'Scoreboard' },
     ] },
     INFO_SALES,
