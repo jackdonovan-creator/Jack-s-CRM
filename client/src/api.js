@@ -83,6 +83,7 @@ export const api = {
 
   // Manufacturers
   getManufacturers: (params = {}) => request(`/manufacturers?${new URLSearchParams(params)}`),
+  setManufacturerAreas: (id, division_ids) => request(`/manufacturers/${id}/areas`, { method: 'PUT', body: { division_ids } }),
   getManufacturer: (id) => request(`/manufacturers/${id}`),
   createManufacturer: (data) => request('/manufacturers', { method: 'POST', body: data }),
   updateManufacturer: (id, data) => request(`/manufacturers/${id}`, { method: 'PUT', body: data }),
