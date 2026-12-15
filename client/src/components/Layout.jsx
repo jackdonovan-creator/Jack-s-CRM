@@ -71,16 +71,16 @@ const NAV_BY_ROLE = {
     { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH] },
     REPORTING,
   ],
+  // The CEO works at company level: no pipeline, targets or per-office samples.
   ceo: [
     { label: 'Executive', items: [
       { to: '/', label: 'Executive Dashboard', end: true },
       { to: '/business-development', label: 'New Client Pipeline' },
-      { to: '/opportunities', label: 'Pipeline' },
-      { to: '/targets', label: 'Targets' },
     ] },
     INFO_ADMIN, MARKETING,
-    { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH] },
-    REPORTING,
+    { label: 'Reporting', items: [
+      { to: '/client-manager-reports', label: 'Revenue Reports' },
+    ] },
   ],
   client_manager: [
     { label: 'Client Management', items: [
@@ -196,7 +196,7 @@ const MOBILE_TABS_BY_ROLE = {
   ceo: [
     { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
     { to: '/business-development', icon: 'pipeline', label: 'New clients' },
-    { to: '/reports', icon: 'reports', label: 'Reports' },
+    { to: '/client-manager-reports', icon: 'reports', label: 'Revenue' },
   ],
   client_manager: [
     { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
@@ -251,7 +251,7 @@ export default function Layout() {
   const mobileTabs = MOBILE_TABS_BY_ROLE[role] || SELLER_TABS;
 
   // Sample requests waiting for the office manager, shown next to Sample Orders.
-  const canApproveSamples = ['office_manager', 'manager', 'ceo'].includes(currentUser?.role);
+  const canApproveSamples = ['office_manager', 'manager'].includes(currentUser?.role);
   const [samplesPending, setSamplesPending] = useState(0);
   useEffect(() => {
     if (!canApproveSamples) { setSamplesPending(0); return; }
