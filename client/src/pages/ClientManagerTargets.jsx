@@ -135,15 +135,12 @@ export default function ClientManagerTargets() {
   const hasDirty = Object.values(dirty).some(Boolean);
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <div className="flex items-center gap-2 mb-0.5">
-            <span className="text-2xl">📐</span>
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Call &amp; Case Targets</h1>
-          </div>
+          <h2 className="text-lg font-semibold text-gray-900 mb-0.5">Manufacturer targets</h2>
           <p className="text-gray-500 text-sm">
             Set per-division call counts and case volume targets for KH &amp; Tier 1 accounts.
             These flow down to the division manager to delegate among reps.
@@ -183,7 +180,7 @@ export default function ClientManagerTargets() {
       {/* ── Context banner ────────────────────────────────────────────────── */}
       <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-5 py-3 text-sm text-indigo-800">
         <strong>How this works:</strong> Enter your target call counts and case volumes per manufacturer per division.
-        Bob Henderson (Chicago) will see these targets on his Team Dashboard and distribute them among his reps.
+        Bob Henderson (Chicago) then splits them among the division's reps on the Rep targets tab.
       </div>
 
       {loading && <div className="text-gray-400 text-sm py-8 text-center">Loading…</div>}

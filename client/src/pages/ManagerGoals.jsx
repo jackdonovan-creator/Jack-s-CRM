@@ -198,13 +198,13 @@ export default function ManagerGoals() {
   const selectedRep = reps.find(r => r.id === selectedRepId);
 
   return (
-    <div className="p-6 min-h-screen bg-gray-50">
+    <div>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Manager Goals Assignment</h1>
+          <h2 className="text-lg font-semibold text-gray-900">Rep targets</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Set quarterly sales call and campaign targets per rep per manufacturer
+            Each division manager splits the manufacturer targets among reps: quarterly sales calls and campaigns per rep, per manufacturer.
           </p>
         </div>
         <div className="flex items-center gap-3">

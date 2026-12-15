@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import DayRecapModal from '../components/DayRecapModal';
 import RecapInbox, { useRecapInbox } from '../components/RecapInbox';
+import TodayPanel, { useToday } from '../components/TodayPanel';
 
 const LOG_ACTIONS = [
   {
@@ -72,6 +73,7 @@ export default function MobileHome() {
   const [showSingle, setShowSingle] = useState(false);
   const [inboxKey, setInboxKey] = useState(0);
   const inbox = useRecapInbox(inboxKey);
+  const today = useToday();
 
   const refreshActivities = () => {
     api.getActivities({ limit: 10, user_id: currentUser?.id })
@@ -96,7 +98,7 @@ export default function MobileHome() {
           initialItem={recapModal.item}
           autoVoice={recapModal.autoVoice}
           onClose={() => { setRecapModal(null); setInboxKey(k => k + 1); }}
-          onSaved={() => { refreshActivities(); setInboxKey(k => k + 1); }}
+          onSaved={() => { refreshActivities(); setInboxKey(k => k + 1); today.reload(); }}
         />
       )}
 
@@ -133,6 +135,13 @@ export default function MobileHome() {
         <div className="px-4 mb-4">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Waiting for review</p>
           <RecapInbox compact items={inbox.items} loading={false} onReview={item => setRecapModal({ item, autoVoice: false })} />
+        </div>
+      )}
+
+      {/* What to do today (reps) */}
+      {currentUser?.role === 'rep' && (
+        <div className="px-4 mb-5">
+          <TodayPanel {...today} compact />
         </div>
       )}
 

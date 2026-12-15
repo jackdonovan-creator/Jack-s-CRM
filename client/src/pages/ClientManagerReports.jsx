@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api';
 
 const YEARS    = [2025, 2026, 2027];
@@ -74,12 +73,6 @@ export default function ClientManagerReports() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/client-manager-dashboard"
-            className="text-sm text-brand-600 hover:text-brand-700 font-medium"
-          >
-            ← Dashboard
-          </Link>
           <select
             value={year}
             onChange={e => setYear(e.target.value)}

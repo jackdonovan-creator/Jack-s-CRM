@@ -24,6 +24,7 @@ app.use(express.json());
 
 // Routes
 app.use('/api/dashboard', require('./routes/dashboard'));
+app.use('/api/today', require('./routes/today'));
 app.use('/api/accounts', require('./routes/accounts'));
 app.use('/api/contacts', require('./routes/contacts'));
 app.use('/api/opportunities', require('./routes/opportunities'));
@@ -52,6 +53,7 @@ app.use('/api/import', require('./routes/import'));
 app.use('/api/samples', require('./routes/samples'));
 app.use('/api/leads', require('./routes/leads'));
 app.use('/api/prospects', require('./routes/prospects'));
+app.use('/api/search', require('./routes/search'));
 
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));

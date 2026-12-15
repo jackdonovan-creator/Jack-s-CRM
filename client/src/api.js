@@ -19,7 +19,8 @@ export const api = {
   getManagerDashboard: (params = {}) => request(`/dashboard/manager?${new URLSearchParams(params)}`),
   getCeoDashboard: (params = {}) => request(`/dashboard/ceo?${new URLSearchParams(params)}`),
   getCeoDashboardDetail: (params = {}) => request(`/dashboard/ceo/detail?${new URLSearchParams(params)}`),
-  getClientDashboard: (params = {}) => request(`/dashboard/clients?${new URLSearchParams(params)}`),
+  getToday: (params = {}) => request(`/today?${new URLSearchParams(params)}`),
+  search: (q, role) => request(`/search?${new URLSearchParams({ q, role: role || '' })}`),
 
   // Business development (prospective manufacturers to sign)
   getProspectMeta: () => request('/prospects/meta'),
