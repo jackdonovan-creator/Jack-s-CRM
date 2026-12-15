@@ -173,6 +173,9 @@ export const api = {
   deleteOperatorTarget: (id) => request(`/operator-targets/${id}`, { method: 'DELETE' }),
   patchInitiativeClient: (id, data) => request(`/operator-targets/client/${id}`, { method: 'PATCH', body: data }),
   ensureClientOpportunity: (id) => request(`/operator-targets/client/${id}/opportunity`, { method: 'POST', body: {} }),
+  getInitiativeRecommendations: (id) => request(`/operator-targets/${id}/recommendations`),
+  addInitiativeClient: (id, data) => request(`/operator-targets/${id}/clients`, { method: 'POST', body: data }),
+  deleteInitiativeClient: (id) => request(`/operator-targets/client/${id}`, { method: 'DELETE' }),
   addOpportunityProduct: (oppId, data) => request(`/opportunities/${oppId}/products`, { method: 'POST', body: data }),
   deleteOpportunityProduct: (oppId, productRowId) => request(`/opportunities/${oppId}/products/${productRowId}`, { method: 'DELETE' }),
 
