@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../db');
 const { callIdeas } = require('../lib/callIdeas');
 const { makeEstimator } = require('../lib/caseEstimate');
+const planning = require('../lib/initiativePlanning');
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
@@ -91,14 +92,15 @@ function createClientsForTarget(targetId, mfrId, mfrName, operatorName, dueDate,
 
 // ── GET /api/operator-targets ────────────────────────────────────────────────
 router.get('/', (req, res) => {
-  const { manufacturer_id, user_id, year, quarter, division_id } = req.query;
+  const { manufacturer_id, user_id, year, quarter, division_id, unassigned, planned } = req.query;
   let q = `
-    SELECT oct.*, u.name as rep_name, u.division_id as rep_division_id,
+    SELECT oct.*, u.name as rep_name, u.division_id as rep_division_id, dv.name as division_name,
            cu.name as created_by_name, m.name as manufacturer_name
     FROM operator_call_targets oct
     LEFT JOIN users u ON u.id = oct.user_id
     LEFT JOIN users cu ON cu.id = oct.created_by
     LEFT JOIN manufacturers m ON m.id = oct.manufacturer_id
+    LEFT JOIN divisions dv ON dv.id = COALESCE(oct.division_id, u.division_id)
     WHERE 1=1
   `;
   const params = [];
@@ -106,12 +108,88 @@ router.get('/', (req, res) => {
   if (user_id)         { q += ` AND oct.user_id = ?`;         params.push(parseInt(user_id)); }
   if (year)            { q += ` AND oct.year = ?`;             params.push(parseInt(year)); }
   if (quarter)         { q += ` AND oct.quarter = ?`;          params.push(parseInt(quarter)); }
-  if (division_id)     { q += ` AND u.division_id = ?`;        params.push(parseInt(division_id)); }
+  if (division_id)     { q += ` AND COALESCE(oct.division_id, u.division_id) = ?`; params.push(parseInt(division_id)); }
+  if (unassigned === '1') q += ` AND oct.user_id IS NULL`;
+  if (planned === '1')    q += ` AND oct.planned = 1`;
   q += ` ORDER BY oct.due_date ASC, oct.created_at DESC`;
 
   const targets = db.prepare(q).all(...params);
   attachClients(targets);
   res.json(targets);
+});
+
+// ── Quarter planning (client manager) ───────────────────────────────────────
+
+function planArgs(q) {
+  return {
+    year: parseInt(q.year, 10) || new Date().getFullYear(),
+    quarter: parseInt(q.quarter, 10) || Math.ceil((new Date().getMonth() + 1) / 3),
+    divisionId: q.division_id ? parseInt(q.division_id, 10) : null,
+  };
+}
+
+// GET /api/operator-targets/planning?year&quarter&division_id
+// Top-client coverage, suggested shared initiatives, and the initiatives already planned.
+router.get('/planning', (req, res) => {
+  const args = planArgs(req.query);
+  const params = [args.year, args.quarter];
+  let where = '';
+  if (args.divisionId) { where = ' AND COALESCE(oct.division_id, u.division_id) = ?'; params.push(args.divisionId); }
+  const plannedRows = db.prepare(`
+    SELECT oct.*, u.name as rep_name, dv.name as division_name, m.name as manufacturer_name
+    FROM operator_call_targets oct
+    LEFT JOIN users u ON u.id = oct.user_id
+    LEFT JOIN manufacturers m ON m.id = oct.manufacturer_id
+    LEFT JOIN divisions dv ON dv.id = COALESCE(oct.division_id, u.division_id)
+    WHERE oct.planned = 1 AND oct.year = ? AND oct.quarter = ?${where}
+    ORDER BY oct.created_at DESC
+  `).all(...params);
+  attachClients(plannedRows);
+  res.json({
+    coverage: planning.coverage(db, args),
+    suggestions: planning.suggestions(db, args),
+    planned: plannedRows,
+  });
+});
+
+// POST /api/operator-targets/planning
+// { year, quarter, operator_name, division_id, due_date, notes, created_by,
+//   clients: [{ manufacturer_id, products: [{ product_id, est_cases }] }] }
+// Creates one initiative carrying every client, with no rep yet.
+router.post('/planning', (req, res) => {
+  const { year, quarter, operator_name, division_id, due_date, notes, created_by, clients, distributor_name } = req.body;
+  const list = (clients || []).filter(c => c && c.manufacturer_id);
+  if (!year || !quarter || !String(operator_name || '').trim() || !list.length) {
+    return res.status(400).json({ error: 'year, quarter, operator_name and at least one client are required' });
+  }
+  const mfrs = list.map(c => db.prepare('SELECT id, name FROM manufacturers WHERE id = ?').get(c.manufacturer_id));
+  if (mfrs.some(m => !m)) return res.status(400).json({ error: 'Unknown client' });
+
+  const id = db.transaction(() => {
+    const targetId = db.prepare(`
+      INSERT INTO operator_call_targets
+        (user_id, manufacturer_id, year, quarter, operator_name, distributor_name, due_date, notes, created_by, division_id, planned)
+      VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(mfrs[0].id, parseInt(year, 10), parseInt(quarter, 10), String(operator_name).trim(), distributor_name || null,
+           due_date || null, notes || null, created_by || null, division_id ? parseInt(division_id, 10) : null).lastInsertRowid;
+    const target = db.prepare('SELECT * FROM operator_call_targets WHERE id = ?').get(targetId);
+    list.forEach((c, i) => {
+      const products = (c.products || []).filter(p => p && p.product_id);
+      if (!products.length) addClientToTarget(target, mfrs[i].name, null, 0);
+      for (const p of products) addClientToTarget(target, mfrs[i].name, parseInt(p.product_id, 10), Math.max(0, parseInt(p.est_cases, 10) || 0));
+    });
+    return targetId;
+  })();
+  res.status(201).json({ id });
+});
+
+// POST /api/operator-targets/planning/skip  { account_id, year, quarter }
+router.post('/planning/skip', (req, res) => {
+  const { account_id, year, quarter } = req.body;
+  if (!account_id || !year || !quarter) return res.status(400).json({ error: 'account_id, year, quarter are required' });
+  db.prepare('INSERT OR IGNORE INTO initiative_plan_skips (account_id, year, quarter) VALUES (?, ?, ?)')
+    .run(parseInt(account_id, 10), parseInt(year, 10), parseInt(quarter, 10));
+  res.json({ success: true });
 });
 
 // ── POST /api/operator-targets ───────────────────────────────────────────────
@@ -174,7 +252,7 @@ router.patch('/:id', (req, res) => {
     distributor_name !== undefined ? distributor_name        : existing.distributor_name,
     due_date         !== undefined ? due_date                : existing.due_date,
     notes            !== undefined ? notes                   : existing.notes,
-    user_id          !== undefined ? parseInt(user_id)       : existing.user_id,
+    user_id          !== undefined ? (user_id ? parseInt(user_id) : null) : existing.user_id,
     req.params.id
   );
 
@@ -316,6 +394,43 @@ router.get('/:id/recommendations', (req, res) => {
   res.json({ ideas, reason, has_menu: true });
 });
 
+// Add a client to an initiative (or reuse it if already there), with an optional
+// product line on its planning deal. Runs inside the caller's transaction.
+function addClientToTarget(target, name, productId, qty) {
+  let client = db.prepare('SELECT * FROM operator_call_target_clients WHERE target_id = ? AND LOWER(client_name) = LOWER(?)')
+    .get(target.id, name);
+  if (!client) {
+    const mfr = db.prepare('SELECT name FROM manufacturers WHERE id = ?').get(target.manufacturer_id);
+    const opp = db.prepare(`
+      INSERT INTO opportunities (account_id, title, stage, expected_close_date, notes)
+      VALUES (?, ?, 'planning', ?, ?)
+    `).run(findOrCreateAccount(target.operator_name),
+           (mfr?.name || '').toLowerCase() === name.toLowerCase()
+             ? `${target.operator_name} — ${name} Initiative`
+             : `${mfr?.name || ''} — ${name} (${target.operator_name})`,
+           target.due_date || null, target.notes || null);
+    const order = db.prepare('SELECT COALESCE(MAX(client_order), 0) + 1 AS n FROM operator_call_target_clients WHERE target_id = ?').get(target.id).n;
+    const id = db.prepare(`
+      INSERT INTO operator_call_target_clients (target_id, account_id, client_name, client_order, opportunity_id)
+      VALUES (?, NULL, ?, ?, ?)
+    `).run(target.id, name, order, opp.lastInsertRowid).lastInsertRowid;
+    client = { id, opportunity_id: opp.lastInsertRowid };
+  }
+  if (productId) {
+    let oppId = client.opportunity_id;
+    if (!oppId) {
+      oppId = db.prepare(`INSERT INTO opportunities (account_id, title, stage, expected_close_date) VALUES (?, ?, 'planning', ?)`)
+        .run(findOrCreateAccount(target.operator_name), `${name} (${target.operator_name})`, target.due_date || null).lastInsertRowid;
+      db.prepare('UPDATE operator_call_target_clients SET opportunity_id = ? WHERE id = ?').run(oppId, client.id);
+    }
+    db.prepare(`INSERT OR IGNORE INTO opportunity_products (opportunity_id, product_id, quantity, unit_price, stage)
+      VALUES (?, ?, ?, 0, 'planning')`).run(oppId, productId, qty);
+    db.prepare(`UPDATE opportunities SET annual_cases = (SELECT COALESCE(SUM(quantity), 0) FROM opportunity_products WHERE opportunity_id = ?)
+      WHERE id = ?`).run(oppId, oppId);
+  }
+  return client.id;
+}
+
 // ── POST /api/operator-targets/:id/clients ──────────────────────────────────
 // Add one client (and optionally one product) without touching the others.
 router.post('/:id/clients', (req, res) => {
@@ -326,37 +441,7 @@ router.post('/:id/clients', (req, res) => {
   const productId = req.body.product_id ? parseInt(req.body.product_id, 10) : null;
   const qty = Math.max(0, parseInt(req.body.quantity, 10) || 0);
 
-  const clientId = db.transaction(() => {
-    let client = db.prepare('SELECT * FROM operator_call_target_clients WHERE target_id = ? AND LOWER(client_name) = LOWER(?)')
-      .get(target.id, name);
-    if (!client) {
-      const mfr = db.prepare('SELECT name FROM manufacturers WHERE id = ?').get(target.manufacturer_id);
-      const opp = db.prepare(`
-        INSERT INTO opportunities (account_id, title, stage, expected_close_date, notes)
-        VALUES (?, ?, 'planning', ?, ?)
-      `).run(findOrCreateAccount(target.operator_name), `${mfr?.name || ''} — ${name} (${target.operator_name})`,
-             target.due_date || null, target.notes || null);
-      const order = db.prepare('SELECT COALESCE(MAX(client_order), 0) + 1 AS n FROM operator_call_target_clients WHERE target_id = ?').get(target.id).n;
-      const id = db.prepare(`
-        INSERT INTO operator_call_target_clients (target_id, account_id, client_name, client_order, opportunity_id)
-        VALUES (?, NULL, ?, ?, ?)
-      `).run(target.id, name, order, opp.lastInsertRowid).lastInsertRowid;
-      client = { id, opportunity_id: opp.lastInsertRowid };
-    }
-    if (productId) {
-      let oppId = client.opportunity_id;
-      if (!oppId) {
-        oppId = db.prepare(`INSERT INTO opportunities (account_id, title, stage, expected_close_date) VALUES (?, ?, 'planning', ?)`)
-          .run(findOrCreateAccount(target.operator_name), `${name} (${target.operator_name})`, target.due_date || null).lastInsertRowid;
-        db.prepare('UPDATE operator_call_target_clients SET opportunity_id = ? WHERE id = ?').run(oppId, client.id);
-      }
-      db.prepare(`INSERT OR IGNORE INTO opportunity_products (opportunity_id, product_id, quantity, unit_price, stage)
-        VALUES (?, ?, ?, 0, 'planning')`).run(oppId, productId, qty);
-      db.prepare(`UPDATE opportunities SET annual_cases = (SELECT COALESCE(SUM(quantity), 0) FROM opportunity_products WHERE opportunity_id = ?)
-        WHERE id = ?`).run(oppId, oppId);
-    }
-    return client.id;
-  })();
+  const clientId = db.transaction(() => addClientToTarget(target, name, productId, qty))();
   res.status(201).json({ client_id: clientId });
 });
 

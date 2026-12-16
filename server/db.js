@@ -962,3 +962,75 @@ try {
   const leadCols = db.prepare('PRAGMA table_info(leads)').all().map(c => c.name);
   if (!leadCols.includes('planned_date')) db.exec('ALTER TABLE leads ADD COLUMN planned_date TEXT');
 } catch (e) { console.error('leads planned_date migration:', e.message); }
+
+// Initiatives planned by the client manager during quarter planning start with no rep:
+// the division manager assigns one later. That needs user_id nullable and a division
+// on the initiative itself, so an unassigned one still belongs to an area.
+try {
+  const octInfo = db.prepare('PRAGMA table_info(operator_call_targets)').all();
+  const userCol = octInfo.find(c => c.name === 'user_id');
+  if (userCol && userCol.notnull) {
+    db.pragma('foreign_keys = OFF');
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE operator_call_targets_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER,
+          manufacturer_id INTEGER NOT NULL,
+          year INTEGER NOT NULL,
+          quarter INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+          operator_name TEXT NOT NULL,
+          distributor_name TEXT,
+          due_date TEXT,
+          notes TEXT,
+          created_by INTEGER,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+          FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE,
+          FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+        );
+        INSERT INTO operator_call_targets_new
+          (id, user_id, manufacturer_id, year, quarter, operator_name, distributor_name, due_date, notes, created_by, created_at, updated_at)
+        SELECT id, user_id, manufacturer_id, year, quarter, operator_name, distributor_name, due_date, notes, created_by, created_at, updated_at
+        FROM operator_call_targets;
+        DROP TABLE operator_call_targets;
+        ALTER TABLE operator_call_targets_new RENAME TO operator_call_targets;
+      `);
+    })();
+    db.pragma('foreign_keys = ON');
+  }
+  const octCols = db.prepare('PRAGMA table_info(operator_call_targets)').all().map(c => c.name);
+  if (!octCols.includes('division_id')) db.exec('ALTER TABLE operator_call_targets ADD COLUMN division_id INTEGER REFERENCES divisions(id) ON DELETE SET NULL');
+  if (!octCols.includes('planned')) db.exec('ALTER TABLE operator_call_targets ADD COLUMN planned INTEGER NOT NULL DEFAULT 0');
+} catch (e) {
+  console.error('operator_call_targets planning migration:', e.message);
+  try { db.pragma('foreign_keys = ON'); } catch (_) {}
+}
+
+// Repair: an old migration filled initiative clients' names from the operator account,
+// so some initiatives list the operator itself as a client. Use the initiative's client.
+try {
+  db.prepare(`
+    UPDATE operator_call_target_clients SET client_name = (
+      SELECT m.name FROM operator_call_targets t JOIN manufacturers m ON m.id = t.manufacturer_id WHERE t.id = operator_call_target_clients.target_id)
+    WHERE EXISTS (SELECT 1 FROM operator_call_targets t WHERE t.id = operator_call_target_clients.target_id
+                  AND LOWER(TRIM(t.operator_name)) = LOWER(TRIM(operator_call_target_clients.client_name)))
+      AND NOT EXISTS (SELECT 1 FROM operator_call_target_clients o JOIN operator_call_targets t ON t.id = o.target_id
+                      JOIN manufacturers m ON m.id = t.manufacturer_id
+                      WHERE o.target_id = operator_call_target_clients.target_id AND o.id != operator_call_target_clients.id
+                        AND LOWER(o.client_name) = LOWER(m.name))
+  `).run();
+} catch (e) { console.error('initiative client name repair:', e.message); }
+
+// Operators the client manager passed on for a quarter's suggested initiatives.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS initiative_plan_skips (
+    account_id INTEGER NOT NULL,
+    year       INTEGER NOT NULL,
+    quarter    INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (account_id, year, quarter),
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  )
+`);
