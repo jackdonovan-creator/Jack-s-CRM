@@ -116,6 +116,16 @@ export const api = {
   discardCampaignEmail: (id) => request(`/campaign-emails/${id}`, { method: 'DELETE' }),
   getCampaignEmailStats: () => request('/campaign-emails/stats'),
 
+  // Communication Hub
+  getCommsSummary: (userId) => request(`/comms/summary?user_id=${userId}`),
+  getResponses: (params = {}) => request(`/comms/replies?${new URLSearchParams(params)}`),
+  updateResponse: (id, data) => request(`/comms/replies/${id}`, { method: 'PUT', body: data }),
+  draftResponseReply: (id, userId) => request(`/comms/replies/${id}/draft`, { method: 'POST', body: { user_id: userId } }),
+  sendResponseReply: (id, data) => request(`/comms/replies/${id}/send`, { method: 'POST', body: data }),
+  getCampaignResponses: () => request('/comms/campaign-responses'),
+  getMyReport: (userId, period) => request(`/comms/my-report?${new URLSearchParams({ user_id: userId, period })}`),
+  emailMyReport: (userId, period) => request('/comms/my-report/email', { method: 'POST', body: { user_id: userId, period } }),
+
   // Trade Shows
   getTradeShows: (params = {}) => request(`/trade-shows?${new URLSearchParams(params)}`),
   getTradeShow: (id) => request(`/trade-shows/${id}`),

@@ -545,7 +545,7 @@ router.post('/account/:id/pptx', async (req, res) => {
         model: 'claude-opus-4-6',
         max_tokens: 4000,
         thinking: { type: 'adaptive' },
-        system: `You are a senior foodservice sales analyst preparing a concise PowerPoint account brief. In every string you write, call the manufacturer the "client" (the agency's word for it). Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
+        system: `You are a senior foodservice sales analyst preparing a concise PowerPoint account brief. In every string you write, call manufacturers "clients" (the agency's word for them). Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
 {
   "executive_summary": "2-3 sentence overview of the account relationship and status",
   "relationship_health": "Strong|Growing|Needs Attention|At Risk",
@@ -1011,7 +1011,7 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
         model: 'claude-opus-4-6',
         max_tokens: 5000,
         thinking: { type: 'adaptive' },
-        system: `You are a senior foodservice sales analyst preparing a manufacturer activity brief for a PowerPoint presentation. Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
+        system: `You are a senior foodservice sales analyst preparing a manufacturer activity brief for a PowerPoint presentation. In every string you write, call the manufacturer the "client" (the agency's word for it). Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
 {
   "executive_summary": "2-3 sentence overview of the manufacturer's activity and pipeline status",
   "pipeline_health": "Strong|Growing|Needs Attention|At Risk",

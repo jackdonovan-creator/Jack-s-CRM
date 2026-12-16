@@ -23,10 +23,12 @@ const STAGE_MAP = Object.fromEntries(STAGES.map(s => [s.value, s]));
 
 const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sent'];
 
-export default function Reports() {
+// `embedded`: shown inside a rep's Communication Hub, where reps build reports for their clients too.
+export default function Reports({ embedded = false }) {
   const location = useLocation();
   const { currentUser } = useUser();
   const isManager = currentUser?.role === 'manager' || currentUser?.role === 'ceo';
+  const canBuildDeck = isManager || embedded;
   const [manufacturers, setManufacturers] = useState([]);
   const [selectedMfr, setSelectedMfr] = useState('');
   const [period, setPeriod] = useState('2026');
@@ -184,14 +186,14 @@ export default function Reports() {
   }
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className={embedded ? '' : 'p-6'}>
+      <div className={`flex items-center justify-between ${embedded ? 'mb-4' : 'mb-6'}`}>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Client Reports</h1>
-          <p className="text-sm text-gray-500 mt-1">Pipeline, campaign & trade show summary by client</p>
+          {!embedded && <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Client Reports</h1>}
+          <p className={`text-sm text-gray-500 ${embedded ? '' : 'mt-1'}`}>Pipeline, campaign & trade show summary by client</p>
         </div>
         <div className="flex items-center gap-2">
-          {report && isManager && (
+          {report && canBuildDeck && (
             <button
               onClick={handleGenerateReport}
               disabled={generatingReport}

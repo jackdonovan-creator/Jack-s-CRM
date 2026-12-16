@@ -6,6 +6,7 @@ const db = require('../db');
 const { getAnthropic } = require('../lib/anthropicClient');
 const { createRecap, findUserByEmail, bareEmail, isRecapEmail } = require('../lib/recapInbox');
 const { verifyMailgun } = require('../lib/webhookAuth');
+const { captureReply } = require('../lib/comms');
 
 // Mailgun posts multipart/form-data when the email has attachments. We only read the text fields.
 const multipart = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 20 } }).any();
@@ -58,6 +59,20 @@ router.post('/', express.urlencoded({ extended: true }), multipart, async (req, 
       console.error('[inbound-email] Recap error:', err.message);
     }
     return;
+  }
+
+  // A response from someone we know (a contact, a manufacturer, or the address
+  // of something we sent) goes to the rep's Communication Hub inbox.
+  try {
+    const reply = await captureReply(db, getAnthropic(), {
+      from: originalFrom, to: req.body['recipient'] || req.body['To'], subject, body: bodyPlain,
+    });
+    if (reply) {
+      console.log(`[inbound-email] Response #${reply.id} for user ${reply.user_id}: ${reply.intent}.`);
+      return;
+    }
+  } catch (err) {
+    console.error('[inbound-email] Response capture error:', err.message);
   }
 
   if (!process.env.ANTHROPIC_API_KEY) {
