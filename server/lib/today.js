@@ -428,7 +428,7 @@ function addClientToCall(db, id, { manufacturer, products = [] }) {
   const call = db.prepare('SELECT id FROM sales_logs WHERE id = ?').get(id);
   if (!call) throw Object.assign(new Error('Call not found'), { status: 404 });
   const name = String(manufacturer || '').trim();
-  if (!name) throw Object.assign(new Error('manufacturer is required'), { status: 400 });
+  if (!name) throw Object.assign(new Error('client is required'), { status: 400 });
   const existing = db.prepare('SELECT id FROM sales_log_clients WHERE sales_log_id = ? AND LOWER(client_name) = LOWER(?)').get(id, name);
   db.transaction(() => {
     const clientId = existing?.id ?? db.prepare(`

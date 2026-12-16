@@ -135,7 +135,7 @@ export default function Dashboard() {
           <>
             {/* ── Row 1: Overall KPIs ──────────────────────────────────────── */}
             <div>
-              <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3">Overall — All Manufacturers</h2>
+              <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3">Overall — All Clients</h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <SummaryCard icon="🎯" label="Goal Sales Calls" value={fmt(summary.goal_calls)} accent="blue" />
                 <SummaryCard icon="🤝" label="Actual Sales Calls" value={fmt(summary.actual_calls)}
@@ -164,13 +164,13 @@ export default function Dashboard() {
             {/* ── Manufacturer Activity Table ──────────────────────────────── */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-                <h2 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h2>
+                <h2 className="font-semibold text-gray-900">Client Activity — {periodLabel}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
-                      <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Manufacturer</th>
+                      <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Client</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Initiative</th>
                       <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                       <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>

@@ -396,7 +396,7 @@ function MyReport() {
               ) : (
                 <table className="w-full text-sm">
                   <thead className="text-left text-[11px] font-mono uppercase tracking-wider text-gray-400 border-y border-gray-100">
-                    <tr><th className="px-4 py-1.5 font-normal">Manufacturer</th><th className="px-2 py-1.5 font-normal text-right">Calls</th><th className="px-2 py-1.5 font-normal text-right">Pitched</th><th className="px-4 py-1.5 font-normal text-right">Sold</th></tr>
+                    <tr><th className="px-4 py-1.5 font-normal">Client</th><th className="px-2 py-1.5 font-normal text-right">Calls</th><th className="px-2 py-1.5 font-normal text-right">Pitched</th><th className="px-4 py-1.5 font-normal text-right">Sold</th></tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {report.by_manufacturer.map(m => (

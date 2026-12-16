@@ -27,7 +27,7 @@ test('names starting with the term come first', () => {
   assert.deepStrictEqual(r.map(x => x.kind), ['manufacturer', 'product', 'contact', 'opportunity']);
 });
 
-test('office manager only finds manufacturers and products', () => {
+test('office manager only finds clients and products', () => {
   const r = searchRecords(makeDb(), 'kraft', 'office_manager');
   assert.deepStrictEqual(r.map(x => x.kind).sort(), ['manufacturer', 'product']);
 });

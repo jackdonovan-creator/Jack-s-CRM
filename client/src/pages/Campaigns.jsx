@@ -149,7 +149,7 @@ function CampaignForm({ manufacturers, onSubmit, onCancel }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label">Product Line / Manufacturer</label>
+          <label className="label">Product Line / Client</label>
           <select className="input" value={form.manufacturer_id} onChange={set('manufacturer_id')}>
             <option value="">— None —</option>
             {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -271,7 +271,7 @@ export default function Campaigns({ embedded = false }) {
       {/* Filters */}
       <div className="flex gap-3 mb-5">
         <select className="input w-52" value={filterMfr} onChange={e => setFilterMfr(e.target.value)}>
-          <option value="">All Manufacturers</option>
+          <option value="">All Clients</option>
           {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         <select className="input w-40" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>

@@ -131,7 +131,7 @@ export default function ClientManagerDashboard() {
               onClick={() => setViewMode('manufacturer')}
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${viewMode === 'manufacturer' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
             >
-              Manufacturer
+              Client
             </button>
             <button
               onClick={() => setViewMode('division')}
@@ -290,13 +290,13 @@ export default function ClientManagerDashboard() {
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                 <h2 className="font-semibold text-gray-900">KH &amp; Tier 1 — Performance</h2>
-                <span className="text-xs text-gray-400">{data.manufacturerActivity.length} manufacturers</span>
+                <span className="text-xs text-gray-400">{data.manufacturerActivity.length} clients</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 border-b border-gray-100">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Manufacturer</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Client</th>
                       <th className="px-3 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Tier</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Calls</th>
                       <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Target</th>
@@ -483,13 +483,13 @@ export default function ClientManagerDashboard() {
                   {/* KH & T1 Manufacturer Table */}
                   <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                     <div className="px-5 py-4 border-b border-gray-100">
-                      <h3 className="font-semibold text-gray-900">KH &amp; Tier 1 — Manufacturer Activity</h3>
+                      <h3 className="font-semibold text-gray-900">KH &amp; Tier 1 — Client Activity</h3>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="bg-gray-50 border-b border-gray-100">
                           <tr>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Manufacturer</th>
+                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Client</th>
                             <th className="px-3 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Tier</th>
                             <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Goal Calls</th>
                             <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Actual Calls</th>

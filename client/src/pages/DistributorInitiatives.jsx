@@ -230,7 +230,7 @@ function NewInitiativeForm({ manufacturers, distributors, reps, isManager, curre
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.manufacturer_id || !form.distributor_name) {
-      setError('Manufacturer and distributor are required.');
+      setError('Client and distributor are required.');
       return;
     }
     setSaving(true);
@@ -279,10 +279,10 @@ function NewInitiativeForm({ manufacturers, distributors, reps, isManager, curre
           )}
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Manufacturer *</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1">Client *</label>
             <select value={form.manufacturer_id} onChange={e => set('manufacturer_id', e.target.value)}
               required className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
-              <option value="">Select manufacturer…</option>
+              <option value="">Select client…</option>
               {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>

@@ -404,7 +404,7 @@ function reportText(r) {
     `Email responses: ${t.responses_received} received, ${t.responses_answered} answered`,
   ];
   if (r.by_manufacturer.length) {
-    lines.push('', 'By manufacturer:');
+    lines.push('', 'By client:');
     for (const m of r.by_manufacturer) lines.push(`- ${m.manufacturer}: ${m.calls} calls, ${m.products_pitched} pitched, ${m.products_sold} sold`);
   }
   if (r.top_wins.length) {

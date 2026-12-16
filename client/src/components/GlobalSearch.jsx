@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useUser } from '../context/UserContext';
 
 const KIND_LABEL = {
-  account: 'Operator', contact: 'Contact', opportunity: 'Deal', manufacturer: 'Manufacturer',
+  account: 'Operator', contact: 'Contact', opportunity: 'Deal', manufacturer: 'Client',
   distributor: 'Distributor', product: 'Product', prospect: 'New client prospect',
 };
 

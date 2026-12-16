@@ -190,7 +190,7 @@ export default function Reports({ embedded = false }) {
       <div className={`flex items-center justify-between ${embedded ? 'mb-4' : 'mb-6'}`}>
         <div>
           {!embedded && <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Client Reports</h1>}
-          <p className={`text-sm text-gray-500 ${embedded ? '' : 'mt-1'}`}>Pipeline, campaign & trade show summary by manufacturer</p>
+          <p className={`text-sm text-gray-500 ${embedded ? '' : 'mt-1'}`}>Pipeline, campaign & trade show summary by client</p>
         </div>
         <div className="flex items-center gap-2">
           {report && canBuildDeck && (
@@ -212,7 +212,7 @@ export default function Reports({ embedded = false }) {
 
       <div className="flex gap-3 mb-6">
         <select className="input w-64" value={selectedMfr} onChange={e => setSelectedMfr(e.target.value)}>
-          <option value="">— Select manufacturer —</option>
+          <option value="">— Select client —</option>
           {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         <select className="input w-40" value={period} onChange={e => setPeriod(e.target.value)}>
@@ -221,8 +221,8 @@ export default function Reports({ embedded = false }) {
       </div>
 
       {loading && <div className="text-center py-12 text-gray-400">Loading report...</div>}
-      {!loading && !report && selectedMfr && <div className="text-center py-12 text-gray-400">No data found for this manufacturer</div>}
-      {!loading && !selectedMfr && <div className="text-center py-12 text-gray-400">Select a manufacturer above to generate a report</div>}
+      {!loading && !report && selectedMfr && <div className="text-center py-12 text-gray-400">No data found for this client</div>}
+      {!loading && !selectedMfr && <div className="text-center py-12 text-gray-400">Select a client above to generate a report</div>}
 
       {!loading && report && (
         <div className="space-y-6" id="report-content">

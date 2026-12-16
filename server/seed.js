@@ -42,7 +42,7 @@ db.exec(`
 const mfrData = [
   // ── Kraft Heinz (Key Account) ──
   ['Kraft Heinz','KH','Michael Torres','mtorres@kraftheinzfoodservice.com','312-555-9001','https://kraftheinzfoodservice.com',
-   'Key account and largest manufacturer partner. Full line: Heinz sauces, Kraft dressings, Philadelphia cream cheese, Oscar Mayer proteins. Quarterly business reviews required.'],
+   'Key account and largest client partner. Full line: Heinz sauces, Kraft dressings, Philadelphia cream cheese, Oscar Mayer proteins. Quarterly business reviews required.'],
 
   // ── Tier 1 (7) ──
   ['Summit Ridge Proteins','1','Karen Alvarez','kalvarez@summitridge.com','800-555-1101','https://summitridgeproteins.com',
@@ -96,7 +96,7 @@ const insertMfr = db.prepare(`
   VALUES (?, ?, ?, ?, ?, ?, ?, 1)
 `);
 const M = mfrData.map(r => insertMfr.run(...r).lastInsertRowid);
-console.log(`✓ ${M.length} manufacturers`);
+console.log(`✓ ${M.length} clients`);
 
 // ── Products (10 per manufacturer = 210 total) ────────────────────────────────
 // [name, category, sku, unit, list_price, cost]
@@ -365,7 +365,7 @@ const P = productsByMfr.map((prods, mi) =>
   )
 );
 const totalProds = P.flat().length;
-console.log(`✓ ${totalProds} products (10 per manufacturer)`);
+console.log(`✓ ${totalProds} products (10 per client)`);
 
 // ── Distributors ──────────────────────────────────────────────────────────────
 const insertDist = db.prepare(`
@@ -792,7 +792,7 @@ const insertGoal = db.prepare(`
 `);
 
 // Overall goals (no manufacturer)
-insertGoal.run(null, 'sales_calls', '2026', 500, 'Total sales call target across all manufacturers');
+insertGoal.run(null, 'sales_calls', '2026', 500, 'Total sales call target across all clients');
 insertGoal.run(null, 'emails_sent', '2026', 120, 'Email campaigns + individual email activities');
 insertGoal.run(null, 'trade_shows', '2026', 8,   'Distributor-hosted trade show participation');
 insertGoal.run(null, 'new_accounts', '2026', 12,  'New active accounts onboarded');
@@ -806,7 +806,7 @@ for (let mi = 0; mi < M.length; mi++) {
 }
 
 const totalGoals = 5 + M.length;
-console.log(`✓ ${totalGoals} goals (5 overall + 1 per manufacturer)`);
+console.log(`✓ ${totalGoals} goals (5 overall + 1 per client)`);
 
 // Keep each deal's annual_cases equal to the sum of its SKU lines (see db.js).
 function syncAnnualCasesFromSkus() {
@@ -834,8 +834,8 @@ const s = db.prepare(`
 `).get();
 
 console.log(`\n✅ Seed complete!`);
-console.log(`   Manufacturers:  ${s.mfrs} (1 KH + 7 Tier1 + 7 Tier2 + 6 Tier3)`);
-console.log(`   Products:       ${s.prods} (10 per manufacturer)`);
+console.log(`   Clients:  ${s.mfrs} (1 KH + 7 Tier1 + 7 Tier2 + 6 Tier3)`);
+console.log(`   Products:       ${s.prods} (10 per client)`);
 console.log(`   Accounts:       ${s.accts}`);
 console.log(`   Contacts:       ${s.conts}`);
 console.log(`   Opportunities:  ${s.opps}`);
@@ -906,7 +906,7 @@ for (const userId of reps) {
     }
   }
 }
-console.log(`✓ ${targetCount} sales targets (manager + 11 reps × 21 manufacturers × 4 quarters)`);
+console.log(`✓ ${targetCount} sales targets (manager + 11 reps × 21 clients × 4 quarters)`);
 
 // ── 2025 Sales Targets (same structure as 2026) ────────────────────────────
 const insertTarget2025 = db.prepare(`
@@ -993,7 +993,7 @@ console.log(`✓ ${extraCamps} additional 2025 campaigns`);
 // ── 2025 Trade Shows ───────────────────────────────────────────────────────
 const [TS3, TS4] = [
   ['Sysco Chicago Spring Showcase 2025', D[0], 'Rosemont Convention Center, Rosemont IL', '2025-03-12',
-   'Spring 2025 showcase. Multi-line presentation across all tier 1 manufacturers.', 'Strong interest in KH and protein lines. 32 operators attended.'],
+   'Spring 2025 showcase. Multi-line presentation across all tier 1 clients.', 'Strong interest in KH and protein lines. 32 operators attended.'],
   ['US Foods Midwest Food Show 2025', D[1], "Chicago Marriott O'Hare, Chicago IL", '2025-09-17',
    'Fall 2025 healthcare and school-focused operators.', 'Golden Fields and Frontier Natural Foods highlighted. 20 operators attended.'],
 ].map(r => insertTS.run(...r).lastInsertRowid);

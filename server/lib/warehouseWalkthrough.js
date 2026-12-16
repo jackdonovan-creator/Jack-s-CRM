@@ -43,7 +43,7 @@ const RESULT_SCHEMA = {
 
 function buildPrompt(items, frameCount) {
   const list = items.map(i =>
-    `- item_id ${i.id}: ${i.name}${i.sku ? ` (SKU ${i.sku})` : ''}, ${i.manufacturer_name || 'unknown manufacturer'}, kept in the ${i.location}, baseline ${i.par_qty} ${i.unit}${i.par_qty === 1 ? '' : 's'}`,
+    `- item_id ${i.id}: ${i.name}${i.sku ? ` (SKU ${i.sku})` : ''}, ${i.manufacturer_name || 'unknown client'}, kept in the ${i.location}, baseline ${i.par_qty} ${i.unit}${i.par_qty === 1 ? '' : 's'}`,
   ).join('\n');
   return `These ${frameCount} images are still frames, in order, from a video walkthrough of a foodservice sales agency's sample storage: a freezer, a fridge and warehouse shelves. The agency keeps manufacturer product samples on hand to show to restaurants.
 
