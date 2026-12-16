@@ -9,6 +9,7 @@
 
 const seg = require('./segmentInitiatives');
 const { sendMail } = require('./mailer');
+const { renderNewsletterHtml, KITCHENS } = require('./newsletterHtml');
 
 const MODEL = 'claude-opus-5-5';
 const AI_TIMEOUT_MS = 30000;
@@ -16,6 +17,8 @@ const TOP_TIERS = ['KH', '1'];
 const EDIT_ROLES = ['marketing', 'manager', 'ceo', 'client_manager'];
 // How close together the newsletter and the rep's email have to land to count as "two shots".
 const PAIR_WINDOW_DAYS = 21;
+// Emails need absolute image links; the CRM preview uses relative ones.
+const PUBLIC_URL = process.env.PUBLIC_URL || 'https://jack-s-crm.onrender.com';
 
 // ── Schema ──────────────────────────────────────────────────────────────────
 
@@ -282,11 +285,13 @@ function pickProducts(db, manufacturerId, segmentKey, initiativeId) {
   return seg.suggestProducts(db, segmentKey, [manufacturerId]).slice(0, 4);
 }
 
-// How a segment reads mid-sentence: "written for pizzerias like yours".
-const KITCHENS = {
-  pizza: 'pizzerias', mexican: 'Mexican kitchens', coffee: 'coffee shops', burgers: 'burger bars and taverns', italian: 'Italian kitchens',
-  asian: 'Asian kitchens', bbq: 'BBQ joints', breakfast: 'breakfast and brunch spots', steak_seafood: 'steak and seafood houses',
-  k12: 'school kitchens', healthcare: 'healthcare and senior living kitchens', hotels: 'hotel and banquet kitchens',
+// What's showing up on menus, per segment, for the newsletter's ON TREND block.
+// [trend | what it is] — the draft adds how the issue's lead product fits.
+const SEGMENT_TRENDS = {
+  mexican: [['Birria', 'Slow-braised beef with consommé for dipping, now in ramen, pizza and grilled cheese.'], ['Street corn', 'Elote flavors on fries, salads and dips.'],
+    ['Swicy', 'Sweet and spicy together: hot honey, mango-habanero, chamoy.'], ['House cremas', 'Guests pay more for a sauce they cannot get at home.']],
+  pizza: [['Swicy', 'Hot honey and chili crisp on pepperoni and sausage pies.'], ['House cremas', 'Dipping sauces for crusts sold as add-ons.']],
+  burgers: [['Swicy', 'Hot honey chicken sandwiches and wings.'], ['House cremas', 'Signature burger sauces guests ask for by name.']],
 };
 
 function draftByRules({ client, segment, products, initiative, sendDate }) {
@@ -301,12 +306,19 @@ function draftByRules({ client, segment, products, initiative, sendDate }) {
     '',
     `Here is your ${month} update from ${client.name}, written for ${kitchens} like yours.`,
     '',
-    `THIS MONTH: ${key}.`,
+    'THIS MONTH',
+    `${key}.`,
     '',
   ];
   if (products.length) {
     lines.push('FEATURED PRODUCTS');
     for (const p of products) lines.push(`• ${p.name}${p.pack_size ? ` (${p.pack_size})` : ''}${p.description ? `: ${p.description}` : ''}`);
+    lines.push('');
+  }
+  const trends = SEGMENT_TRENDS[segment.key];
+  if (trends && names[0]) {
+    lines.push('ON TREND');
+    for (const [name, what] of trends) lines.push(`${name} | ${what} | Make it with ${names[0]}.`);
     lines.push('');
   }
   lines.push(
@@ -380,7 +392,10 @@ async function draftNewsletter(db, anthropic, { manufacturerId, segmentKey, send
         `Products to feature:\n${products.map(p => `- ${p.name}${p.description ? `: ${p.description}` : ''}`).join('\n') || '- (pick the client\'s best fit)'}\n` +
         (repLines.length ? `Recent emails our reps sent operators about this client (stay consistent with them):\n${repLines.map(r => `Subject: ${r.subject}\n${r.body}`).join('\n---\n')}\n` : '') +
         `\nThe rep for each operator will send a personal follow-up with the same message, so pick ONE key message and make the whole issue reinforce it.\n` +
-        `Write about 180-250 words. Start with "Hi {{first_name}},". Use short ALL-CAPS section headings (e.g. THIS MONTH, FEATURED PRODUCTS, MENU IDEA, WANT TO TRY IT?). ` +
+        `Write about 200-280 words. Start with "Hi {{first_name}}," and one or two lead sentences. Then use ALL-CAPS heading lines, each on its own line, which the email designer turns into styled blocks: ` +
+        `"BY THE NUMBERS" (2-3 lines like "5 min | to blend a batch"; only numbers you can stand behind), "THIS MONTH: <TITLE>", "RECIPE: <DISH>" ("• " ingredient lines, then "1. " step lines), ` +
+        `"ON TREND: <TITLE>" (2-4 lines "Trend | what it is | how this client's product fits"; trends that are really on ${segment.label} menus now, e.g. birria, street corn, swicy, house cremas), ` +
+        `"MENU IDEA: <TITLE>", "FEATURED PRODUCTS" ("• " lines), and "WANT TO TRY IT?". ` +
         `Close by inviting them to reply or ask {{rep_name}}, their rep, for samples. Sign as "${client.name} foodservice team". Keep the {{first_name}} and {{rep_name}} tags exactly.\n` +
         `Return {"title": "internal name, e.g. ${client.name} for ${segment.label}: Month", "subject": "under 70 characters", "key_message": "one sentence", "body": "the newsletter"}`);
       const j = extractJson(text);
@@ -430,7 +445,7 @@ async function sendNewsletter(db, id, { send = sendMail } = {}) {
   let simulated = true;
   const ins = db.prepare('INSERT INTO newsletter_recipients (newsletter_id, contact_id, account_id, email, rep_user_id) VALUES (?, ?, ?, ?, ?)');
   for (const p of people) {
-    const r = await send({ to: p.email, subject: merge(nl.subject, p), text: merge(nl.body, p) + footer });
+    const r = await send({ to: p.email, subject: merge(nl.subject, p), text: merge(nl.body, p) + footer, html: renderNewsletterHtml(nl, p, { assetBase: PUBLIC_URL }) });
     if (r && r.simulated === false) simulated = false;
     ins.run(id, p.contact_id, p.account_id, p.email, p.rep_id);
   }
@@ -518,14 +533,21 @@ async function draftRepFollowUps(db, anthropic, id) {
  * and the rep's email to the same operator (the real one if drafted or sent,
  * otherwise what the follow-up would say).
  */
-function preview(db, id, contactId) {
-  const d = detail(db, id);
-  if (!d) return null;
+function preview(db, id, contactId, overrides = {}) {
+  const base = detail(db, id);
+  if (!base) return null;
+  // Unsaved edits from the editor, so the preview follows typing.
+  const d = { ...base };
+  for (const k of ['subject', 'key_message', 'body', 'send_date']) if (typeof overrides[k] === 'string') d[k] = overrides[k];
+  if (Array.isArray(overrides.product_ids)) {
+    const ids = overrides.product_ids.map(Number).filter(Boolean);
+    d.products = ids.length ? db.prepare(`SELECT id, name, category, description, pack_size FROM products WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids) : [];
+  }
   const people = d.audience.filter(p => !p.opted_out);
   const person = people.find(p => String(p.contact_id) === String(contactId)) || people.find(p => p.rep_id) || people[0];
   if (!person) return { person: null };
   const footer = `\n\n—\nYou get this because you work with our team on ${d.manufacturer_name} products. Reply "unsubscribe" to stop.`;
-  const newsletter = { subject: merge(d.subject, person), body: merge(d.body, person) + footer };
+  const newsletter = { subject: merge(d.subject, person), body: merge(d.body, person) + footer, html: renderNewsletterHtml(d, person) };
   const real = db.prepare(`SELECT ce.subject, ce.body, ce.status, ce.sent_at, u.name AS rep_name FROM campaign_emails ce
     JOIN campaigns c ON c.id = ce.campaign_id LEFT JOIN users u ON u.id = ce.user_id
     WHERE ce.account_id = ? AND ce.status != 'discarded' AND (ce.campaign_id = ? OR c.manufacturer_id = ?)

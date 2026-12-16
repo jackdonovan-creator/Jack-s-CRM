@@ -99,3 +99,22 @@ test('rep follow-ups go to each operator with a rep, once, carrying the key mess
   assert.strictEqual(d.pairing.rep_drafted, 1);
   assert.strictEqual(d.pairing.with_rep, 1);
 });
+
+test('designed HTML turns headed sections into blocks and fills in the contact and rep', () => {
+  const { renderNewsletterHtml, parseBody } = require('../lib/newsletterHtml');
+  const body = ['Hi {{first_name}},', '', 'Lead <b>line</b>.', '', 'BY THE NUMBERS', '5 min | to blend', '', 'RECIPE: CHIPOTLE RANCH',
+    '• 1 gal ranch', '1. Blend it.', '', 'WANT TO TRY IT?', 'Ask {{rep_name}}.', '', 'Kraft Heinz foodservice team'].join('\n');
+  const parsed = parseBody(body);
+  assert.deepStrictEqual(parsed.sections.map(s => s.label), ['BY THE NUMBERS', 'RECIPE', 'WANT TO TRY IT?']);
+  assert.strictEqual(parsed.signoff, 'Kraft Heinz foodservice team');
+  const html = renderNewsletterHtml({ manufacturer_name: 'Kraft Heinz', segment: 'mexican', segment_label: 'Mexican', subject: 'Hello',
+    key_message: 'Key', body, products: [], send_date: '2027-01-12' }, { first_name: 'Maria', rep_name: 'Ann Rep' });
+  assert.match(html, /Hi Maria,/);
+  assert.match(html, /Ask Ann Rep\./);
+  assert.match(html, /Your rep<\/span><br><b[^>]*>Ann Rep/);
+  assert.match(html, />5 min</);
+  assert.match(html, /Chipotle Ranch/);
+  assert.match(html, /Mexican kitchens/);
+  assert.match(html, /January 2027/);
+  assert.ok(!html.includes('<b>line</b>'), 'body text is escaped');
+});
