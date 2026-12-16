@@ -919,6 +919,7 @@ try {
 // ── Communication Hub (responses to emails we sent) ────────────────────────
 try {
   require('./lib/comms').ensureSchema(db);
+  require('./lib/followups').ensureSchema(db);
 } catch (e) { console.error('communication hub schema:', e.message); }
 
 // ── Client newsletters (marketing, top clients × segment) ───────────────────

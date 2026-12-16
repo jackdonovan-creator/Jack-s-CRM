@@ -54,6 +54,8 @@ function ensureSchema(db) {
   `);
 }
 
+const tableExists = (db, name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+
 const bare = (s) => {
   const m = String(s || '').match(/[^\s<>"']+@[^\s<>"']+/);
   return m ? m[0].toLowerCase() : '';
@@ -147,10 +149,16 @@ async function captureReply(db, client, { from, to, subject = '', body = '', rec
   const ed = db.prepare(`SELECT * FROM email_drafts WHERE lower(to_email) = ? AND status = 'sent' ORDER BY sent_at DESC LIMIT 1`).get(email);
   const contact = db.prepare('SELECT * FROM contacts WHERE lower(email) = ? LIMIT 1').get(email);
   const mfr = db.prepare('SELECT * FROM manufacturers WHERE lower(contact_email) = ? LIMIT 1').get(email);
-  if (!ce && !ed && !contact && !mfr) return null;
+  // Emails written or followed up in the hub, sample orders, and new-client prospects.
+  const he = tableExists(db, 'hub_emails') ? db.prepare('SELECT * FROM hub_emails WHERE lower(to_email) = ? ORDER BY sent_at DESC LIMIT 1').get(email) : null;
+  const so = tableExists(db, 'sample_orders') ? db.prepare(`SELECT * FROM sample_orders WHERE lower(to_email) = ? AND sent_at IS NOT NULL
+    AND sent_at >= datetime('now', '-30 days') ORDER BY sent_at DESC LIMIT 1`).get(email) : null;
+  const prospect = tableExists(db, 'bd_prospects') ? db.prepare('SELECT * FROM bd_prospects WHERE lower(contact_email) = ? LIMIT 1').get(email) : null;
+  if (!ce && !ed && !contact && !mfr && !he && !so && !prospect) return null;
 
-  const accountId = ce?.account_id || contact?.account_id || null;
-  const manufacturerId = ed?.manufacturer_id || mfr?.id || null;
+  const accountId = ce?.account_id || contact?.account_id || he?.account_id || null;
+  const manufacturerId = ed?.manufacturer_id || mfr?.id || he?.manufacturer_id || so?.manufacturer_id || null;
+  const prospectId = prospect?.id || he?.prospect_id || null;
   const kind = accountId ? 'customer' : manufacturerId ? 'manufacturer' : 'other';
 
   // Most recent campaign this account received, when the reply isn't tied to a specific email.
@@ -159,11 +167,13 @@ async function captureReply(db, client, { from, to, subject = '', body = '', rec
     campaignId = db.prepare(`SELECT campaign_id FROM campaign_recipients WHERE account_id = ? ORDER BY sent_at DESC LIMIT 1`).get(accountId)?.campaign_id || null;
   }
 
-  const userId = ownerFor(db, { to, ce, ed, accountId });
+  const userId = ownerFor(db, { to, ce, ed, he, so, prospect, accountId });
   const account = accountId ? db.prepare('SELECT name FROM accounts WHERE id = ?').get(accountId) : null;
   const context = [
     account && `operator ${account.name}`,
     manufacturerId && `manufacturer ${db.prepare('SELECT name FROM manufacturers WHERE id = ?').get(manufacturerId)?.name}`,
+    prospect && `${prospect.company}, a manufacturer we are working to sign as a new client`,
+    so && 'replying to our sample order',
     ed && 'replying to our weekly recap',
     campaignId && 'replying to a campaign email',
   ].filter(Boolean).join(', ');
@@ -171,27 +181,33 @@ async function captureReply(db, client, { from, to, subject = '', body = '', rec
 
   const fromName = displayName(from)
     || (contact ? `${contact.first_name} ${contact.last_name}` : '')
-    || (mfr?.contact_name || '')
-    || ce?.to_name || ed?.to_name || email;
+    || (mfr?.contact_name || '') || (prospect?.contact_name || '')
+    || ce?.to_name || ed?.to_name || he?.to_name || email;
 
   const id = db.prepare(`
     INSERT INTO email_replies (user_id, from_email, from_name, subject, body, kind, account_id, contact_id, manufacturer_id,
-      campaign_id, campaign_email_id, email_draft_id, intent, summary, suggested_action, received_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+      campaign_id, campaign_email_id, email_draft_id, intent, summary, suggested_action, received_at${prospectId ? ', prospect_id' : ''})
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now'))${prospectId ? ', ?' : ''})
   `).run(userId, email, fromName, String(subject).slice(0, 500), String(body).slice(0, 20000), kind, accountId,
-    contact?.id || ce?.contact_id || null, manufacturerId, campaignId, ce?.id || null, ed?.id || null,
-    read.intent, read.summary, read.suggested_action, receivedAt || null).lastInsertRowid;
+    contact?.id || ce?.contact_id || he?.contact_id || null, manufacturerId, campaignId, ce?.id || null, ed?.id || null,
+    read.intent, read.summary, read.suggested_action, receivedAt || null, ...(prospectId ? [prospectId] : [])).lastInsertRowid;
   return getReply(db, id);
 }
 
 /** Who should answer: whoever sent the original, else the rep who last called on the account, else the manager. */
-function ownerFor(db, { to, ce, ed, accountId }) {
+function ownerFor(db, { to, ce, ed, he, so, prospect, accountId }) {
   for (const addr of String(to || '').split(',').map(bare).filter(Boolean)) {
     const u = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(addr);
     if (u) return u.id;
   }
-  if (ce?.user_id) return ce.user_id;
+  // Whoever wrote to them last from the hub, then the original sender.
+  const latest = [ce && { at: ce.sent_at, user: ce.user_id }, he && { at: he.sent_at, user: he.user_id }]
+    .filter(x => x && x.user).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+  if (latest) return latest.user;
+  if (so && (so.approved_by || so.requested_by)) return so.approved_by || so.requested_by;
+  if (prospect?.owner_id) return prospect.owner_id;
   if (ed?.user_id) return ed.user_id;
+  if (ed?.approved_by) return ed.approved_by;
   if (accountId) {
     const rep = db.prepare(`
       SELECT sl.user_id FROM sales_logs sl JOIN accounts a ON lower(a.name) = lower(sl.operator_name)
@@ -283,7 +299,10 @@ async function sendReply(db, id, { subject, body }) {
 
 function hubSummary(db, userId) {
   const one = (sql, ...p) => db.prepare(sql).get(...p).n;
+  let follow = { followups_due: 0, waiting_overdue: 0, newsletter_gaps: 0 };
+  try { if (tableExists(db, 'hub_emails')) follow = require('./followups').followUpCounts(db, userId); } catch (e) { console.warn('[comms] follow-up counts:', e.message); }
   return {
+    ...follow,
     responses_new: one("SELECT COUNT(*) AS n FROM email_replies WHERE user_id = ? AND status = 'new'", userId),
     recaps_to_review: one("SELECT COUNT(*) AS n FROM recap_inbox WHERE user_id = ? AND status IN ('parsing','ready','failed')", userId),
     campaign_drafts: one("SELECT COUNT(*) AS n FROM campaign_emails WHERE user_id = ? AND status = 'draft'", userId),

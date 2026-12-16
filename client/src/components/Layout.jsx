@@ -34,14 +34,8 @@ const MARKETING = {
     { to: '/trade-shows', label: 'Trade Shows' },
   ],
 };
-const REPORTING = {
-  label: 'Reporting',
-  items: [
-    { to: '/reports', label: 'Client Reports' },
-    { to: '/email-drafts', label: 'Email Drafts' },
-  ],
-};
-// Reps get one page for every email in and out: responses, drafts, campaigns, reports.
+// Every role gets one page for every email in and out: responses, follow-ups,
+// drafts and, by role, campaigns, reports and the team's follow-ups.
 const COMMUNICATION = { label: 'Communication', items: [{ to: '/hub', label: 'Communication Hub' }] };
 const SAMPLE_ROOM   = { to: '/samples', label: 'Sample Room', end: true };
 const SAMPLE_ORDERS = { to: '/samples/orders', label: 'Sample Orders' };
@@ -69,9 +63,9 @@ const NAV_BY_ROLE = {
       { to: '/calendar', label: 'Calendar' },
       { to: '/targets', label: 'Targets' },
     ] },
+    COMMUNICATION,
     INFO_ADMIN, MARKETING,
     { label: 'Samples', items: [SAMPLE_ROOM, PULL_LIST, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH] },
-    REPORTING,
   ],
   // The CEO works at company level: no pipeline, targets or per-office samples.
   ceo: [
@@ -79,6 +73,7 @@ const NAV_BY_ROLE = {
       { to: '/', label: 'Executive Dashboard', end: true },
       { to: '/business-development', label: 'New Client Pipeline' },
     ] },
+    COMMUNICATION,
     INFO_ADMIN, MARKETING,
     { label: 'Reporting', items: [
       { to: '/client-manager-reports', label: 'Revenue Reports' },
@@ -90,14 +85,15 @@ const NAV_BY_ROLE = {
       { to: '/targets', label: 'Targets' },
       { to: '/client-manager-reports', label: 'Activity Reports' },
     ] },
+    COMMUNICATION,
     INFO_SALES, MARKETING,
-    REPORTING,
   ],
   office_manager: [
     { label: 'Samples', items: [
       { to: '/', label: 'Sample Room', end: true },
       PULL_LIST, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH,
     ] },
+    COMMUNICATION,
     { label: 'Information', items: [
       { to: '/manufacturers', label: 'Clients' },
       { to: '/products', label: 'Products' },
@@ -108,6 +104,7 @@ const NAV_BY_ROLE = {
       { to: '/', label: 'Monday Walkthrough', end: true },
       PULL_LIST, SAMPLE_ROOM,
     ] },
+    COMMUNICATION,
   ],
   marketing: [
     { label: 'Marketing', items: [
@@ -115,6 +112,7 @@ const NAV_BY_ROLE = {
       { to: '/campaigns', label: 'Campaigns' },
       { to: '/trade-shows', label: 'Trade Shows' },
     ] },
+    COMMUNICATION,
     { label: 'Information', items: [
       { to: '/contacts', label: 'Contacts' },
       { to: '/accounts', label: 'Operators' },
@@ -127,6 +125,7 @@ const NAV_BY_ROLE = {
       { to: '/', label: 'New Client Pipeline', end: true },
       { to: '/manufacturers', label: 'Current Clients' },
     ] },
+    COMMUNICATION,
   ],
 };
 
@@ -206,37 +205,44 @@ const SELLER_TABS = [
   { to: '/accounts', icon: 'accounts', label: 'Accounts' },
   { to: '/contacts', icon: 'contacts', label: 'Contacts' },
 ];
+const HUB_TAB = { to: '/hub', icon: 'hub', label: 'Hub' };
 const MOBILE_TABS_BY_ROLE = {
-  rep: [...SELLER_TABS, { to: '/hub', icon: 'hub', label: 'Hub' }],
-  manager: SELLER_TABS,
+  rep: [...SELLER_TABS, HUB_TAB],
+  manager: [...SELLER_TABS, HUB_TAB],
   ceo: [
     { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
     { to: '/business-development', icon: 'pipeline', label: 'New clients' },
     { to: '/client-manager-reports', icon: 'reports', label: 'Revenue' },
+    HUB_TAB,
   ],
   client_manager: [
     { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
     { to: '/targets', icon: 'targets', label: 'Targets' },
     { to: '/client-manager-reports', icon: 'reports', label: 'Activity' },
+    HUB_TAB,
   ],
   office_manager: [
     { to: '/', end: true, icon: 'samples', label: 'Sample room' },
     { to: '/samples/pull-list', icon: 'pull', label: 'Pull list' },
     { to: '/samples/orders', icon: 'orders', label: 'Orders' },
     { to: '/samples/walkthrough', icon: 'walkthrough', label: 'Walkthrough' },
+    HUB_TAB,
   ],
   warehouse_manager: [
     { to: '/', end: true, icon: 'walkthrough', label: 'Walkthrough' },
     { to: '/samples', icon: 'samples', label: 'Sample room' },
+    HUB_TAB,
   ],
   marketing: [
     { to: '/', end: true, icon: 'orders', label: 'Newsletters' },
     { to: '/contacts', icon: 'contacts', label: 'Contacts' },
-    { to: '/campaigns', icon: 'hub', label: 'Campaigns' },
+    { to: '/campaigns', icon: 'orders', label: 'Campaigns' },
+    HUB_TAB,
   ],
   business_developer: [
     { to: '/', end: true, icon: 'pipeline', label: 'Pipeline' },
     { to: '/manufacturers', icon: 'manufacturers', label: 'Clients' },
+    HUB_TAB,
   ],
 };
 
@@ -247,12 +253,13 @@ const MOBILE_TABS_BY_ROLE = {
 const SELLER_EXTRAS = ['/sales-logs/new', '/recaps', '/activities', '/leads', '/calendar', '/scoreboard'];
 const EXTRA_PAGES_BY_ROLE = {
   rep:     [...SELLER_EXTRAS, '/reports'],   // the scoreboard's Client Reports button
-  manager: SELLER_EXTRAS,
+  // Client Reports and Email Drafts now live in the hub; old links still open.
+  manager: [...SELLER_EXTRAS, '/reports', '/email-drafts'],
   // The executive dashboard links to the team dashboard and client initiatives;
   // search can open a deal.
   ceo: ['/team', '/operator-targets', '/opportunities/'],
-  client_manager: ['/opportunities/'],
-  marketing: ['/opportunities/', '/distributors'],
+  client_manager: ['/opportunities/', '/reports', '/email-drafts'],
+  marketing: ['/opportunities/', '/distributors', '/newsletters'],
   warehouse_manager: ['/products'],
 };
 
@@ -317,11 +324,13 @@ export default function Layout() {
     api.getSampleOrders({ status: 'requested' }).then(o => setSamplesPending(o.length)).catch(() => {});
   }, [location.pathname, canApproveSamples]);
 
-  // Responses and recaps waiting in a rep's Communication Hub inbox.
+  // Responses, recaps and follow-ups waiting in the Communication Hub.
   const [hubNew, setHubNew] = useState(0);
   useEffect(() => {
-    if (role !== 'rep' || !currentUser?.id) { setHubNew(0); return; }
-    api.getCommsSummary(currentUser.id).then(s => setHubNew(s.responses_new + s.recaps_to_review)).catch(() => {});
+    if (!currentUser?.id) { setHubNew(0); return; }
+    api.getCommsSummary(currentUser.id)
+      .then(s => setHubNew(s.responses_new + s.recaps_to_review + (s.followups_due || 0) + (s.newsletter_gaps || 0)))
+      .catch(() => {});
   }, [location.pathname, role, currentUser?.id]);
 
   if (isMobile) {
@@ -524,7 +533,7 @@ export default function Layout() {
                         )}
                         {to === '/hub' && hubNew > 0 && (
                           <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-red-600 text-white"
-                            title={`${hubNew} waiting in your inbox`}>
+                            title={`${hubNew} responses and follow-ups waiting`}>
                             {hubNew}
                           </span>
                         )}
