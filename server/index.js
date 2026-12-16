@@ -11,6 +11,7 @@ if (accountCount.count === 0) {
   console.log('Empty database detected — running seed...');
   require('./seed');
 }
+try { require('./lib/manufacturerAreas').seedManufacturerAreas(db); } catch (e) { console.error('client areas seed:', e.message); }
 try { require('./lib/samplesSeed').seedSampleRoom(db); } catch (e) { console.error('sample room seed:', e.message); }
 try { require('./lib/commsSeed').seedComms(db); } catch (e) { console.error('communication hub seed:', e.message); }
 try { require('./lib/bizdevSeed').seedBizDev(db); } catch (e) { console.error('business development seed:', e.message); }
