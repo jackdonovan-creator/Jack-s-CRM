@@ -1,7 +1,6 @@
 import { useState, useEffect, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { AccountStatusBadge, AccountTypeBadge } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import EmptyState from '../components/EmptyState';
 import KeyStar from '../components/KeyStar';
@@ -12,7 +11,39 @@ const KEY_LIMIT = 50;
 const ACCOUNT_TYPES = ['restaurant', 'hotel', 'school', 'healthcare', 'catering', 'other'];
 const ACCOUNT_STATUSES = ['lead', 'prospect', 'customer', 'inactive'];
 
-function AccountForm({ initial = {}, accounts = [], onSubmit, onCancel }) {
+const digits = (p) => String(p || '').replace(/[^\d+]/g, '');
+
+/** Tap-to-call / text / email links for the operator's main contact. */
+function ReachLinks({ a }) {
+  const link = 'inline-flex items-center justify-center w-8 h-8 rounded-full border border-gray-200 text-gray-600 hover:border-brand-600 hover:text-brand-600 hover:bg-brand-50';
+  const icon = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  if (!a.contact_phone && !a.contact_email) return <span className="text-gray-300">—</span>;
+  const who = a.contact_name ? ` ${a.contact_name}` : '';
+  return (
+    <div>
+      <div className="flex items-center gap-1.5">
+        {a.contact_phone && (
+          <a href={`tel:${digits(a.contact_phone)}`} className={link} title={`Call${who} · ${a.contact_phone}`} aria-label={`Call${who}`}>
+            <svg {...icon}><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /></svg>
+          </a>
+        )}
+        {a.contact_mobile && (
+          <a href={`sms:${digits(a.contact_mobile)}`} className={link} title={`Text${who} · ${a.contact_mobile}`} aria-label={`Text${who}`}>
+            <svg {...icon}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+          </a>
+        )}
+        {a.contact_email && (
+          <a href={`mailto:${a.contact_email}`} className={link} title={`Email${who} · ${a.contact_email}`} aria-label={`Email${who}`}>
+            <svg {...icon}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></svg>
+          </a>
+        )}
+      </div>
+      {a.contact_name && <div className="text-xs text-gray-400 mt-1 truncate max-w-[9rem]">{a.contact_name}</div>}
+    </div>
+  );
+}
+
+function AccountForm({ initial = {}, distributors = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
     name: '', type: 'restaurant', status: 'prospect', address: '', city: '',
     state: '', zip: '', phone: '', email: '', website: '', annual_revenue: '', notes: '',
@@ -71,6 +102,13 @@ function AccountForm({ initial = {}, accounts = [], onSubmit, onCancel }) {
           <label className="label">Email</label>
           <input className="input" type="email" value={form.email || ''} onChange={set('email')} />
         </div>
+        <div className="col-span-2">
+          <label className="label">Distributor</label>
+          <select className="input" value={form.distributor_id || ''} onChange={set('distributor_id')}>
+            <option value="">— None —</option>
+            {distributors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </div>
         <div>
           <label className="label">Website</label>
           <input className="input" type="url" value={form.website || ''} onChange={set('website')} placeholder="https://" />
@@ -102,7 +140,8 @@ export default function Accounts() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
+  const [filterSegment, setFilterSegment] = useState('');
+  const [distributors, setDistributors] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -111,17 +150,18 @@ export default function Accounts() {
     const params = {};
     if (search) params.search = search;
     if (filterType) params.type = filterType;
-    if (filterStatus) params.status = filterStatus;
     if (isRep) params.user_id = currentUser.id;
     const data = await api.getAccounts(params);
     setAccounts(data);
     setLoading(false);
   };
 
-  useEffect(() => { if (currentUser) load(); }, [search, filterType, filterStatus, currentUser?.id]);
+  useEffect(() => { if (currentUser) load(); }, [search, filterType, currentUser?.id]);
+  useEffect(() => { api.getDistributors().then(setDistributors).catch(() => {}); }, []);
 
   const keyCount = accounts.filter(a => a.is_key).length;
-  const shown = keyOnly ? accounts.filter(a => a.is_key) : accounts;
+  const segments = [...new Set(accounts.map(a => a.segment_label).filter(Boolean))].sort();
+  const shown = accounts.filter(a => (!keyOnly || a.is_key) && (!filterSegment || a.segment_label === filterSegment));
   const firstOther = shown.findIndex(a => !a.is_key);
   const hasKeyRows = isRep && shown.some(a => a.is_key);
 
@@ -202,14 +242,14 @@ export default function Accounts() {
           <option value="">All Types</option>
           {ACCOUNT_TYPES.map(t => <option key={t} value={t} className="capitalize">{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
         </select>
-        <select className="input w-auto" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-          <option value="">All Statuses</option>
-          {ACCOUNT_STATUSES.map(s => <option key={s} value={s} className="capitalize">{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+        <select className="input w-auto" value={filterSegment} onChange={e => setFilterSegment(e.target.value)}>
+          <option value="">All Segments</option>
+          {segments.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>
 
       {/* Table */}
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-gray-500">Loading...</div>
         ) : shown.length === 0 ? (
@@ -221,14 +261,13 @@ export default function Accounts() {
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
                 {isRep && <th className="w-10 px-2 py-3"></th>}
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Account</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Type</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Status</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Location</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Revenue</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Contacts</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Pipeline</th>
-                <th className="px-4 py-3"></th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Operator</th>
+                <th className="hidden md:table-cell text-left px-4 py-3 font-medium text-gray-600">Segment</th>
+                <th className="hidden md:table-cell text-left px-4 py-3 font-medium text-gray-600">Distributor</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Contact</th>
+                <th className="hidden md:table-cell text-left px-4 py-3 font-medium text-gray-600">Revenue</th>
+                <th className="hidden md:table-cell text-left px-4 py-3 font-medium text-gray-600">Pipeline</th>
+                <th className="hidden md:table-cell px-4 py-3"></th>
               </tr>
             </thead>
             <tbody>
@@ -236,7 +275,7 @@ export default function Accounts() {
                 <Fragment key={a.id}>
                 {hasKeyRows && (i === 0 || i === firstOther) && (
                   <tr className="bg-white border-b border-gray-200">
-                    <td colSpan={9} className="px-4 pt-4 pb-2 font-mono text-[11px] uppercase tracking-wider text-gray-500">
+                    <td colSpan={8} className="px-4 pt-4 pb-2 font-mono text-[11px] uppercase tracking-wider text-gray-500">
                       {a.is_key ? `★ My Key 50 · ${keyCount}` : 'All other operators'}
                     </td>
                   </tr>
@@ -251,18 +290,26 @@ export default function Accounts() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link to={`/accounts/${a.id}`} className="font-medium text-brand-600 hover:underline">{a.name}</Link>
                     </div>
-                    {a.phone && <div className="text-xs text-gray-400">{a.phone}</div>}
+                    <div className="text-xs text-gray-400">{[a.city, a.state].filter(Boolean).join(', ')}</div>
+                    {/* Phones: segment and distributor sit under the name so the contact links stay on screen. */}
+                    <div className="md:hidden mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      {a.segment_label && <span className="badge bg-brand-50 text-brand-700">{a.segment_label}</span>}
+                      {a.distributor_name && <span className="text-gray-600">{a.distributor_name}</span>}
+                    </div>
                     {!isRep && a.key_reps?.length > 0 && (
                       <div className="text-xs text-amber-700 mt-0.5">★ Key 50 for {a.key_reps.join(', ')}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3"><AccountTypeBadge type={a.type} /></td>
-                  <td className="px-4 py-3"><AccountStatusBadge status={a.status} /></td>
-                  <td className="px-4 py-3 text-gray-600">{[a.city, a.state].filter(Boolean).join(', ') || '—'}</td>
-                  <td className="px-4 py-3 text-gray-700">{fmt(a.annual_revenue)}</td>
-                  <td className="px-4 py-3 text-gray-700">{a.contact_count}</td>
-                  <td className="px-4 py-3 text-gray-700">{a.opportunity_count > 0 ? `${a.opportunity_count} (${fmt(a.pipeline_value)})` : '—'}</td>
-                  <td className="px-4 py-3">
+                  <td className="hidden md:table-cell px-4 py-3">
+                    {a.segment_label
+                      ? <span className="badge bg-brand-50 text-brand-700 whitespace-nowrap">{a.segment_label}</span>
+                      : <span className="text-gray-300">—</span>}
+                  </td>
+                  <td className="hidden md:table-cell px-4 py-3 text-gray-700">{a.distributor_name || <span className="text-gray-300">—</span>}</td>
+                  <td className="px-4 py-3"><ReachLinks a={a} /></td>
+                  <td className="hidden md:table-cell px-4 py-3 text-gray-700">{fmt(a.annual_revenue)}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-gray-700">{a.opportunity_count > 0 ? `${a.opportunity_count} (${fmt(a.pipeline_value)})` : '—'}</td>
+                  <td className="hidden md:table-cell px-4 py-3">
                     <div className="flex gap-2 justify-end">
                       <button className="text-gray-400 hover:text-brand-600 text-xs" onClick={() => setEditing(a)}>Edit</button>
                       <button className="text-gray-400 hover:text-red-600 text-xs" onClick={() => handleDelete(a.id)}>Delete</button>
@@ -278,7 +325,7 @@ export default function Accounts() {
 
       {editing && (
         <Modal title={`Edit: ${editing.name}`} onClose={() => setEditing(null)} size="lg">
-          <AccountForm initial={editing} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />
+          <AccountForm initial={editing} distributors={distributors} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />
         </Modal>
       )}
     </div>

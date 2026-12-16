@@ -67,3 +67,13 @@ test('split evenly gives each rep an even share', () => {
   assert.deepStrictEqual(counts.map(c => c.n), [2, 1]);
   assert.strictEqual(seg.initiativeAccounts(db, 1, { userId: 1 }).length, 2);
 });
+
+test('operatorSegment labels an operator from cuisine, type, name or menu', () => {
+  const { operatorSegment } = require('../lib/segmentInitiatives');
+  assert.equal(operatorSegment({ name: 'Rosa', cuisine: 'mexican' }), 'Mexican');
+  assert.equal(operatorSegment({ name: 'Lincoln Elementary', type: 'school' }), 'K-12 schools');
+  assert.equal(operatorSegment({ name: 'Bucktown Slice House' }), 'Pizza');
+  assert.equal(operatorSegment({ name: 'Corner Spot', menu_text: 'tacos, burritos, quesadillas' }), 'Mexican');
+  assert.equal(operatorSegment({ name: 'Corner Spot', cuisine: 'peruvian' }), 'Peruvian');
+  assert.equal(operatorSegment({ name: 'Corner Spot' }), null);
+});
