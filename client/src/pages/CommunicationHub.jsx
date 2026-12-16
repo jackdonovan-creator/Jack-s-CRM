@@ -9,16 +9,41 @@ import EmailDrafts from './EmailDrafts';
 import Campaigns from './Campaigns';
 import Reports from './Reports';
 
-// A rep's one place for email: what came back (Inbox), what is waiting to go
-// out (To send), campaigns to their customers, and reports for clients or
-// for themselves.
+import { FollowUps, TeamFollowUps } from '../components/HubFollowUps';
 
-const TABS = [
-  { key: 'inbox', label: 'Inbox' },
-  { key: 'outbox', label: 'To send' },
-  { key: 'campaigns', label: 'Campaigns' },
-  { key: 'reports', label: 'Reports' },
-];
+// Everyone's one place for email: what came back (Inbox), emails that still
+// need a follow-up, what is waiting to go out, and, by role, campaigns,
+// reports and the team's follow-ups.
+
+const ALL_TABS = {
+  inbox: 'Inbox',
+  followup: 'Follow up',
+  team: 'Team',
+  outbox: 'To send',
+  campaigns: 'Campaigns',
+  reports: 'Reports',
+};
+const TABS_BY_ROLE = {
+  rep: ['inbox', 'followup', 'outbox', 'campaigns', 'reports'],
+  manager: ['inbox', 'followup', 'team', 'outbox', 'campaigns', 'reports'],
+  ceo: ['inbox', 'followup', 'team'],
+  client_manager: ['inbox', 'followup', 'outbox', 'reports'],
+  marketing: ['inbox', 'followup'],
+  business_developer: ['inbox', 'followup'],
+  office_manager: ['inbox', 'followup'],
+  warehouse_manager: ['inbox', 'followup'],
+};
+const INTRO_BY_ROLE = {
+  ceo: 'Responses from clients, emails you sent that still need a follow-up, and who on the team has email waiting.',
+  manager: 'Responses, follow-ups, emails waiting to go out, and which reps have customers waiting on an answer.',
+  client_manager: 'Responses from clients, follow-ups on what you sent, weekly recaps to send and client reports.',
+  marketing: 'Responses to newsletters and campaigns, and follow-ups, including newsletters still missing the rep\'s email.',
+  business_developer: 'Responses from companies we\'re working to sign, and prospects that have gone quiet.',
+  office_manager: 'Responses from clients about samples, and sample orders that haven\'t shipped yet.',
+  warehouse_manager: 'Responses to your emails and anything that still needs a follow-up.',
+};
+// Reports "For me" is a seller's own activity report.
+const SELLS = ['rep', 'manager'];
 
 const INTENT_STYLE = {
   interested: 'bg-brand-100 text-brand-800',
@@ -39,10 +64,16 @@ function when(ts) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+// A response with no answer after a day is overdue.
+const overdue = (ts) => ts && Date.now() - new Date(ts.replace(' ', 'T') + 'Z').getTime() > 24 * 3600 * 1000;
+
 export default function CommunicationHub() {
   const { currentUser } = useUser();
+  const role = currentUser?.role || 'rep';
+  const tabs = (TABS_BY_ROLE[role] || TABS_BY_ROLE.rep).map(key => ({ key, label: ALL_TABS[key] }));
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some(t => t.key === params.get('tab')) ? params.get('tab') : 'inbox';
+  const tab = tabs.some(t => t.key === params.get('tab')) ? params.get('tab') : 'inbox';
+  const openParam = Number(params.get('open')) || null;
   const [summary, setSummary] = useState(null);
 
   const loadSummary = useCallback(() => {
@@ -52,19 +83,21 @@ export default function CommunicationHub() {
 
   const counts = summary ? {
     inbox: summary.responses_new + summary.recaps_to_review,
+    followup: summary.followups_due + summary.waiting_overdue + summary.newsletter_gaps,
     outbox: summary.campaign_drafts + summary.recap_drafts,
     campaigns: summary.campaigns_active,
   } : {};
+  const badge = { inbox: 'bg-red-600 text-white', followup: 'bg-amber-500 text-white' };
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
       <div className="mb-4">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Communication Hub</h1>
-        <p className="text-sm text-gray-500 mt-1">Responses from customers and clients, emails waiting to go out, campaigns and reports.</p>
+        <p className="text-sm text-gray-500 mt-1">{INTRO_BY_ROLE[role] || 'Responses from customers and clients, follow-ups, emails waiting to go out, campaigns and reports.'}</p>
       </div>
 
       <div className="flex gap-1 mb-5 border-b border-gray-200 overflow-x-auto">
-        {TABS.map(t => (
+        {tabs.map(t => (
           <button
             key={t.key}
             onClick={() => setParams(t.key === 'inbox' ? {} : { tab: t.key })}
@@ -74,7 +107,7 @@ export default function CommunicationHub() {
           >
             {t.label}
             {counts[t.key] > 0 && (
-              <span className={`ml-1.5 text-[11px] font-mono rounded-full px-1.5 py-0.5 ${t.key === 'inbox' ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+              <span className={`ml-1.5 text-[11px] font-mono rounded-full px-1.5 py-0.5 ${badge[t.key] || 'bg-gray-100 text-gray-600'}`}>
                 {counts[t.key]}
               </span>
             )}
@@ -82,23 +115,25 @@ export default function CommunicationHub() {
         ))}
       </div>
 
-      {tab === 'inbox' && <Inbox onChange={loadSummary} />}
+      {tab === 'inbox' && <Inbox onChange={loadSummary} initialOpen={openParam} />}
+      {tab === 'followup' && <FollowUps onChange={loadSummary} onOpenResponse={(id) => setParams({ open: String(id) })} />}
+      {tab === 'team' && <TeamFollowUps />}
       {tab === 'outbox' && <EmailDrafts embedded initialTab={summary && summary.campaign_drafts > 0 && !summary.recap_drafts ? 'campaigns' : 'weekly'} />}
       {tab === 'campaigns' && <Campaigns embedded />}
-      {tab === 'reports' && <ReportsTab />}
+      {tab === 'reports' && <ReportsTab canSelf={SELLS.includes(role)} />}
     </div>
   );
 }
 
 // ── Inbox: responses to our emails, plus recaps waiting for review ──────────
 
-function Inbox({ onChange }) {
+function Inbox({ onChange, initialOpen }) {
   const { currentUser } = useUser();
   const isMobile = useIsMobile();
   const [filter, setFilter] = useState('open');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialOpen || null);
   const [recapKey, setRecapKey] = useState(0);
   const recaps = useRecapInbox(recapKey);
   const [recapModal, setRecapModal] = useState(null);
@@ -109,7 +144,7 @@ function Inbox({ onChange }) {
     api.getResponses({ user_id: currentUser.id, ...(filter ? { status: filter } : {}) })
       .then(rows => {
         setItems(rows);
-        if (!isMobile) setOpenId(id => (rows.some(r => r.id === id) ? id : rows[0]?.id ?? null));
+        setOpenId(id => (rows.some(r => r.id === id) ? id : isMobile ? null : rows[0]?.id ?? null));
       })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
@@ -160,7 +195,7 @@ function Inbox({ onChange }) {
           <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="bg-white rounded-xl h-16 animate-pulse border border-gray-100" />)}</div>
         ) : items.length === 0 ? (
           <div className="bg-white rounded-xl p-6 text-center text-sm text-gray-400 border border-gray-200">
-            {filter === 'open' ? 'All caught up. Replies to your campaigns and recaps land here.' : 'Nothing here yet.'}
+            {filter === 'open' ? 'All caught up. Replies to the emails you send land here.' : 'Nothing here yet.'}
           </div>
         ) : (
           <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
@@ -171,7 +206,9 @@ function Inbox({ onChange }) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className={`text-sm truncate ${r.status === 'new' ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>{r.from_name}</p>
-                    <span className="text-xs text-gray-400 flex-shrink-0">{when(r.received_at)}</span>
+                    <span className={`text-xs flex-shrink-0 ${r.status === 'new' && overdue(r.received_at) ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
+                      {r.status === 'new' && overdue(r.received_at) ? `waiting ${when(r.received_at).replace(' ago', '')}` : when(r.received_at)}
+                    </span>
                   </div>
                   <p className="text-xs text-gray-500 truncate">
                     {r.account_name || r.manufacturer_name || r.from_email}
@@ -252,6 +289,7 @@ function ResponseDetail({ reply, onBack, onUpdated }) {
         <p className="text-sm text-gray-800 mt-3 font-medium">{reply.subject}</p>
         <div className="flex flex-wrap gap-1.5 mt-2 text-xs">
           {reply.account_id && <Link to={`/accounts/${reply.account_id}`} className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200">🍽️ {reply.account_name}</Link>}
+          {reply.prospect_id && <Link to="/business-development" className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200">🤝 New client prospect</Link>}
           {reply.manufacturer_id && <Link to="/manufacturers" className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200">🏭 {reply.manufacturer_name}</Link>}
           {reply.campaign_name && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Campaign: {reply.campaign_name}</span>}
           {reply.email_draft_id && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Reply to weekly recap</span>}
@@ -311,8 +349,9 @@ function ResponseDetail({ reply, onBack, onUpdated }) {
 
 // ── Reports: for a client (manufacturer) or for myself ──────────────────────
 
-function ReportsTab() {
+function ReportsTab({ canSelf = true }) {
   const [who, setWho] = useState('client');
+  if (!canSelf) return <Reports embedded />;
   return (
     <div>
       <div className="flex gap-1 mb-5 bg-gray-100 p-1 rounded-lg w-fit text-sm">

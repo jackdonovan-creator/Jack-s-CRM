@@ -138,6 +138,13 @@ export const api = {
   sendResponseReply: (id, data) => request(`/comms/replies/${id}/send`, { method: 'POST', body: data }),
   getCampaignResponses: () => request('/comms/campaign-responses'),
   getMyReport: (userId, period) => request(`/comms/my-report?${new URLSearchParams({ user_id: userId, period })}`),
+  getFollowUps: (userId) => request(`/comms/followups?user_id=${userId}`),
+  draftFollowUp: (key, userId) => request('/comms/followups/draft', { method: 'POST', body: { key, user_id: userId } }),
+  sendFollowUp: (data) => request('/comms/followups/send', { method: 'POST', body: data }),
+  markFollowUp: (data) => request('/comms/followups/mark', { method: 'POST', body: data }),
+  getTeamFollowUps: (userId) => request(`/comms/team?user_id=${userId}`),
+  searchRecipients: (q) => request(`/comms/recipients?${new URLSearchParams({ q })}`),
+  composeEmail: (data) => request('/comms/compose', { method: 'POST', body: data }),
   emailMyReport: (userId, period) => request('/comms/my-report/email', { method: 'POST', body: { user_id: userId, period } }),
 
   // Trade Shows

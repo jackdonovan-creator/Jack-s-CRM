@@ -67,4 +67,89 @@ function seedComms(db) {
   console.log(`[seed] ${n} demo email responses for the Communication Hub`);
 }
 
-module.exports = { seedComms };
+// Demo follow-ups so every role's hub has something on a fresh database:
+// replies the reps answered with no word back, emails written from the hub by
+// the client manager, CEO, office manager and marketing, and a few responses
+// for the roles that had none. Runs once.
+function seedFollowUps(db) {
+  const exists = (t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+  if (!exists('hub_emails') || db.prepare('SELECT COUNT(*) AS n FROM hub_emails').get().n > 0) return;
+  const user = (role) => db.prepare('SELECT id, name FROM users WHERE role = ? ORDER BY id LIMIT 1').get(role);
+  // Clients that haven't written in, so the emails below are still waiting on an answer.
+  const mfrs = db.prepare(`SELECT id, name, contact_name, contact_email FROM manufacturers WHERE contact_email LIKE '%@%'
+    AND lower(contact_email) NOT IN (SELECT lower(from_email) FROM email_replies) ORDER BY id`).all();
+  const hub = db.prepare(`INSERT INTO hub_emails (user_id, to_email, to_name, subject, body, account_id, contact_id, manufacturer_id, prospect_id, simulated, sent_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now', ?))`);
+  const reply = db.prepare(`INSERT INTO email_replies (user_id, from_email, from_name, subject, body, kind, account_id, contact_id, manufacturer_id,
+    intent, summary, suggested_action, status, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', datetime('now', ?))`);
+  const first = (n) => String(n || '').split(' ')[0] || 'there';
+  let n = 0;
+
+  // Reps: one answered response each (first four reps) that has gone quiet.
+  const answered = db.prepare(`SELECT r.id, r.user_id, r.from_name, r.subject, u.name AS rep FROM email_replies r JOIN users u ON u.id = r.user_id
+    WHERE u.role = 'rep' AND r.intent IN ('interested','question','sample_request') AND r.status = 'new' GROUP BY r.user_id ORDER BY r.user_id LIMIT 4`).all();
+  for (const [i, r] of answered.entries()) {
+    db.prepare(`UPDATE email_replies SET status = 'handled', received_at = datetime('now', ?), replied_at = datetime('now', ?), reply_simulated = 1,
+      reply_subject = ?, reply_body = ? WHERE id = ?`)
+      .run(`-${6 + i} days`, `-${4 + i} days`, /^re:/i.test(r.subject) ? r.subject : `Re: ${r.subject}`,
+        `Hi ${first(r.from_name)},\n\nThanks for getting back to me. I can stop by Tuesday or Thursday afternoon with samples and pricing. Which works better?\n\nThanks,\n${r.rep}`, r.id);
+    n++;
+  }
+
+  const cm = user('client_manager');
+  if (cm && mfrs.length > 2) {
+    const [a, b] = [mfrs[0], mfrs[2]];
+    hub.run(cm.id, a.contact_email.toLowerCase(), a.contact_name, `Q1 plan for Mexican kitchens`,
+      `Hi ${first(a.contact_name)},\n\nAttached is our Q1 plan for Mexican restaurants: 54 operators, a January newsletter and a rep follow-up to each one. Can we get 15 minutes next week to agree on the featured products?\n\nThanks,\n${cm.name}`,
+      null, null, a.id, null, '-5 days');
+    hub.run(cm.id, b.contact_email.toLowerCase(), b.contact_name, `December numbers and January focus`,
+      `Hi ${first(b.contact_name)},\n\nQuick recap of December so far and what we plan to push in January. Anything you want us to add?\n\nThanks,\n${cm.name}`,
+      null, null, b.id, null, '-1 days');
+    reply.run(cm.id, mfrs[1].contact_email.toLowerCase(), mfrs[1].contact_name, 'Re: Q4 activity report',
+      `Hi ${first(cm.name)},\n\nThanks for the report. Can you break out the pizza operators separately? Our regional VP wants to see that segment on its own.\n\n${first(mfrs[1].contact_name)}`,
+      'manufacturer', null, null, mfrs[1].id, 'question', 'Wants the pizza operators broken out separately for their regional VP.',
+      'Send a pizza-only view of the activity report.', '-30 hours');
+    n += 3;
+  }
+
+  const ceo = user('ceo');
+  if (ceo && mfrs.length) {
+    hub.run(ceo.id, mfrs[0].contact_email.toLowerCase(), mfrs[0].contact_name, '2027 partnership review',
+      `Hi ${first(mfrs[0].contact_name)},\n\nAs we close out the year I'd like to set up our annual partnership review in January. Do you have an hour the week of the 12th?\n\nBest,\n${ceo.name}`,
+      null, null, mfrs[0].id, null, '-6 days');
+    n++;
+  }
+
+  const om = user('office_manager');
+  if (om && mfrs.length > 3) {
+    const m = mfrs[3];
+    hub.run(om.id, m.contact_email.toLowerCase(), m.contact_name, 'Short shipment on our last sample order',
+      `Hi ${first(m.contact_name)},\n\nOur last sample shipment arrived two cases short. Could you send the rest, or let me know if it's back-ordered?\n\nThanks,\n${om.name}`,
+      null, null, m.id, null, '-4 days');
+    n++;
+  }
+
+  const mkt = user('marketing');
+  const contact = db.prepare(`SELECT co.*, a.name AS account_name FROM contacts co JOIN accounts a ON a.id = co.account_id WHERE co.email LIKE '%@%' ORDER BY co.id DESC LIMIT 1`).get();
+  if (mkt && contact) {
+    reply.run(mkt.id, contact.email.toLowerCase(), `${contact.first_name} ${contact.last_name}`, 'Re: The pizza issue',
+      `Hi,\n\nLoved the recipe in this month's newsletter. Where can I get the sauce you featured? Is it available through Sysco?\n\n${contact.first_name}`,
+      'customer', contact.account_id, contact.id, null, 'question', 'Liked the newsletter recipe; asks if the featured sauce is available through Sysco.',
+      'Answer, and let their rep know they asked.', '-28 hours');
+    n++;
+  }
+
+  const bd = user('business_developer');
+  const prospect = exists('bd_prospects') && db.prepare("SELECT * FROM bd_prospects WHERE stage = 'proposal' AND contact_email LIKE '%@%' ORDER BY id LIMIT 1").get();
+  if (bd && prospect) {
+    const id = reply.run(bd.id, prospect.contact_email.toLowerCase(), prospect.contact_name, `Re: ${prospect.company} and our Chicago team`,
+      `Hi ${first(bd.name)},\n\nThanks for the proposal. Our team is reviewing it this week. One question: what commission would apply to existing distributor accounts we already have in Chicago?\n\n${first(prospect.contact_name)}`,
+      'other', null, null, null, 'question', 'Reviewing the proposal; asks what commission applies to their existing Chicago distributor accounts.',
+      'Answer the commission question and suggest a call to walk through it.', '-26 hours').lastInsertRowid;
+    try { db.prepare('UPDATE email_replies SET prospect_id = ? WHERE id = ?').run(prospect.id, id); } catch (_) {}
+    n++;
+  }
+  console.log(`[seed] ${n} demo follow-ups and responses for every role's hub`);
+}
+
+module.exports = { seedComms, seedFollowUps };
