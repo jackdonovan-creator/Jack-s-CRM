@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import Modal from '../components/Modal';
+import { localISO } from '../lib/dates';
 
 // Client newsletters: one per top client and segment (Kraft Heinz for Mexican
 // kitchens...). Contacts are read live from the contact list, and each issue's
@@ -46,7 +47,7 @@ function SeriesCard({ s, active, onOpen }) {
 function NewNewsletterModal({ meta, userId, onClose, onCreated }) {
   const [clientId, setClientId] = useState(meta.clients[0]?.id || '');
   const [segment, setSegment] = useState('mexican');
-  const [sendDate, setSendDate] = useState(() => new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
+  const [sendDate, setSendDate] = useState(() => localISO(new Date(Date.now() + 7 * 864e5)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const seg = meta.segments.find(s => s.key === segment);

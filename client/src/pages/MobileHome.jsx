@@ -5,6 +5,7 @@ import { useUser } from '../context/UserContext';
 import DayRecapModal from '../components/DayRecapModal';
 import RecapInbox, { useRecapInbox } from '../components/RecapInbox';
 import TodayPanel, { useToday } from '../components/TodayPanel';
+import { parseLocalDate } from '../lib/dates';
 
 const LOG_ACTIONS = [
   {
@@ -56,7 +57,7 @@ const TYPE_ICON = {
 
 function formatDate(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr);
+  const d = parseLocalDate(dateStr);
   const today = new Date();
   const diff = Math.floor((today - d) / 86400000);
   if (diff === 0) return 'Today';

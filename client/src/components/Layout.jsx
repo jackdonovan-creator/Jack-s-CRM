@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, Link, Navigate, useLocation } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import GlobalSearch from './GlobalSearch';
@@ -240,6 +240,44 @@ const MOBILE_TABS_BY_ROLE = {
   ],
 };
 
+// ── Which pages each role may open ───────────────────────────────────────────
+// A role can open the pages in its own menu and phone tabs, the detail pages
+// those lead to, and a few pages reached from buttons rather than the menu.
+// Anything else (an old bookmark, a typed address) goes to the role's home.
+const SELLER_EXTRAS = ['/sales-logs/new', '/recaps', '/activities', '/leads', '/calendar', '/scoreboard'];
+const EXTRA_PAGES_BY_ROLE = {
+  rep:     [...SELLER_EXTRAS, '/reports'],   // the scoreboard's Client Reports button
+  manager: SELLER_EXTRAS,
+  // The executive dashboard links to the team dashboard and client initiatives;
+  // search can open a deal.
+  ceo: ['/team', '/operator-targets', '/opportunities/'],
+  client_manager: ['/opportunities/'],
+  marketing: ['/opportunities/', '/distributors'],
+  warehouse_manager: ['/products'],
+};
+
+const pathOf = (to) => to.split('?')[0];
+
+function allowedPages(role) {
+  const navPaths = (NAV_BY_ROLE[role] || NAV_BY_ROLE.rep).flatMap(g => g.items.map(i => pathOf(i.to)));
+  const tabPaths = (MOBILE_TABS_BY_ROLE[role] || SELLER_TABS).map(t => pathOf(t.to));
+  const pages = new Set([...navPaths, ...tabPaths, ...(EXTRA_PAGES_BY_ROLE[role] || [])]);
+  // Initiatives, Targets and the scoreboard link into a client's initiatives; Pipeline into distributor initiatives.
+  if (pages.has('/initiatives') || pages.has('/targets') || pages.has('/scoreboard')) pages.add('/operator-targets');
+  if (pages.has('/opportunities')) pages.add('/distributor-initiatives');
+  return pages;
+}
+
+export function canOpen(role, pathname) {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (!role || path === '/') return true;
+  const pages = allowedPages(role);
+  if (pages.has(path)) return true;
+  // Detail pages: /accounts/12 is open to anyone who has /accounts, and so on.
+  const detail = path.match(/^(\/.+)\/\d+$/);
+  return Boolean(detail) && (pages.has(detail[1]) || pages.has(detail[1] + '/'));
+}
+
 export default function Layout() {
   const { currentUser, users, switchUser } = useUser();
   const location = useLocation();
@@ -338,7 +376,7 @@ export default function Layout() {
 
         {/* Page content */}
         <main className="flex-1 overflow-auto">
-          <Outlet />
+          {canOpen(role, location.pathname) ? <Outlet /> : <Navigate to="/" replace />}
         </main>
 
         {/* Mobile bottom tab bar */}
@@ -563,7 +601,7 @@ export default function Layout() {
         </header>
 
         <div className="flex-1">
-          <Outlet />
+          {canOpen(role, location.pathname) ? <Outlet /> : <Navigate to="/" replace />}
         </div>
       </main>
 

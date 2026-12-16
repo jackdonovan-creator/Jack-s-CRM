@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
+import { localToday } from '../lib/dates';
 
 const PERIODS = [
   { value: '', label: 'All Time' },
@@ -71,7 +72,7 @@ export default function Reports({ embedded = false }) {
       const a = document.createElement('a');
       const mfrName = manufacturers.find(m => String(m.id) === selectedMfr)?.name || 'Report';
       a.href = url;
-      a.download = `${mfrName.replace(/[^a-z0-9]/gi, '_')}_Client_Report_${new Date().toISOString().slice(0, 10)}.pptx`;
+      a.download = `${mfrName.replace(/[^a-z0-9]/gi, '_')}_Client_Report_${localToday()}.pptx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {

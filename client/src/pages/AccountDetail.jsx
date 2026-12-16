@@ -6,6 +6,7 @@ import Modal from '../components/Modal';
 import CalendarView from '../components/CalendarView';
 import KeyStar, { KeyBadge } from '../components/KeyStar';
 import { useUser } from '../context/UserContext';
+import { localToday } from '../lib/dates';
 
 const fmt = (n) => n != null ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n) : '—';
 
@@ -63,7 +64,7 @@ function ContactForm({ initial = {}, accountId, onSubmit, onCancel }) {
 function ActivityForm({ initial = {}, accountId, contacts = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
     type: 'call', subject: '', description: '', outcome: '',
-    activity_date: new Date().toISOString().slice(0, 10),
+    activity_date: localToday(),
     contact_id: '', duration_minutes: '',
     ...initial, account_id: accountId,
   });
@@ -240,7 +241,7 @@ export default function AccountDetail() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${account.name.replace(/[^a-z0-9]/gi, '_')}_Report_${new Date().toISOString().slice(0, 10)}.pptx`;
+      a.download = `${account.name.replace(/[^a-z0-9]/gi, '_')}_Report_${localToday()}.pptx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -400,7 +401,7 @@ export default function AccountDetail() {
       {activeTab === 'opportunities' && (
         <div>
           <div className="flex justify-end mb-4">
-            <Link to={`/opportunities/new?account_id=${id}`} className="btn-primary">+ New Opportunity</Link>
+            <Link to={`/opportunities?account_id=${id}`} className="btn-primary">+ New Opportunity</Link>
           </div>
           <div className="card overflow-hidden">
             {account.opportunities?.length === 0 ? (

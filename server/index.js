@@ -62,6 +62,9 @@ app.use('/api/search', require('./routes/search'));
 app.use('/api/comms', require('./routes/comms'));
 app.use('/api/newsletters', require('./routes/newsletters'));
 
+// A mistyped API path should fail loudly, not get the app's HTML page back.
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));
 // Pictures and GIFs used in client newsletters (linked from sent emails, so keep the path stable).

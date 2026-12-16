@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { StageBadge, ActivityTypeBadge } from '../components/StatusBadge';
+import { useUser } from '../context/UserContext';
+import { canOpen } from '../components/Layout';
 
 const STAGES = ['planning', 'in_process', 'won', 'lost'];
 const STAGE_LABELS = {
@@ -12,6 +14,9 @@ const fmt = (n) => n != null ? Number(n).toLocaleString() + ' cases/yr' : '—';
 
 export default function OpportunityDetail() {
   const { id } = useParams();
+  const { currentUser } = useUser();
+  // Roles without the Pipeline page (the CEO) go back to the operator instead.
+  const hasPipeline = canOpen(currentUser?.role, '/opportunities');
   const navigate = useNavigate();
   const [opp, setOpp] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -21,7 +26,7 @@ export default function OpportunityDetail() {
       const data = await api.getOpportunity(id);
       setOpp(data);
     } catch {
-      navigate('/opportunities');
+      navigate(hasPipeline ? '/opportunities' : '/');
     } finally {
       setLoading(false);
     }
@@ -46,7 +51,9 @@ export default function OpportunityDetail() {
   return (
     <div className="p-6">
       <div className="text-sm text-gray-500 mb-4">
-        <Link to="/opportunities" className="hover:text-brand-600">Pipeline</Link>
+        {hasPipeline
+          ? <Link to="/opportunities" className="hover:text-brand-600">Pipeline</Link>
+          : <Link to={`/accounts/${opp.account_id}`} className="hover:text-brand-600">{opp.account_name || 'Operator'}</Link>}
         <span className="mx-2">/</span>
         <span className="text-gray-900 font-medium">{opp.title}</span>
       </div>
