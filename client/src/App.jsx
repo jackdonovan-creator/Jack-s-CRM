@@ -35,6 +35,7 @@ import SamplePullList from './pages/SamplePullList';
 import WarehouseCheck from './pages/WarehouseCheck';
 import Leads from './pages/Leads';
 import BusinessDevelopment from './pages/BusinessDevelopment';
+import CommunicationHub from './pages/CommunicationHub';
 import { UserProvider, useUser } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="campaigns" element={<Campaigns />} />
           <Route path="trade-shows" element={<TradeShows />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="hub" element={<CommunicationHub />} />
           <Route path="scoreboard" element={<Dashboard />} />
           <Route path="team" element={<ManagerDashboard />} />
           <Route path="targets" element={<Targets />} />
