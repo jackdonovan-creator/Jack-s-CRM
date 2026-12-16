@@ -173,11 +173,14 @@ function CampaignForm({ manufacturers, onSubmit, onCancel }) {
 }
 
 // ── Main Page ──────────────────────────────────────────────────────────────
-export default function Campaigns() {
+// `embedded`: shown inside the Communication Hub (no page title, response rates on each card).
+export default function Campaigns({ embedded = false }) {
   const { currentUser, users } = useUser();
   const isManager = currentUser?.role === 'manager';
 
   const [campaigns, setCampaigns] = useState([]);
+  const [responses, setResponses] = useState({});
+  useEffect(() => { if (embedded) api.getCampaignResponses().then(setResponses).catch(() => {}); }, [embedded]);
   const [manufacturers, setManufacturers] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -252,12 +255,16 @@ export default function Campaigns() {
   }
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className={embedded ? '' : 'p-6'}>
+      <div className={`flex items-center justify-between ${embedded ? 'mb-4' : 'mb-6'}`}>
+        {embedded ? (
+          <p className="text-sm text-gray-500">Create a campaign, have Claude write each customer's email, then review and send them from <span className="font-medium text-gray-700">To send</span>.</p>
+        ) : (
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Campaigns</h1>
           <p className="text-sm text-gray-500 mt-1">AI-generated personalized email campaigns</p>
         </div>
+        )}
         <button className="btn-primary" onClick={() => setShowCreateForm(true)}>+ New Campaign</button>
       </div>
 
@@ -350,6 +357,16 @@ export default function Campaigns() {
                         )}
 
                         {/* Row 3: email stats */}
+                        {embedded && responses[c.id] && (responses[c.id].sent > 0 || responses[c.id].responses > 0) && (
+                          <div className="flex gap-2 mt-1.5 text-xs">
+                            <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{responses[c.id].sent} sent</span>
+                            {responses[c.id].opened > 0 && <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{responses[c.id].opened} opened</span>}
+                            <span className={`px-2 py-0.5 rounded-full ${responses[c.id].responses ? 'bg-brand-100 text-brand-800 font-medium' : 'bg-gray-100 text-gray-400'}`}>
+                              {responses[c.id].responses} response{responses[c.id].responses === 1 ? '' : 's'}
+                              {responses[c.id].positive > 0 && ` · ${responses[c.id].positive} interested`}
+                            </span>
+                          </div>
+                        )}
                         {stats && (
                           <div className="flex gap-2 mt-1.5 text-xs">
                             <span className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{stats.total} generated</span>

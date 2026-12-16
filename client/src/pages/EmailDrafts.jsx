@@ -243,10 +243,11 @@ function scheduleText(schedule) {
   return `Claude drafts them every ${WEEKDAYS[schedule.scheduleDay]} at ${time} ${zone}.`;
 }
 
-export default function EmailDrafts() {
+// `embedded`: shown on the Communication Hub's "To send" tab. `initialTab`: 'weekly' or 'campaigns'.
+export default function EmailDrafts({ embedded = false, initialTab = 'weekly' }) {
   const { currentUser, users } = useUser();
   const isManager = currentUser?.role === 'manager';
-  const [tab, setTab] = useState('weekly'); // 'weekly' | 'campaigns'
+  const [tab, setTab] = useState(initialTab); // 'weekly' | 'campaigns'
 
   const [manufacturers, setManufacturers] = useState([]);
   const [drafts, setDrafts] = useState([]);
@@ -427,9 +428,11 @@ export default function EmailDrafts() {
   });
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className={embedded ? 'max-w-4xl' : 'p-6 max-w-4xl mx-auto'}>
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Email Drafts</h1>
+        {embedded
+          ? <p className="text-sm text-gray-500">Nothing goes out until you press Send.</p>
+          : <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Email Drafts</h1>}
         {tab === 'weekly' && (
           <button onClick={() => setShowForm(s => !s)} className="btn-primary">
             {showForm ? 'Cancel' : '+ Generate Draft'}

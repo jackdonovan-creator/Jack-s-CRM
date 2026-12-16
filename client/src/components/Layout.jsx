@@ -40,6 +40,8 @@ const REPORTING = {
     { to: '/email-drafts', label: 'Email Drafts' },
   ],
 };
+// Reps get one page for every email in and out: responses, drafts, campaigns, reports.
+const COMMUNICATION = { label: 'Communication', items: [{ to: '/hub', label: 'Communication Hub' }] };
 const SAMPLE_ROOM   = { to: '/samples', label: 'Sample Room', end: true };
 const SAMPLE_ORDERS = { to: '/samples/orders', label: 'Sample Orders' };
 const SAMPLE_SUMMARY = { to: '/samples/summary', label: 'Samples Summary' };
@@ -54,8 +56,8 @@ const NAV_BY_ROLE = {
       { to: '/scoreboard', label: 'Scoreboard' },
     ] },
     INFO_SALES,
+    COMMUNICATION,
     { label: 'Samples', items: [SAMPLE_ROOM, SAMPLE_ORDERS] },
-    REPORTING,
   ],
   manager: [
     { label: 'Overview', items: [
@@ -176,6 +178,7 @@ const ICONS = {
   samples: strokeIcon('M12 3v18m-7.8-4.5L19.8 7.5M4.2 7.5l15.6 9'),
   orders: strokeIcon('M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'),
   walkthrough: strokeIcon('M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z'),
+  hub: strokeIcon('M8 10h8M8 14h5M21 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1121 12z'),
   calendar: strokeIcon('M8 7V3m8 4V3M5 11h14M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'),
   manufacturers: strokeIcon('M3 21h18M5 21V10l5 3V10l5 3V6l4 2v13'),
 };
@@ -187,7 +190,7 @@ const SELLER_TABS = [
   { to: '/contacts', icon: 'contacts', label: 'Contacts' },
 ];
 const MOBILE_TABS_BY_ROLE = {
-  rep: SELLER_TABS,
+  rep: [...SELLER_TABS, { to: '/hub', icon: 'hub', label: 'Hub' }],
   manager: SELLER_TABS,
   ceo: [
     { to: '/', end: true, icon: 'dashboard', label: 'Dashboard' },
@@ -252,6 +255,13 @@ export default function Layout() {
     if (!canApproveSamples) { setSamplesPending(0); return; }
     api.getSampleOrders({ status: 'requested' }).then(o => setSamplesPending(o.length)).catch(() => {});
   }, [location.pathname, canApproveSamples]);
+
+  // Responses and recaps waiting in a rep's Communication Hub inbox.
+  const [hubNew, setHubNew] = useState(0);
+  useEffect(() => {
+    if (role !== 'rep' || !currentUser?.id) { setHubNew(0); return; }
+    api.getCommsSummary(currentUser.id).then(s => setHubNew(s.responses_new + s.recaps_to_review)).catch(() => {});
+  }, [location.pathname, role, currentUser?.id]);
 
   if (isMobile) {
     return (
@@ -319,7 +329,12 @@ export default function Layout() {
                 end={end}
                 className={`flex-1 flex flex-col items-center justify-center pt-2 pb-1.5 gap-1 text-[11px] font-semibold transition-colors ${isActive ? 'text-brand-700' : 'text-gray-500'}`}
               >
-                <span className={`flex items-center justify-center w-14 h-8 rounded-full transition-colors ${isActive ? 'bg-brand-100 text-brand-700' : 'text-gray-500'}`}>{ICONS[icon]}</span>
+                <span className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-colors ${isActive ? 'bg-brand-100 text-brand-700' : 'text-gray-500'}`}>
+                  {ICONS[icon]}
+                  {to === '/hub' && hubNew > 0 && (
+                    <span className="absolute top-0 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] leading-4 text-center">{hubNew}</span>
+                  )}
+                </span>
                 {label}
               </NavLink>
             );
@@ -444,6 +459,12 @@ export default function Layout() {
                           <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-amber-400 text-gray-900"
                             title={`${samplesPending} sample request${samplesPending === 1 ? '' : 's'} waiting`}>
                             {samplesPending}
+                          </span>
+                        )}
+                        {to === '/hub' && hubNew > 0 && (
+                          <span className="ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5 bg-red-600 text-white"
+                            title={`${hubNew} waiting in your inbox`}>
+                            {hubNew}
                           </span>
                         )}
                         {to === '/email-drafts' && recapsPending > 0 && (
