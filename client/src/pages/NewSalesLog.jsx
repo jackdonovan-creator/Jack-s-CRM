@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
 import VoiceDictateButton from '../components/VoiceDictateButton';
+import { localToday } from '../lib/dates';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const TYPE_OPTIONS = [
@@ -383,7 +384,7 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
         accounts,
         contacts,
         products,
-        today: new Date().toISOString().slice(0, 10),
+        today: localToday(),
       });
       onFill(result);
     } catch (err) {
@@ -519,7 +520,7 @@ export default function NewSalesLog() {
   const [contactNames, setContactNames] = useState([]);
   const [productNames, setProductNames] = useState([]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
 
   const [form, setForm] = useState({
     user_id: '',

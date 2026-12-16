@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useUser } from '../context/UserContext';
+import { localISO } from '../lib/dates';
 
 // ── Campaign Emails Tab ────────────────────────────────────────────────────
 function CampaignEmailsTab() {
@@ -181,7 +182,7 @@ function CampaignEmailsTab() {
 }
 
 // ── Period helpers ─────────────────────────────────────────────────────────
-function fmt(d) { return d.toISOString().slice(0, 10); }
+const fmt = localISO;
 
 const PERIODS = [
   { value: 'last_week',    label: 'Last Week' },

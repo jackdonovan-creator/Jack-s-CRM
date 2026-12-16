@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { localISO, localToday } from '../lib/dates';
 
 export default function TeamEmailModal({ authorId, divisionId, onClose }) {
   const [synopsis, setSynopsis]   = useState('');
   const [dateFrom, setDateFrom]   = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 6);
-    return d.toISOString().slice(0, 10);
+    return localISO(d);
   });
-  const [dateTo, setDateTo]       = useState(new Date().toISOString().slice(0, 10));
+  const [dateTo, setDateTo]       = useState(localToday());
   const [loading, setLoading]     = useState(false);
   const [draft, setDraft]         = useState(null);   // { subject, body }
   const [editBody, setEditBody]   = useState('');

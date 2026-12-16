@@ -104,6 +104,8 @@ export default function App() {
           <Route path="samples/summary" element={<SampleSummary />} />
           <Route path="samples/pull-list" element={<SamplePullList />} />
           <Route path="samples/walkthrough" element={<WarehouseCheck />} />
+          {/* An old or mistyped link opens the home screen instead of an empty page. */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </UserProvider>

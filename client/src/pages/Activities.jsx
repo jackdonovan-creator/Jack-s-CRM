@@ -5,6 +5,7 @@ import { ActivityTypeBadge } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import EmptyState from '../components/EmptyState';
 import VoiceDictateButton from '../components/VoiceDictateButton';
+import { localToday } from '../lib/dates';
 
 const ACTIVITY_TYPES = ['call', 'visit', 'email', 'demo', 'other'];
 const TYPE_EMOJI = { call: '📞', visit: '🚗', email: '✉️', demo: '🎯', other: '📌' };
@@ -25,7 +26,7 @@ function AiRecapModal({ accounts, contacts, onSaved, onClose }) {
     setError('');
     setParsed(null);
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localToday();
       const result = await api.parseDayRecap({
         recap,
         accounts: accounts.map(a => ({ id: a.id, name: a.name })),
@@ -191,7 +192,7 @@ function AiRecapModal({ accounts, contacts, onSaved, onClose }) {
 function ActivityForm({ initial = {}, accounts = [], contacts = [], opportunities = [], onSubmit, onCancel }) {
   const [form, setForm] = useState({
     type: 'call', subject: '', description: '', outcome: '', duration_minutes: '',
-    activity_date: new Date().toISOString().slice(0, 10),
+    activity_date: localToday(),
     account_id: '', contact_id: '', opportunity_id: '',
     ...initial,
   });

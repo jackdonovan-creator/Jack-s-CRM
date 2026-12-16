@@ -5,6 +5,7 @@ import { useUser } from '../context/UserContext';
 import TeamEmailModal from '../components/TeamEmailModal';
 import { DIVISION_DUMMY_DATA } from '../data/divisionDummyData';
 import { money, STAGE_STYLE } from './BusinessDevelopment';
+import { parseLocalDate } from '../lib/dates';
 
 const YEARS = [2025, 2026, 2027];
 const QUARTERS = [
@@ -328,7 +329,7 @@ export default function CeoDashboard() {
                       {rows.map((r, i) => (
                         <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
                           <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
-                            {new Date(r.activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            {parseLocalDate(r.activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                           </td>
                           <td className="px-3 py-2 capitalize">
                             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${r.type === 'visit' ? 'bg-blue-50 text-blue-700' : r.type === 'demo' ? 'bg-purple-50 text-purple-700' : 'bg-green-50 text-green-700'}`}>
@@ -368,7 +369,7 @@ export default function CeoDashboard() {
                       {rows.map((r, i) => (
                         <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
                           <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
-                            {r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                            {r.expected_close_date ? parseLocalDate(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                           </td>
                           <td className="px-3 py-2 font-medium text-gray-800">{r.account_name || '—'}</td>
                           <td className="px-3 py-2 text-gray-600">{r.rep_name || '—'}</td>
@@ -420,7 +421,7 @@ export default function CeoDashboard() {
                           <td className="px-3 py-2 text-gray-600">{r.contact_name || '—'}</td>
                           <td className="px-3 py-2 text-right font-semibold text-teal-700 tabular-nums">{fmt(r.annual_cases)}</td>
                           <td className="px-3 py-2 text-gray-500 tabular-nums whitespace-nowrap">
-                            {r.expected_close_date ? new Date(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                            {r.expected_close_date ? parseLocalDate(r.expected_close_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                           </td>
                           <td className="px-4 py-2 text-xs text-gray-500">{r.products || '—'}</td>
                         </tr>
@@ -451,7 +452,7 @@ export default function CeoDashboard() {
                       {rows.map((r, i) => (
                         <tr key={r.id} className={`border-b border-gray-50 ${i % 2 === 0 ? '' : 'bg-gray-50/40'}`}>
                           <td className="px-4 py-2 text-gray-500 whitespace-nowrap tabular-nums">
-                            {r.show_date ? new Date(r.show_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                            {r.show_date ? parseLocalDate(r.show_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                           </td>
                           <td className="px-3 py-2 font-medium text-gray-800">{r.name}</td>
                           <td className="px-3 py-2 text-gray-600">{r.location || '—'}</td>
@@ -794,7 +795,7 @@ export default function CeoDashboard() {
                           {mfrDetail.activities.slice(0, 8).map((a, i) => (
                             <tr key={a.id} className={i % 2 === 0 ? 'border-b border-gray-50' : 'bg-gray-50/40 border-b border-gray-50'}>
                               <td className="px-3 py-2 text-gray-500 whitespace-nowrap">
-                                {new Date(a.activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                {parseLocalDate(a.activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                               </td>
                               <td className="px-3 py-2 font-medium text-gray-800">{a.account_name || '—'}</td>
                               <td className="px-3 py-2 text-gray-600 capitalize">{a.type}</td>
