@@ -10,6 +10,7 @@ export default defineConfig({
         target: 'http://localhost:3001',
         changeOrigin: true,
       },
+      '/newsletter-assets': 'http://localhost:3001',
     },
   },
 });

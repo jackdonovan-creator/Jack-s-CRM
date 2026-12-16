@@ -38,6 +38,7 @@ export const api = {
   getNewsletters: () => request('/newsletters'),
   getNewsletter: (id) => request(`/newsletters/${id}`),
   getNewsletterPreview: (id, contactId) => request(`/newsletters/${id}/preview?${new URLSearchParams(contactId ? { contact_id: contactId } : {})}`),
+  previewNewsletterDraft: (id, data) => request(`/newsletters/${id}/preview`, { method: 'POST', body: data }),
   createNewsletter: (data) => request('/newsletters', { method: 'POST', body: data }),
   updateNewsletter: (id, data) => request(`/newsletters/${id}`, { method: 'PUT', body: data }),
   deleteNewsletter: (id, userId) => request(`/newsletters/${id}?user_id=${userId}`, { method: 'DELETE' }),

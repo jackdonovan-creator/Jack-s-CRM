@@ -109,6 +109,79 @@ function EmailCard({ label, tone, from, subject, body, note }) {
   );
 }
 
+// The designed email, in an iframe so its inline styles can't clash with the CRM's.
+function EmailFrame({ html, maxWidth = 680, title = 'Newsletter preview' }) {
+  const [height, setHeight] = useState(900);
+  const fit = (e) => {
+    const doc = e.target.contentDocument;
+    if (doc?.body) setHeight(doc.documentElement.scrollHeight + 4);
+  };
+  return (
+    <iframe title={title} srcDoc={html} onLoad={fit} sandbox="allow-same-origin"
+      className="w-full block mx-auto rounded-xl border border-gray-200 bg-[#EFEAE4]" style={{ maxWidth, height }} />
+  );
+}
+
+// Live preview of the designed newsletter, following unsaved edits.
+function useLivePreview(nl, form, contactId) {
+  const [data, setData] = useState(null);
+  const key = JSON.stringify([form.subject, form.key_message, form.body, form.send_date, form.products.map(p => p.id), contactId, nl.updated_at]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      api.previewNewsletterDraft(nl.id, { contact_id: contactId || undefined, subject: form.subject, key_message: form.key_message, body: form.body,
+        send_date: form.send_date, product_ids: form.products.map(p => p.id) }).then(setData).catch(() => {});
+    }, 350);
+    return () => clearTimeout(t);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return data;
+}
+
+function DesignedPreview({ nl, form }) {
+  const people = nl.audience.filter(p => !p.opted_out);
+  const [contactId, setContactId] = useState('');
+  const [device, setDevice] = useState('desktop');
+  const data = useLivePreview(nl, form, contactId);
+  const p = data?.person;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-gray-600">See it as</span>
+          <select className="input max-w-md" value={contactId || p?.contact_id || ''} onChange={e => setContactId(e.target.value)}>
+            {people.map(x => <option key={x.contact_id} value={x.contact_id}>{x.name} · {x.account_name}{x.rep_name ? ` (rep: ${x.rep_name})` : ''}</option>)}
+          </select>
+        </div>
+        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
+          {[['desktop', 'Desktop'], ['phone', 'Phone']].map(([k, l]) => (
+            <button key={k} onClick={() => setDevice(k)}
+              className={`px-3 py-1.5 text-sm font-semibold rounded-md ${device === k ? 'bg-brand-600 text-white' : 'text-gray-600 hover:text-gray-900'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {data && (
+        <div className="rounded-2xl bg-gray-100 border border-gray-200 p-4">
+          <div className="mx-auto mb-3 text-sm text-gray-600" style={{ maxWidth: device === 'phone' ? 390 : 680 }}>
+            <div><span className="text-gray-400">To</span> {p?.name} &lt;{p?.email}&gt;</div>
+            <div><span className="text-gray-400">Subject</span> <b className="text-gray-900">{data.newsletter.subject}</b></div>
+          </div>
+          <EmailFrame html={data.newsletter.html} maxWidth={device === 'phone' ? 390 : 680} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Phone-width live preview beside the editor on wide screens.
+function LiveSide({ nl, form }) {
+  const data = useLivePreview(nl, form, '');
+  return (
+    <div className="hidden 2xl:block sticky top-4">
+      <div className="font-mono text-[11px] uppercase tracking-wide text-gray-500 mb-2">Live preview · phone</div>
+      {data ? <EmailFrame html={data.newsletter.html} maxWidth={420} /> : <div className="text-sm text-gray-400">Loading…</div>}
+    </div>
+  );
+}
+
 function TwoShotsPreview({ nl }) {
   const people = nl.audience.filter(p => !p.opted_out);
   const [contactId, setContactId] = useState('');
@@ -127,9 +200,14 @@ function TwoShotsPreview({ nl }) {
         </select>
       </div>
       {data && (
-        <div className="grid md:grid-cols-2 gap-3">
-          <EmailCard label="Shot 1 · Newsletter" tone="bg-brand-50 text-brand-800" from={`${nl.manufacturer_name} via our team`}
-            subject={data.newsletter.subject} body={data.newsletter.body} note={nl.status === 'sent' ? `Sent ${shortDate(nl.sent_at)}` : `Goes out ${shortDate(nl.send_date)}`} />
+        <div className="grid md:grid-cols-2 gap-3 items-start">
+          <div className="card overflow-hidden flex flex-col">
+            <div className="px-4 py-2 border-b border-gray-100 flex items-center justify-between bg-brand-50 text-brand-800">
+              <span className="font-mono text-[11px] uppercase tracking-wide">Shot 1 · Newsletter</span>
+              <span className="text-[11px]">{nl.status === 'sent' ? `Sent ${shortDate(nl.sent_at)}` : `Goes out ${shortDate(nl.send_date)}`}</span>
+            </div>
+            <div className="p-2 bg-gray-50 flex-1"><EmailFrame html={data.newsletter.html} /></div>
+          </div>
           {data.rep_email ? (
             <EmailCard label="Shot 2 · From their rep" tone="bg-gray-50 text-gray-700" from={data.rep_email.rep_name}
               subject={data.rep_email.subject} body={data.rep_email.body}
@@ -222,7 +300,7 @@ function AudienceTable({ nl, canEdit, userId, onChanged }) {
 
 function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
   const [form, setForm] = useState(nl);
-  const [tab, setTab] = useState('write');
+  const [tab, setTab] = useState('preview');
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [confirmSend, setConfirmSend] = useState(false);
@@ -230,7 +308,7 @@ function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
   const draft = nl.status !== 'sent';
   const editable = draft && canEdit;
   useEffect(() => { setForm(nl); }, [nl]);
-  useEffect(() => { setMsg(''); setTab('write'); }, [nl.id]);
+  useEffect(() => { setMsg(''); setTab('preview'); }, [nl.id]);
   useEffect(() => {
     if (editable) api.getProducts({ manufacturer_id: nl.manufacturer_id }).then(setClientProducts).catch(() => {});
   }, [nl.manufacturer_id, editable]);
@@ -321,13 +399,14 @@ function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
       {msg && <div className="text-sm rounded-lg border border-brand-200 bg-brand-50 text-brand-900 px-3 py-2">{msg}</div>}
 
       <div className="flex gap-1 border-b border-gray-200">
-        {[['write', 'Write'], ['preview', 'Both shots preview'], ['audience', `Audience (${nl.audience.length})`]].map(([k, l]) => (
+        {[['preview', 'Preview'], ['write', editable ? 'Write' : 'Text'], ['shots', 'Both shots'], ['audience', `Audience (${nl.audience.length})`]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm font-semibold border-b-2 -mb-px ${tab === k ? 'border-brand-600 text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>{l}</button>
         ))}
       </div>
 
       {tab === 'write' && (
+        <div className="grid 2xl:grid-cols-[1fr_420px] gap-4 items-start">
         <div className="card p-4 space-y-4">
           <label className="block">
             <span className="label">Subject</span>
@@ -361,7 +440,8 @@ function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
           <label className="block">
             <span className="label">Newsletter</span>
             <textarea className="input font-sans leading-relaxed" rows={18} value={form.body} onChange={set('body')} disabled={!editable} />
-            <span className="text-xs text-gray-500">{'{{first_name}}'} becomes the contact's first name and {'{{rep_name}}'} the operator's rep.</span>
+            <span className="text-xs text-gray-500 block">{'{{first_name}}'} becomes the contact's first name and {'{{rep_name}}'} the operator's rep.</span>
+            <span className="text-xs text-gray-500 block mt-1">A line in CAPITALS starts a designed block: <b>BY THE NUMBERS</b> (lines like “5 min | to blend a batch”), <b>THIS MONTH: …</b>, <b>RECIPE: …</b> (“•” ingredients, “1.” steps), <b>MENU IDEA: …</b>, <b>FEATURED PRODUCTS</b> and <b>WANT TO TRY IT?</b></span>
           </label>
           {editable && (
             <div className="flex justify-between">
@@ -370,8 +450,11 @@ function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
             </div>
           )}
         </div>
+        <LiveSide nl={nl} form={form} />
+        </div>
       )}
-      {tab === 'preview' && <TwoShotsPreview nl={nl} />}
+      {tab === 'preview' && <DesignedPreview nl={nl} form={form} />}
+      {tab === 'shots' && <TwoShotsPreview nl={nl} />}
       {tab === 'audience' && <AudienceTable nl={nl} canEdit={canEdit} userId={userId} onChanged={onReload} />}
 
       {confirmSend && (

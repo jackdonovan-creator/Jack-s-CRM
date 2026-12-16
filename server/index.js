@@ -64,6 +64,8 @@ app.use('/api/newsletters', require('./routes/newsletters'));
 
 // Serve avatar images
 app.use('/avatars', express.static(path.join(__dirname, 'public', 'avatars')));
+// Pictures and GIFs used in client newsletters (linked from sent emails, so keep the path stable).
+app.use('/newsletter-assets', express.static(path.join(__dirname, 'public', 'newsletter'), { maxAge: '30d' }));
 
 // Serve static frontend in production
 if (process.env.NODE_ENV === 'production') {

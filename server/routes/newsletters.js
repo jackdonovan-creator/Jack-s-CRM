@@ -54,6 +54,13 @@ router.get('/:id/preview', (req, res) => {
   res.json(p);
 });
 
+// POST /api/newsletters/:id/preview { contact_id, subject, key_message, body, product_ids } — preview with unsaved edits.
+router.post('/:id/preview', (req, res) => {
+  const p = nl.preview(db, req.params.id, req.body.contact_id, req.body);
+  if (!p) return res.status(404).json({ error: 'Newsletter not found' });
+  res.json(p);
+});
+
 // POST /api/newsletters { user_id, manufacturer_id, segment, send_date } — Claude drafts a new issue.
 router.post('/', async (req, res) => {
   const user = editor(req, res); if (!user) return;
