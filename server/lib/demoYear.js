@@ -794,6 +794,11 @@ function seedDemoYear(db, { asOf } = {}) {
           insCMT.run(clientManager.id, m.id, division.id, YEAR, q, callGoal.get(m.id, YEAR, q).n, target,
             q === 4 ? 'Holiday quarter: push banquet and catering volume.' : null);
         }
+        // Next year's Q1 is being planned now: targets set, initiatives not yet.
+        const q1 = db.prepare('SELECT target_calls, target_cases FROM client_manager_targets WHERE manufacturer_id = ? AND division_id = ? AND year = ? AND quarter = 1')
+          .get(m.id, division.id, YEAR);
+        if (q1) insCMT.run(clientManager.id, m.id, division.id, YEAR + 1, 1, q1.target_calls,
+          Math.round(q1.target_cases * 1.08 / 10) * 10, null);
       }
     }
 
