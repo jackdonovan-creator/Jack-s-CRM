@@ -610,4 +610,43 @@ router.post('/walkthroughs/:id/draft-reorders', (req, res) => {
   res.json({ orders: ids.map(getOrder), skipped_already_on_order: shortfalls(counted, onOrder).filter(s => s.reorder_qty === 0).length });
 });
 
+// ── Weekly pull list: samples for the week's calls, bagged by rep and day ───
+
+const samplePull = require('../lib/samplePull');
+const { localParts } = require('../lib/manufacturerRecap');
+const PULL_ROLES = ['office_manager', 'warehouse_manager', 'manager', 'ceo'];
+const isMonday = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && new Date(s + 'T12:00:00Z').getUTCDay() === 1;
+
+function pullWeek(req) {
+  const asked = req.query.week || req.body?.week;
+  if (isMonday(asked)) return asked;
+  return samplePull.currentWeekOf(localParts(new Date(), samplePull.config().timeZone).date);
+}
+
+router.get('/pull-list', (req, res) => {
+  res.json(samplePull.getPullList(db, pullWeek(req)));
+});
+
+router.post('/pull-list/mark', (req, res) => {
+  const user = requireRole(req, res, PULL_ROLES, 'check off pulled samples');
+  if (!user) return;
+  const ids = (Array.isArray(req.body.line_ids) ? req.body.line_ids : []).map(Number).filter(Number.isInteger);
+  if (!ids.length) return res.status(400).json({ error: 'line_ids is required' });
+  const week = pullWeek(req);
+  samplePull.setPulled(db, week, ids, req.body.pulled !== false, user.id);
+  res.json(samplePull.getPullList(db, week));
+});
+
+router.post('/pull-list/send', async (req, res) => {
+  const user = requireRole(req, res, PULL_ROLES, 'send the pull list');
+  if (!user) return;
+  const week = pullWeek(req);
+  try {
+    const result = await samplePull.sendPullList(db, week, { sentBy: user.name });
+    res.json({ ...result, list: samplePull.getPullList(db, week) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

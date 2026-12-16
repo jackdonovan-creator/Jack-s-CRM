@@ -31,6 +31,7 @@ import Recaps from './pages/Recaps';
 import SampleRoom from './pages/SampleRoom';
 import SampleOrders from './pages/SampleOrders';
 import SampleSummary from './pages/SampleSummary';
+import SamplePullList from './pages/SamplePullList';
 import WarehouseCheck from './pages/WarehouseCheck';
 import Leads from './pages/Leads';
 import BusinessDevelopment from './pages/BusinessDevelopment';
@@ -96,6 +97,7 @@ export default function App() {
           <Route path="samples" element={<SampleRoom />} />
           <Route path="samples/orders" element={<SampleOrders />} />
           <Route path="samples/summary" element={<SampleSummary />} />
+          <Route path="samples/pull-list" element={<SamplePullList />} />
           <Route path="samples/walkthrough" element={<WarehouseCheck />} />
         </Route>
       </Routes>
