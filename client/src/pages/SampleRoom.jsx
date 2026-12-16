@@ -218,9 +218,9 @@ export default function SampleRoom() {
           {canApprove && t?.requested_orders > 0 && (
             <Link to="/samples/orders" className="btn-primary justify-center">Review {t.requested_orders} sample request{t.requested_orders === 1 ? '' : 's'}</Link>
           )}
-          <Link to="/samples/walkthrough" className={`btn justify-center ${walkedThisWeek ? 'btn-neutral' : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'}`}>
+          {currentUser?.role !== 'rep' && <Link to="/samples/walkthrough" className={`btn justify-center ${walkedThisWeek ? 'btn-neutral' : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'}`}>
             {walkedThisWeek ? '✓ Monday walkthrough done' : '🎥 Monday walkthrough due'}
-          </Link>
+          </Link>}
           {!canApprove && <Link to="/samples/orders" className="btn-secondary justify-center">Order samples</Link>}
         </div>
       </div>

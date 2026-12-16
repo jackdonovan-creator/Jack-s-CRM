@@ -401,7 +401,7 @@ export default function AccountDetail() {
       {activeTab === 'opportunities' && (
         <div>
           <div className="flex justify-end mb-4">
-            <Link to={`/opportunities/new?account_id=${id}`} className="btn-primary">+ New Opportunity</Link>
+            <Link to={`/opportunities?account_id=${id}`} className="btn-primary">+ New Opportunity</Link>
           </div>
           <div className="card overflow-hidden">
             {account.opportunities?.length === 0 ? (

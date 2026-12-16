@@ -387,8 +387,9 @@ export default function Activities() {
                         </div>
                       </div>
                       <div className="mt-1 text-xs text-gray-500 flex gap-3">
-                        {a.account_name && (
-                          <Link to={`/accounts/${a.account_id}`} className="text-brand-600 hover:underline">{a.account_name}</Link>
+                        {a.account_name && (a.account_id
+                          ? <Link to={`/accounts/${a.account_id}`} className="text-brand-600 hover:underline">{a.account_name}</Link>
+                          : <span>{a.account_name}</span>
                         )}
                         {a.contact_name && <span>{a.contact_name}</span>}
                         {a.opportunity_title && <span>· {a.opportunity_title}</span>}
