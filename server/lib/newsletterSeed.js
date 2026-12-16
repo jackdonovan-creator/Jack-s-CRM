@@ -79,9 +79,24 @@ function seedNewsletters(db) {
     const iniId = seedMexicanInitiative(db, kh.id);
     const { id } = await nl.draftNewsletter(db, null, { manufacturerId: kh.id, segmentKey: 'mexican', sendDate: '2027-01-12', userId: mk.id });
     nl.updateNewsletter(db, id, { ...MEXICAN_ISSUE, product_ids: iniId ? productIds(db, kh.id, MEXICAN_PRODUCTS) : undefined });
+
+    // A January draft for every other top-10 client, so marketing can flip between them.
+    let day = 13;
+    for (const c of nl.topClients(db)) {
+      if (db.prepare('SELECT 1 FROM newsletters WHERE manufacturer_id = ?').get(c.id)) continue;
+      const segmentKey = DEMO_SEGMENT[c.name] || 'coffee';
+      await nl.draftNewsletter(db, null, { manufacturerId: c.id, segmentKey, sendDate: `2027-01-${String(day++).padStart(2, '0')}`, userId: mk.id });
+    }
   };
   return run().then(() => ({ seeded: true }));
 }
+
+// Which segment each demo client's first newsletter goes to (where its line fits and the demo has contacts).
+const DEMO_SEGMENT = {
+  'Summit Ridge Proteins': 'burgers', 'Verde Valley Produce': 'mexican', 'Blue Harbor Seafood Co.': 'asian',
+  'Golden Fields Grain Co.': 'pizza', 'American Dairy Collective': 'italian', 'Pacific Coast Provisions': 'breakfast',
+  'Heartland Meat Co.': 'bbq', 'Alpine Foods Corp': 'italian', 'Sunrise Bakery Dist.': 'coffee',
+};
 
 const MEXICAN_PRODUCTS = ['Kraft Ranch Dressing 1gal', 'Philadelphia Cream Cheese 3lb'];
 const productIds = (db, mId, names) => names.map(n => db.prepare('SELECT id FROM products WHERE manufacturer_id = ? AND name = ?').get(mId, n)?.id).filter(Boolean);

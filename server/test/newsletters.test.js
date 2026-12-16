@@ -17,6 +17,8 @@ function makeDb() {
       manufacturer_id INTEGER, created_at TEXT DEFAULT (datetime('now')));
     CREATE TABLE campaign_emails (id INTEGER PRIMARY KEY, campaign_id INTEGER, user_id INTEGER, account_id INTEGER, contact_id INTEGER,
       to_email TEXT, to_name TEXT, subject TEXT, body TEXT, status TEXT DEFAULT 'draft', generated_at TEXT DEFAULT (datetime('now')), sent_at TEXT);
+    CREATE TABLE opportunities (id INTEGER PRIMARY KEY, stage TEXT, expected_close_date TEXT);
+    CREATE TABLE opportunity_products (id INTEGER PRIMARY KEY, opportunity_id INTEGER, product_id INTEGER, quantity REAL);
     CREATE TABLE initiatives (id INTEGER PRIMARY KEY, year INTEGER, quarter INTEGER, segment TEXT, name TEXT, notes TEXT);
     CREATE TABLE initiative_clients (initiative_id INTEGER, manufacturer_id INTEGER);
     CREATE TABLE initiative_products (initiative_id INTEGER, product_id INTEGER);
@@ -59,7 +61,20 @@ test('audience is read live from contacts that fit the segment and have an email
 
 test('drafts from the segment initiative and only for top clients', async () => {
   const db = makeDb();
-  await assert.rejects(nl.draftNewsletter(db, null, { manufacturerId: 2, segmentKey: 'mexican', sendDate: '2099-01-10' }), /top clients/);
+  // Ten busier clients push Small Co out of the top 10 (Kraft Heinz always stays).
+  const yr = new Date().toISOString().slice(0, 4);
+  for (let i = 0; i < 10; i++) {
+    db.prepare("INSERT INTO manufacturers (id, name, tier, active) VALUES (?, ?, '2', 1)").run(10 + i, `Big ${i}`);
+    db.prepare('INSERT INTO products (id, name, category, manufacturer_id) VALUES (?, ?, ?, ?)').run(100 + i, `P${i}`, 'x', 10 + i);
+    db.prepare("INSERT INTO opportunities (id, stage, expected_close_date) VALUES (?, 'won', ?)").run(100 + i, `${yr}-03-01`);
+    db.prepare('INSERT INTO opportunity_products (opportunity_id, product_id, quantity) VALUES (?, ?, ?)').run(100 + i, 100 + i, 50 + i);
+  }
+  const top = nl.topClients(db);
+  assert.strictEqual(top.length, 10);
+  assert.strictEqual(top[0].name, 'Kraft Heinz');
+  assert.strictEqual(top[1].name, 'Big 9');
+  assert.ok(!top.some(c => c.name === 'Small Co'));
+  await assert.rejects(nl.draftNewsletter(db, null, { manufacturerId: 2, segmentKey: 'mexican', sendDate: '2099-01-10' }), /top 10/);
   const { id, source } = await nl.draftNewsletter(db, null, { manufacturerId: 1, segmentKey: 'mexican', sendDate: '2099-01-10', userId: 2 });
   assert.strictEqual(source, 'rules');
   const d = nl.detail(db, id);

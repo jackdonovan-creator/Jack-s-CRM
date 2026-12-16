@@ -24,6 +24,7 @@ router.get('/meta', (req, res) => {
   }
   res.json({
     clients: nl.topClients(db),
+    top_limit: nl.TOP_LIMIT,
     segments: seg.SEGMENTS.map(s => ({ key: s.key, label: s.label, ...counts.get(s.key) })),
     edit_roles: nl.EDIT_ROLES,
     pair_window_days: nl.PAIR_WINDOW_DAYS,
