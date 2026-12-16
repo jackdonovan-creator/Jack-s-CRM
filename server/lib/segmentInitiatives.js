@@ -64,6 +64,23 @@ function segmentFit(account, seg) {
   return null;
 }
 
+/**
+ * The restaurant segment to show for an operator on lists: the first segment it
+ * strongly fits (cuisine, type or name), else one its menu points to, else its
+ * recorded cuisine as typed. null when nothing is known.
+ */
+function operatorSegment(account) {
+  let menuHit = null;
+  for (const seg of SEGMENTS) {
+    const fit = segmentFit(account, seg);
+    if (fit?.level === 'strong') return seg.label;
+    if (fit && !menuHit) menuHit = seg.label;
+  }
+  if (menuHit) return menuHit;
+  const raw = account.cuisine || account.segment;
+  return raw ? String(raw).replace(/\b\w/g, ch => ch.toUpperCase()) : null;
+}
+
 /** Products from the given clients whose names fit the segment, for pre-ticking. */
 function suggestProducts(db, segmentKey, manufacturerIds) {
   const seg = segmentByKey(segmentKey);
@@ -206,4 +223,4 @@ function initiativeAccounts(db, initiativeId, { userId, divisionId } = {}) {
   `).all(...params);
 }
 
-module.exports = { SEGMENTS, segmentByKey, segmentFit, suggestProducts, loadInitiative, findOperators, saveAccounts, splitEvenly, initiativeAccounts };
+module.exports = { SEGMENTS, segmentByKey, segmentFit, operatorSegment, suggestProducts, loadInitiative, findOperators, saveAccounts, splitEvenly, initiativeAccounts };

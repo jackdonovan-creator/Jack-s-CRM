@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { KEY_LIMIT, keyAccountIds, setKeyAccount } = require('../lib/keyAccounts');
+const { operatorSegment } = require('../lib/segmentInitiatives');
 
 // GET all accounts. With ?user_id= for a rep, that rep's Key 50 come first and
 // carry is_key; ?key=1 returns only the Key 50. Every row lists key_reps (names
@@ -12,10 +13,12 @@ router.get('/', (req, res) => {
   const mine = keyAccountIds(db, userId);
   let query = `
     SELECT a.*,
+      d.name as distributor_name,
       COUNT(DISTINCT c.id) as contact_count,
       COUNT(DISTINCT o.id) as opportunity_count,
       COALESCE(SUM(CASE WHEN o.stage != 'lost' THEN o.annual_cases ELSE 0 END), 0) as pipeline_value
     FROM accounts a
+    LEFT JOIN distributors d ON d.id = a.distributor_id
     LEFT JOIN contacts c ON c.account_id = a.id
     LEFT JOIN opportunities o ON o.account_id = a.id
     WHERE 1=1
@@ -44,7 +47,27 @@ router.get('/', (req, res) => {
       (keyReps.get(r.account_id) || keyReps.set(r.account_id, []).get(r.account_id)).push(r.name);
     }
   } catch (_) { /* no table yet */ }
-  accounts = accounts.map(a => ({ ...a, is_key: mine.has(a.id), key_reps: keyReps.get(a.id) || [] }));
+  // Primary contact (or first one) so the list can offer call / text / email links.
+  const firstContact = new Map();
+  for (const c of db.prepare(`SELECT id, account_id, first_name, last_name, phone, mobile, email FROM contacts
+    WHERE account_id IS NOT NULL ORDER BY is_primary DESC, id`).all()) {
+    if (!firstContact.has(c.account_id)) firstContact.set(c.account_id, c);
+  }
+  accounts = accounts.map(a => {
+    const c = firstContact.get(a.id);
+    const { menu_text, ...rest } = a; // menus are long; the list doesn't show them
+    return {
+      ...rest,
+      is_key: mine.has(a.id),
+      key_reps: keyReps.get(a.id) || [],
+      segment_label: operatorSegment(a),
+      contact_name: c ? `${c.first_name} ${c.last_name}`.trim() : null,
+      contact_mobile: c?.mobile || null,
+      contact_phone: c?.mobile || c?.phone || a.phone || null,
+      contact_email: c?.email || a.email || null,
+    };
+  });
+  if (req.query.segment) accounts = accounts.filter(a => a.segment_label === req.query.segment);
   if (req.query.key === '1') accounts = accounts.filter(a => a.is_key);
   // Key 50 first; the sort is stable so each group stays alphabetical.
   accounts.sort((x, y) => (y.is_key - x.is_key));
@@ -92,11 +115,12 @@ router.get('/:id', (req, res) => {
 router.post('/', (req, res) => {
   const { name, type, address, city, state, zip, phone, email, website, annual_revenue, employee_count, notes, status } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
+  const distributorId = parseInt(req.body.distributor_id) || null;
 
   const result = db.prepare(`
-    INSERT INTO accounts (name, type, address, city, state, zip, phone, email, website, annual_revenue, employee_count, notes, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(name, type || 'restaurant', address, city, state, zip, phone, email, website, annual_revenue, employee_count, notes, status || 'prospect');
+    INSERT INTO accounts (name, type, address, city, state, zip, phone, email, website, annual_revenue, employee_count, notes, status, distributor_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(name, type || 'restaurant', address, city, state, zip, phone, email, website, annual_revenue, employee_count, notes, status || 'prospect', distributorId);
 
   const account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(account);
@@ -120,6 +144,10 @@ router.put('/:id', (req, res) => {
     phone, email, website, annual_revenue, employee_count,
     notes, status || account.status, req.params.id
   );
+  // Only touch the distributor when the form sent one ('' clears it).
+  if ('distributor_id' in req.body) {
+    db.prepare('UPDATE accounts SET distributor_id = ? WHERE id = ?').run(parseInt(req.body.distributor_id) || null, req.params.id);
+  }
 
   res.json(db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.params.id));
 });

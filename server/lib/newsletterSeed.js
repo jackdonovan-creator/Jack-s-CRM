@@ -35,16 +35,18 @@ function seedNewsletters(db) {
   // over the year; a handful in December, so the next issue shows "new since last issue".
   const bare = db.prepare(`SELECT a.id, a.name FROM accounts a WHERE a.cuisine IS NOT NULL AND TRIM(a.cuisine) != ''
     AND NOT EXISTS (SELECT 1 FROM contacts c WHERE c.account_id = a.id) ORDER BY a.id`).all();
-  const ins = db.prepare(`INSERT INTO contacts (account_id, first_name, last_name, title, phone, email, is_primary, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 1, ?)`);
+  const ins = db.prepare(`INSERT INTO contacts (account_id, first_name, last_name, title, phone, mobile, email, is_primary, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`);
   db.transaction(() => {
     for (const a of bare) {
       if (r.next() < 0.12) continue; // some operators still have no email on file
       const first = r.pick(FIRST), last = r.pick(LAST);
       const month = r.next() < 0.1 ? 12 : 1 + Math.floor(r.next() * 10);
       const created = `2026-${String(month).padStart(2, '0')}-${String(1 + Math.floor(r.next() * 27)).padStart(2, '0')} 15:00:00`;
-      ins.run(a.id, first, last, r.pick(TITLES), `773-555-${1000 + Math.floor(r.next() * 8999)}`,
-        `${first.toLowerCase()}@${slug(a.name)}.com`, created);
+      const phone = `773-555-${1000 + Math.floor(r.next() * 8999)}`;
+      // Most owners gave a cell; derived from the id so the seeded random sequence doesn't shift.
+      const mobile = a.id % 5 ? `312-555-${String((a.id * 7919) % 9000 + 1000)}` : null;
+      ins.run(a.id, first, last, r.pick(TITLES), phone, mobile, `${first.toLowerCase()}@${slug(a.name)}.com`, created);
     }
   })();
 
