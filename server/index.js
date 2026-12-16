@@ -15,6 +15,7 @@ try { require('./lib/samplesSeed').seedSampleRoom(db); } catch (e) { console.err
 try { require('./lib/commsSeed').seedComms(db); } catch (e) { console.error('communication hub seed:', e.message); }
 try { require('./lib/bizdevSeed').seedBizDev(db); } catch (e) { console.error('business development seed:', e.message); }
 try { require('./lib/segmentSeed').seedSegmentAccounts(db, { year: require('./lib/demoYear').YEAR }); } catch (e) { console.error('segment accounts seed:', e.message); }
+try { require('./lib/keyAccounts').seedKeyAccounts(db); } catch (e) { console.error('key 50 seed:', e.message); }
 Promise.resolve().then(() => require('./lib/newsletterSeed').seedNewsletters(db)).catch(e => console.error('newsletters seed:', e.message));
 
 const app = express();

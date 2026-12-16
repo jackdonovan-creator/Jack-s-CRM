@@ -1,10 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { KEY_LIMIT, keyAccountIds, setKeyAccount } = require('../lib/keyAccounts');
 
-// GET all accounts
+// GET all accounts. With ?user_id= for a rep, that rep's Key 50 come first and
+// carry is_key; ?key=1 returns only the Key 50. Every row lists key_reps (names
+// of reps who have the operator on their Key 50) so managers can see relationships.
 router.get('/', (req, res) => {
   const { search, type, status } = req.query;
+  const userId = parseInt(req.query.user_id) || null;
+  const mine = keyAccountIds(db, userId);
   let query = `
     SELECT a.*,
       COUNT(DISTINCT c.id) as contact_count,
@@ -32,14 +37,36 @@ router.get('/', (req, res) => {
 
   query += ` GROUP BY a.id ORDER BY a.name`;
 
-  const accounts = db.prepare(query).all(...params);
+  let accounts = db.prepare(query).all(...params);
+  const keyReps = new Map();
+  try {
+    for (const r of db.prepare(`SELECT k.account_id, u.name FROM rep_key_accounts k JOIN users u ON u.id = k.user_id ORDER BY u.name`).all()) {
+      (keyReps.get(r.account_id) || keyReps.set(r.account_id, []).get(r.account_id)).push(r.name);
+    }
+  } catch (_) { /* no table yet */ }
+  accounts = accounts.map(a => ({ ...a, is_key: mine.has(a.id), key_reps: keyReps.get(a.id) || [] }));
+  if (req.query.key === '1') accounts = accounts.filter(a => a.is_key);
+  // Key 50 first; the sort is stable so each group stays alphabetical.
+  accounts.sort((x, y) => (y.is_key - x.is_key));
   res.json(accounts);
 });
 
-// GET single account with full details
+// GET /api/accounts/key-summary?user_id= — how full the rep's Key 50 is
+router.get('/key-summary', (req, res) => {
+  const userId = parseInt(req.query.user_id);
+  if (!userId) return res.status(400).json({ error: 'user_id is required' });
+  res.json({ count: keyAccountIds(db, userId).size, limit: KEY_LIMIT });
+});
+
+// GET single account with full details (?user_id= adds is_key for that rep)
 router.get('/:id', (req, res) => {
   const account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(req.params.id);
   if (!account) return res.status(404).json({ error: 'Account not found' });
+  account.is_key = keyAccountIds(db, parseInt(req.query.user_id) || null).has(account.id);
+  try {
+    account.key_reps = db.prepare(`SELECT u.name FROM rep_key_accounts k JOIN users u ON u.id = k.user_id WHERE k.account_id = ? ORDER BY u.name`)
+      .all(account.id).map(r => r.name);
+  } catch (_) { account.key_reps = []; }
 
   account.contacts = db.prepare('SELECT * FROM contacts WHERE account_id = ? ORDER BY is_primary DESC, last_name').all(req.params.id);
   account.opportunities = db.prepare(`
@@ -106,6 +133,17 @@ router.put('/:id/menu', (req, res) => {
   `).run(text || null, text || null, req.params.id);
   if (!r.changes) return res.status(404).json({ error: 'Account not found' });
   res.json(db.prepare('SELECT id, menu_text, menu_updated_at FROM accounts WHERE id = ?').get(req.params.id));
+});
+
+// PUT /api/accounts/:id/key { user_id, key: true|false } — add to or remove from the rep's Key 50
+router.put('/:id/key', (req, res) => {
+  const userId = parseInt(req.body?.user_id);
+  if (!userId) return res.status(400).json({ error: 'user_id is required' });
+  try {
+    res.json(setKeyAccount(db, { userId, accountId: parseInt(req.params.id), key: !!req.body?.key }));
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
 });
 
 // DELETE account

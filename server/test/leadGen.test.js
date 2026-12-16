@@ -191,3 +191,29 @@ test('day options are suggestions only; the picked one is saved for that day', a
   assert.ok(!next.options.some(o => o.account_id === pick.account_id));
   assert.throws(() => lg.addDayLead(db, { userId: 1, date: '2026-12-17', lead: { account_id: 99999 } }));
 });
+
+test('Key 50 operators are weighted up and labelled in leads and the prompt', async () => {
+  const db = makeDb();
+  db.exec(`
+    CREATE TABLE rep_key_accounts (user_id INTEGER, account_id INTEGER, added_at TEXT, PRIMARY KEY (user_id, account_id));
+    INSERT INTO accounts (id, name, cuisine) VALUES (4, 'Pizza Pal', 'pizza'), (5, 'Deli Dan', 'deli');
+    INSERT INTO users VALUES (2, 'Rep Two', 'rep', 1);
+  `);
+  const rank = () => lg.buildContext(db, { ...opts, excludeAccountIds: new Set() }).candidates.map(c => c.a.name);
+  const before = rank();
+  assert.ok(before.indexOf('Pizza Pal') < before.indexOf('Deli Dan')); // equal scores, Pizza Pal first by id
+
+  db.exec(`INSERT INTO rep_key_accounts (user_id, account_id) VALUES (1, 5)`);
+  const ctx = lg.buildContext(db, { ...opts, excludeAccountIds: new Set() });
+  const after = ctx.candidates.map(c => c.a.name);
+  assert.strictEqual(after[0], 'Deli Dan'); // the relationship outranks a menu + trade show contact
+  assert.match(lg.buildPrompt(ctx, 3), /"key_relationship":true/);
+
+  const leads = lg.generateWithRules(ctx, 3);
+  const deli = leads.find(l => l.account_name === 'Deli Dan');
+  assert.ok(deli.sources.some(e => e.kind === 'key50'));
+  assert.match(deli.pitch, /Key 50/);
+  // Another rep's Key 50 doesn't count for this rep.
+  const other = lg.buildContext(db, { ...opts, userId: 2, excludeAccountIds: new Set() });
+  assert.ok(!other.candidates.some(c => c.a.key_operator));
+});
