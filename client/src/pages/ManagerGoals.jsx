@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import UnassignedInitiatives from '../components/UnassignedInitiatives';
 
 const QUARTERS = [1, 2, 3, 4];
 
@@ -99,6 +100,7 @@ export default function ManagerGoals() {
   const [savedFlash, setSavedFlash] = useState(false);
   // initiative counts: { [mfr_id]: count }
   const [initiativeCounts, setInitiativeCounts] = useState({});
+  const [assignedCount, setAssignedCount] = useState(0); // bumps when an initiative gets a rep
   // CM targets: { [mfr_id]: { name, tier, q1: N, q2: N, q3: N, q4: N } }
   const [cmGrid, setCmGrid] = useState({});
 
@@ -139,7 +141,7 @@ export default function ManagerGoals() {
       });
       setInitiativeCounts(counts);
     });
-  }, [selectedRepId, year]);
+  }, [selectedRepId, year, assignedCount]);
 
   const handleCellSaved = useCallback(async (mfrId, quarter, field, value) => {
     // Optimistic update
@@ -204,7 +206,7 @@ export default function ManagerGoals() {
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Rep targets</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Each division manager splits the manufacturer targets among reps: quarterly sales calls and campaigns per rep, per manufacturer.
+            Each division manager splits the client targets among reps (quarterly sales calls and campaigns per rep, per client) and gives each planned initiative a rep.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -226,6 +228,8 @@ export default function ManagerGoals() {
           </select>
         </div>
       </div>
+
+      <UnassignedInitiatives reps={reps} onAssigned={() => setAssignedCount(n => n + 1)} />
 
       {/* Rep Tabs */}
       <div className="flex items-center gap-1 mb-4 flex-wrap">

@@ -186,6 +186,9 @@ export const api = {
   getInitiativeRecommendations: (id) => request(`/operator-targets/${id}/recommendations`),
   addInitiativeClient: (id, data) => request(`/operator-targets/${id}/clients`, { method: 'POST', body: data }),
   deleteInitiativeClient: (id) => request(`/operator-targets/client/${id}`, { method: 'DELETE' }),
+  getInitiativePlanning: (params = {}) => request(`/operator-targets/planning?${new URLSearchParams(params)}`),
+  createPlannedInitiative: (data) => request('/operator-targets/planning', { method: 'POST', body: data }),
+  skipPlanningOperator: (data) => request('/operator-targets/planning/skip', { method: 'POST', body: data }),
   addOpportunityProduct: (oppId, data) => request(`/opportunities/${oppId}/products`, { method: 'POST', body: data }),
   deleteOpportunityProduct: (oppId, productRowId) => request(`/opportunities/${oppId}/products/${productRowId}`, { method: 'DELETE' }),
 

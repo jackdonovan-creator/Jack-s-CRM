@@ -536,7 +536,13 @@ function InitiativeCard({
     <div className="border-t border-gray-100 first:border-t-0">
       {/* Header: one line */}
       <div className="px-4 py-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap bg-white border-b border-gray-100">
-        <span className="font-display text-sm font-semibold text-gray-900">{target.manufacturer_name}</span>
+        <span className="font-display text-sm font-semibold text-gray-900">
+          {target.planned && clients.length > 1 ? clients.map(c => c.client_name).join(' + ') : target.manufacturer_name}
+        </span>
+        {target.planned ? (
+          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-brand-50 text-brand-800 border border-brand-100"
+            title="Planned during quarter planning">Planned by {target.created_by_name || 'client manager'}</span>
+        ) : null}
         {due && <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-gray-400">Due {due}</span>}
         {showRep && target.rep_name && <span className="text-xs text-gray-500">{target.rep_name}</span>}
         <span className="flex items-center gap-1 text-xs text-gray-400">
