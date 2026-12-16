@@ -14,6 +14,7 @@ if (accountCount.count === 0) {
 try { require('./lib/samplesSeed').seedSampleRoom(db); } catch (e) { console.error('sample room seed:', e.message); }
 try { require('./lib/commsSeed').seedComms(db); } catch (e) { console.error('communication hub seed:', e.message); }
 try { require('./lib/bizdevSeed').seedBizDev(db); } catch (e) { console.error('business development seed:', e.message); }
+try { require('./lib/segmentSeed').seedSegmentAccounts(db, { year: require('./lib/demoYear').YEAR }); } catch (e) { console.error('segment accounts seed:', e.message); }
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -41,6 +42,7 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/sales-targets', require('./routes/sales-targets'));
 app.use('/api/sales-logs',    require('./routes/sales-logs'));
 app.use('/api/operator-targets', require('./routes/operator-targets'));
+app.use('/api/initiatives', require('./routes/initiatives'));
 app.use('/api/distributor-initiatives', require('./routes/distributor-initiatives'));
 app.use('/api/email-drafts', require('./routes/email-drafts'));
 app.use('/api/team-email',  require('./routes/team-email'));

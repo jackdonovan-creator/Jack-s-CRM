@@ -1034,3 +1034,54 @@ db.exec(`
     FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
   )
 `);
+
+// ── Segment initiatives ─────────────────────────────────────────────────────
+// A quarter-long strategy for one segment (pizza, Mexican, coffee shops...), with the
+// top clients and products that fit it, and about 50 target operators per division
+// that the division manager splits among reps.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS initiatives (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    year         INTEGER NOT NULL,
+    quarter      INTEGER NOT NULL CHECK(quarter IN (1,2,3,4)),
+    segment      TEXT NOT NULL,
+    name         TEXT NOT NULL,
+    notes        TEXT,
+    per_division INTEGER NOT NULL DEFAULT 50,
+    created_by   INTEGER,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE TABLE IF NOT EXISTS initiative_clients (
+    initiative_id   INTEGER NOT NULL,
+    manufacturer_id INTEGER NOT NULL,
+    PRIMARY KEY (initiative_id, manufacturer_id),
+    FOREIGN KEY (initiative_id) REFERENCES initiatives(id) ON DELETE CASCADE,
+    FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS initiative_products (
+    initiative_id INTEGER NOT NULL,
+    product_id    INTEGER NOT NULL,
+    PRIMARY KEY (initiative_id, product_id),
+    FOREIGN KEY (initiative_id) REFERENCES initiatives(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS initiative_accounts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiative_id INTEGER NOT NULL,
+    account_id    INTEGER NOT NULL,
+    division_id   INTEGER,
+    user_id       INTEGER,
+    score         REAL,
+    reason        TEXT,
+    est_cases     INTEGER,
+    status        TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','won','not_fit')),
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (initiative_id, account_id),
+    FOREIGN KEY (initiative_id) REFERENCES initiatives(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY (division_id) REFERENCES divisions(id) ON DELETE SET NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  );
+`);

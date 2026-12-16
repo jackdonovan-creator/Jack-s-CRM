@@ -117,6 +117,16 @@ function loadAccountSignals(db, { userId, today }) {
     FROM accounts a LEFT JOIN distributors d ON d.id = a.distributor_id
   `).all();
 
+  // 0. Operators on this rep's segment initiatives (e.g. "Q1 Pizza") come first.
+  try {
+    const t = today || new Date().toISOString().slice(0, 10);
+    const segRows = db.prepare(`SELECT ia.account_id, i.name FROM initiative_accounts ia JOIN initiatives i ON i.id = ia.initiative_id
+      WHERE ia.user_id = ? AND ia.status = 'open' AND i.year = ? AND i.quarter = ?`)
+      .all(userId, Number(t.slice(0, 4)), Math.ceil(Number(t.slice(5, 7)) / 3));
+    const segBy = new Map(segRows.map(r => [r.account_id, r.name]));
+    for (const a of accounts) a.segment_initiative = segBy.get(a.id) || null;
+  } catch (_) { /* tables missing (tests) */ }
+
   // 1. Real sales: what each account already buys, by manufacturer.
   const wonLines = db.prepare(`
     SELECT o.account_id, p.manufacturer_id, m.name AS manufacturer_name,
@@ -263,6 +273,7 @@ function pickCandidates(signals, gapInfo, { limit = MAX_CANDIDATES, excludeAccou
       if (a.cuisine || a.segment) score += 0.5;
       score += a.unfollowed_shows.length * 2;
       score += a.my_initiatives.length * 2;
+      if (a.segment_initiative) score += 3;
       if (a.last_touch) {
         const idle = daysBetween(a.last_touch, gapInfo.today);
         if (idle > 45) score += Math.min(2, idle / 90);
@@ -458,6 +469,7 @@ function defaultTitle(a, lines) {
 /** Attach the evidence the rep sees under each lead, taken from the data rather than the model. */
 function finishLead(a, { title, pitch, lines, sourceKeys }) {
   const evidence = [];
+  if (a.segment_initiative) evidence.push({ kind: 'initiative', text: `On your ${a.segment_initiative} initiative` });
   if (a.buys.length) evidence.push({ kind: 'sales', text: `Already buys ${a.buys.map(b => b.manufacturer).join(', ')} through the agency` });
   if (a.menu_text) evidence.push({ kind: 'menu', text: `Menu: ${a.menu_text.replace(/\s+/g, ' ').slice(0, 140)}${a.menu_text.length > 140 ? '…' : ''}` });
   else if (a.cuisine || a.segment) evidence.push({ kind: 'menu', text: `Cuisine: ${[a.cuisine, a.segment].filter(Boolean).join(', ')} (no menu on file)` });

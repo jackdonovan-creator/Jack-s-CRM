@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import UnassignedInitiatives from '../components/UnassignedInitiatives';
+import InitiativeAccountSplit from '../components/InitiativeAccountSplit';
 
 const QUARTERS = [1, 2, 3, 4];
 
@@ -229,6 +230,7 @@ export default function ManagerGoals() {
         </div>
       </div>
 
+      <InitiativeAccountSplit reps={reps} onAssigned={() => setAssignedCount(n => n + 1)} />
       <UnassignedInitiatives reps={reps} onAssigned={() => setAssignedCount(n => n + 1)} />
 
       {/* Rep Tabs */}
