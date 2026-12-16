@@ -1,17 +1,21 @@
 /**
  * Generate Leads: turns a rep's quarterly target gaps plus four kinds of account
- * evidence (real sales, menus, past interactions, unfollowed trade show contacts)
- * into multi-manufacturer leads. Claude picks and writes them when
+ * evidence (real sales, menus, past interactions, unfollowed trade show contacts),
+ * weighted toward the rep's Key 50 relationship operators, into multi-manufacturer leads. Claude picks and writes them when
  * ANTHROPIC_API_KEY is set; otherwise a simple rules engine does, and the leads
  * are labelled as such. Leads are drafts: nothing becomes an opportunity until
  * the rep accepts it (acceptLead).
  */
 const crypto = require('crypto');
+const { keyAccountIds } = require('./keyAccounts');
 
 const MODEL = 'claude-opus-5-5';
 const MAX_CANDIDATES = 30;
 const MAX_GAP_MANUFACTURERS = 8;
 const DEFAULT_LEAD_COUNT = 8;
+// Key 50 operators (close relationships) outrank a segment initiative (+3) or an
+// unfollowed trade show contact (+2): the appointment is the hard part, and these are easy.
+const KEY_OPERATOR_BOOST = 4;
 
 const Q_START = { 1: '01-01', 2: '04-01', 3: '07-01', 4: '10-01' };
 const Q_END = { 1: '03-31', 2: '06-30', 3: '09-30', 4: '12-31' };
@@ -126,6 +130,10 @@ function loadAccountSignals(db, { userId, today }) {
     const segBy = new Map(segRows.map(r => [r.account_id, r.name]));
     for (const a of accounts) a.segment_initiative = segBy.get(a.id) || null;
   } catch (_) { /* tables missing (tests) */ }
+
+  // 0b. The rep's Key 50: operators they know well, so the appointment is easy to get.
+  const keyIds = keyAccountIds(db, userId);
+  for (const a of accounts) a.key_operator = keyIds.has(a.id);
 
   // 1. Real sales: what each account already buys, by manufacturer.
   const wonLines = db.prepare(`
@@ -274,6 +282,7 @@ function pickCandidates(signals, gapInfo, { limit = MAX_CANDIDATES, excludeAccou
       score += a.unfollowed_shows.length * 2;
       score += a.my_initiatives.length * 2;
       if (a.segment_initiative) score += 3;
+      if (a.key_operator) score += KEY_OPERATOR_BOOST; // close relationship: an easy appointment
       if (a.last_touch) {
         const idle = daysBetween(a.last_touch, gapInfo.today);
         if (idle > 45) score += Math.min(2, idle / 90);
@@ -339,6 +348,7 @@ function compactAccount({ a, whitespace }) {
   return {
     account_id: a.id,
     name: a.name,
+    key_relationship: a.key_operator || undefined,
     type: a.type, status: a.status, city: a.city || undefined,
     cuisine: a.cuisine || undefined, segment: a.segment || undefined,
     units: a.unit_count || undefined,
@@ -364,6 +374,7 @@ Pick the operators and product bundles that best close the rep's gaps against th
 2. Menu information, cuisine and segment: which products fit what they cook.
 3. Past interactions: recent calls, lost deals and their reasons, how long since anyone touched the account.
 4. Trade show contacts nobody followed up on: name the show and contact.
+5. Key relationships: operators with key_relationship are on the rep's "Key 50", operators the rep knows personally, so getting the appointment is easy. Weight them heavily: when a Key 50 operator fits the gaps reasonably well, prefer it over a stranger with a slightly better fit, and say in the pitch that it's an easy appointment because of the relationship.
 
 Rules:
 - Every lead must include at least two manufacturers from the gap list, and only products from the catalog (by product_id) that belong to that manufacturer.
@@ -375,7 +386,7 @@ Rules:
 - The pitch is 2 to 3 plain sentences the rep can act on: why this operator, why these products, and the next step.
 
 Return only JSON, no prose, in this shape:
-{"leads":[{"account_id":1,"title":"short title naming the operator and the bundle","pitch":"...","lines":[{"manufacturer_id":1,"product_ids":[1,2],"est_annual_cases":120,"why":"one short clause"}],"sources":["sales","menu","interactions","trade_show","initiative"]}]}`;
+{"leads":[{"account_id":1,"title":"short title naming the operator and the bundle","pitch":"...","lines":[{"manufacturer_id":1,"product_ids":[1,2],"est_annual_cases":120,"why":"one short clause"}],"sources":["key50","sales","menu","interactions","trade_show","initiative"]}]}`;
 
 function buildPrompt(ctx, count) {
   const g = ctx.gapInfo;
@@ -411,7 +422,7 @@ function extractJson(text) {
 
 // ── Normalising and fallback ────────────────────────────────────────────────
 
-const SOURCE_KEYS = ['sales', 'menu', 'interactions', 'trade_show', 'initiative'];
+const SOURCE_KEYS = ['sales', 'menu', 'interactions', 'trade_show', 'initiative', 'key50'];
 
 /** Keep only leads that point at real candidates, gap manufacturers and their products. */
 function normalizeLeads(raw, ctx) {
@@ -469,6 +480,7 @@ function defaultTitle(a, lines) {
 /** Attach the evidence the rep sees under each lead, taken from the data rather than the model. */
 function finishLead(a, { title, pitch, lines, sourceKeys }) {
   const evidence = [];
+  if (a.key_operator) evidence.push({ kind: 'key50', text: 'On your Key 50: you know this operator, so the appointment should be easy' });
   if (a.segment_initiative) evidence.push({ kind: 'initiative', text: `On your ${a.segment_initiative} initiative` });
   if (a.buys.length) evidence.push({ kind: 'sales', text: `Already buys ${a.buys.map(b => b.manufacturer).join(', ')} through the agency` });
   if (a.menu_text) evidence.push({ kind: 'menu', text: `Menu: ${a.menu_text.replace(/\s+/g, ' ').slice(0, 140)}${a.menu_text.length > 140 ? '…' : ''}` });
@@ -492,7 +504,9 @@ function finishLead(a, { title, pitch, lines, sourceKeys }) {
   return {
     account_id: a.id, account_name: a.name, title, pitch, lines,
     sources: evidence,
-    source_keys: sourceKeys.length ? sourceKeys : [...new Set(evidence.map(e => e.kind))],
+    source_keys: sourceKeys.length
+      ? (a.key_operator && !sourceKeys.includes('key50') ? ['key50', ...sourceKeys] : sourceKeys)
+      : [...new Set(evidence.map(e => e.kind))],
     est_annual_cases: est || null,
   };
 }
@@ -528,6 +542,7 @@ function generateWithRules(ctx, count) {
       });
     if (lines.length < 2) continue;
     const reasons = [];
+    if (a.key_operator) reasons.push('is on your Key 50, so it should be an easy appointment');
     if (a.unfollowed_shows.length) reasons.push(`was met at ${a.unfollowed_shows[0].show} and never followed up`);
     if (a.buys.length) reasons.push(`already buys ${a.buys[0].manufacturer} through us`);
     if (a.my_initiatives.length) reasons.push(`is on your open initiatives`);

@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useUser } from '../context/UserContext';
 
 const SOURCE_STYLES = {
+  key50:        { label: 'Key 50',       cls: 'bg-amber-50 text-amber-800 border-amber-300' },
   sales:        { label: 'Real sales',   cls: 'bg-green-50 text-green-700 border-green-200' },
   menu:         { label: 'Menu',         cls: 'bg-orange-50 text-orange-700 border-orange-200' },
   interactions: { label: 'Past visits',  cls: 'bg-blue-50 text-blue-700 border-blue-200' },
