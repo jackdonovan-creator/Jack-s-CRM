@@ -76,7 +76,7 @@ test('gaps compare call and case targets with what was logged and won', () => {
   assert.strictEqual(g.gaps[0].name, 'Blue Harbor Seafood'); // call gap + case gap
 });
 
-test('candidates need two gap manufacturers they do not already buy', () => {
+test('candidates need two gap clients they do not already buy', () => {
   const db = makeDb();
   const ctx = lg.buildContext(db, { ...opts, excludeAccountIds: new Set() });
   const names = ctx.candidates.map(c => c.a.name);
@@ -94,7 +94,7 @@ test('trade show contacts touched after the show are not unfollowed', () => {
   assert.strictEqual(ctx.coverage.unfollowed_trade_show_contacts, 0);
 });
 
-test('Claude output is limited to real candidates, gap manufacturers and their products', () => {
+test('Claude output is limited to real candidates, gap clients and their products', () => {
   const db = makeDb();
   const ctx = lg.buildContext(db, { ...opts, excludeAccountIds: new Set() });
   const leads = lg.normalizeLeads({

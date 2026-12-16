@@ -94,7 +94,7 @@ function NewClientPipelineCard({ s, periodLabel }) {
       <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="font-semibold text-gray-900">New Client Pipeline — Business Development</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Manufacturers we're working to sign · open pipeline as of today · signed and lost for {periodLabel}</p>
+          <p className="text-xs text-gray-500 mt-0.5">Companies we're working to sign · open pipeline as of today · signed and lost for {periodLabel}</p>
         </div>
         <Link to="/business-development" className="text-sm font-semibold text-brand-700 hover:underline">Open pipeline →</Link>
       </div>
@@ -321,7 +321,7 @@ export default function CeoDashboard() {
                         <th className="text-left px-3 py-2.5">Account</th>
                         <th className="text-left px-3 py-2.5">Contact</th>
                         <th className="text-left px-3 py-2.5">Rep</th>
-                        <th className="text-left px-4 py-2.5">Manufacturers</th>
+                        <th className="text-left px-4 py-2.5">Clients</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -444,7 +444,7 @@ export default function CeoDashboard() {
                         <th className="text-left px-3 py-2.5">Show Name</th>
                         <th className="text-left px-3 py-2.5">Location</th>
                         <th className="text-center px-3 py-2.5">Attendees</th>
-                        <th className="text-left px-4 py-2.5">Manufacturers</th>
+                        <th className="text-left px-4 py-2.5">Clients</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -475,7 +475,7 @@ export default function CeoDashboard() {
                     <thead>
                       <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                         <th className="text-left px-4 py-2.5">Rep</th>
-                        <th className="text-left px-3 py-2.5">Manufacturer</th>
+                        <th className="text-left px-3 py-2.5">Client</th>
                         <th className="text-right px-4 py-2.5">Goal Calls</th>
                       </tr>
                     </thead>
@@ -541,7 +541,7 @@ export default function CeoDashboard() {
                 <div className="p-6 space-y-6">
                   {/* Team Totals KPIs */}
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Team Totals — All Manufacturers</h3>
+                    <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Team Totals — All Clients</h3>
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                       <KpiCard icon="🎯" label="Goal Sales Calls"    value={fmt(summary.goal_calls)}   accent="blue" />
                       <KpiCard icon="🤝" label="Actual Sales Calls"  value={fmt(summary.actual_calls)}
@@ -572,13 +572,13 @@ export default function CeoDashboard() {
                   {/* Manufacturer Activity Table */}
                   <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                     <div className="px-5 py-4 border-b border-gray-100">
-                      <h3 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h3>
+                      <h3 className="font-semibold text-gray-900">Client Activity — {periodLabel}</h3>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="bg-gray-50 border-b border-gray-200">
-                            <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-56">Manufacturer</th>
+                            <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide w-56">Client</th>
                             <th className="text-center px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                             <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
                             <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actual Calls</th>
@@ -1052,16 +1052,16 @@ export default function CeoDashboard() {
               return (
                 <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                   <div className="px-5 py-4 border-b border-gray-100">
-                    <h2 className="font-semibold text-gray-900">Manufacturer Activity — {periodLabel}</h2>
+                    <h2 className="font-semibold text-gray-900">Client Activity — {periodLabel}</h2>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Sales calls, cases won, campaigns, and trade shows per manufacturer
+                      Sales calls, cases won, campaigns, and trade shows per client
                     </p>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="bg-gray-50 border-b border-gray-200">
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Manufacturer</th>
+                          <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Client</th>
                           <th className="text-center px-2 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Initiatives</th>
                           <th className="text-left px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Tier</th>
                           <th className="text-right px-3 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Goal Calls</th>
@@ -1143,7 +1143,7 @@ export default function CeoDashboard() {
                       </tbody>
                       <tfoot>
                         <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold text-sm">
-                          <td className="px-4 py-3 text-gray-700" colSpan={3}>Totals ({manufacturerActivity.length} manufacturers)</td>
+                          <td className="px-4 py-3 text-gray-700" colSpan={3}>Totals ({manufacturerActivity.length} clients)</td>
                           <td className="px-3 py-3 text-right tabular-nums text-gray-700">
                             {fmt(manufacturerActivity.reduce((s, m) => s + m.goal_sales_calls, 0))}
                           </td>

@@ -141,7 +141,7 @@ export default function SamplePullList() {
                   <span className="text-xs text-gray-500">{units} sample{units === 1 ? '' : 's'} · {rows.length} product{rows.length === 1 ? '' : 's'}</span>
                 </div>
                 {spot.key === 'missing' && (
-                  <p className="px-4 pt-2 text-xs text-gray-600">These products are on calls this week but aren't in the sample room registry. Order them from the manufacturer or let the reps know.</p>
+                  <p className="px-4 pt-2 text-xs text-gray-600">These products are on calls this week but aren't in the sample room registry. Order them from the client or let the reps know.</p>
                 )}
                 <ul className={spot.key === 'missing' ? 'grid md:grid-cols-2 gap-x-6 px-4 py-2' : 'divide-y divide-gray-50'}>
                   {rows.map(p => {

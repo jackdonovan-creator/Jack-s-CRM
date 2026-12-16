@@ -4,7 +4,7 @@ import ClientManagerTargets from './ClientManagerTargets';
 import ManagerGoals from './ManagerGoals';
 
 const TABS = [
-  { key: 'manufacturers', label: '1 · Manufacturer targets', hint: 'Client manager sets calls and cases per division' },
+  { key: 'manufacturers', label: '1 · Client targets', hint: 'Client manager sets calls and cases per division' },
   { key: 'reps',          label: '2 · Rep targets',          hint: 'Division manager splits them among reps' },
 ];
 
@@ -19,7 +19,7 @@ export default function Targets() {
     <div className="p-6 space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Targets</h1>
-        <p className="text-sm text-gray-500">Targets flow down: manufacturer targets per division first, then each division manager splits them among reps.</p>
+        <p className="text-sm text-gray-500">Targets flow down: client targets per division first, then each division manager splits them among reps.</p>
       </div>
       <div className="flex gap-1 border-b border-gray-200">
         {TABS.map(t => (

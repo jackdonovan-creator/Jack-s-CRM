@@ -277,7 +277,7 @@ router.post('/orders', (req, res) => {
   const user = getUser(b.user_id);
   if (!user) return res.status(400).json({ error: 'user_id is required' });
   const mfr = b.manufacturer_id && db.prepare('SELECT id FROM manufacturers WHERE id = ?').get(b.manufacturer_id);
-  if (!mfr) return res.status(400).json({ error: 'Choose a manufacturer' });
+  if (!mfr) return res.status(400).json({ error: 'Choose a client' });
   try {
     const id = createOrder({
       manufacturerId: mfr.id, requestedBy: user.id, accountId: b.account_id || null,
@@ -431,7 +431,7 @@ router.get('/consolidated', (req, res) => {
 // Same order with the office manager's standing quantities, to refresh the email preview.
 router.post('/consolidated/:manufacturerId/preview', (req, res) => {
   const c = consolidatedFor(req.params.manufacturerId, req.body?.standing || null);
-  if (!c) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!c) return res.status(404).json({ error: 'Client not found' });
   res.json(c);
 });
 
@@ -440,7 +440,7 @@ router.post('/consolidated/:manufacturerId/send', async (req, res) => {
   const approver = requireRole(req, res, ORDER_APPROVER_ROLES, 'send sample orders');
   if (!approver) return;
   const c = consolidatedFor(req.params.manufacturerId, req.body.standing || null);
-  if (!c) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!c) return res.status(404).json({ error: 'Client not found' });
   const lines = c.lines.filter(l => l.total > 0);
   if (!lines.length) return res.status(400).json({ error: 'Nothing to order.' });
   const toEmail = String(req.body.to_email ?? c.to_email ?? '').trim();

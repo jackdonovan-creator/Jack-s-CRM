@@ -34,7 +34,7 @@ router.get('/', (req, res) => {
 // PUT /api/manufacturers/:id/areas  { division_ids: [..] }  — the areas we represent them in
 router.put('/:id/areas', (req, res) => {
   const mfr = db.prepare('SELECT id FROM manufacturers WHERE id = ?').get(req.params.id);
-  if (!mfr) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!mfr) return res.status(404).json({ error: 'Client not found' });
   const ids = Array.isArray(req.body.division_ids) ? req.body.division_ids.map(Number).filter(Boolean) : [];
   const valid = new Set(db.prepare('SELECT id FROM divisions').all().map(d => d.id));
   db.transaction(() => {
@@ -49,7 +49,7 @@ router.put('/:id/areas', (req, res) => {
 // GET single manufacturer with products and activity summary
 router.get('/:id', (req, res) => {
   const mfr = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(req.params.id);
-  if (!mfr) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!mfr) return res.status(404).json({ error: 'Client not found' });
 
   const products = db.prepare(`
     SELECT * FROM products WHERE manufacturer_id = ? ORDER BY category, name
@@ -86,7 +86,7 @@ router.post('/', (req, res) => {
 // PUT update manufacturer
 router.put('/:id', (req, res) => {
   const mfr = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(req.params.id);
-  if (!mfr) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!mfr) return res.status(404).json({ error: 'Client not found' });
 
   const { name, contact_name, contact_email, contact_phone, website, notes, active } = req.body;
 
@@ -112,7 +112,7 @@ router.put('/:id', (req, res) => {
 // DELETE manufacturer
 router.delete('/:id', (req, res) => {
   const mfr = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(req.params.id);
-  if (!mfr) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!mfr) return res.status(404).json({ error: 'Client not found' });
   db.prepare('DELETE FROM manufacturers WHERE id = ?').run(req.params.id);
   res.json({ success: true });
 });

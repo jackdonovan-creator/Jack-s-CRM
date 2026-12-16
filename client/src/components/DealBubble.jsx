@@ -100,7 +100,7 @@ function AddProduct({ oppId, onDeal, onChanged }) {
   }
   return (
     <div className="mt-2">
-      <input className="input text-sm py-1.5" placeholder="+ Add a product: type a name or manufacturer" value={q} onChange={e => setQ(e.target.value)} />
+      <input className="input text-sm py-1.5" placeholder="+ Add a product: type a name or client" value={q} onChange={e => setQ(e.target.value)} />
       {matches.length > 0 && (
         <ul className="mt-1 flex flex-wrap gap-1">
           {matches.map(p => (

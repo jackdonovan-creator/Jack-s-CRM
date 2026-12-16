@@ -460,9 +460,9 @@ export default function EmailDrafts() {
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 mb-6">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold text-gray-800">Weekly manufacturer recaps</h2>
+            <h2 className="font-semibold text-gray-800">Weekly client recaps</h2>
             <p className="text-sm text-gray-500 mt-1">
-              One recap per manufacturer, written from the week's logged calls, deals and trade shows.
+              One recap per client, written from the week's logged calls, deals and trade shows.
               {' '}{scheduleText(recapStatus?.schedule)} Nothing goes out until a manager approves it.
             </p>
             {recapStatus?.pending > 0 && (
@@ -478,7 +478,7 @@ export default function EmailDrafts() {
           </button>
         </div>
         {runningRecaps && (
-          <p className="text-xs text-gray-400 italic mt-3">This takes a few seconds per manufacturer.</p>
+          <p className="text-xs text-gray-400 italic mt-3">This takes a few seconds per client.</p>
         )}
         {recapRunResult && (
           <div className="text-xs text-gray-600 mt-3 space-y-0.5">
@@ -503,7 +503,7 @@ export default function EmailDrafts() {
           <div className="grid grid-cols-2 gap-3">
             {/* Multi-select manufacturer dropdown */}
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-500">Manufacturer (Client)</label>
+              <label className="text-xs font-medium text-gray-500">Client</label>
               <div className="relative" ref={mfrDropdownRef}>
                 <button
                   type="button"
@@ -620,7 +620,7 @@ export default function EmailDrafts() {
           <option value="discarded">Discarded</option>
         </select>
         <select className="input text-sm py-1 w-52" value={filterMfr} onChange={e => setFilterMfr(e.target.value)}>
-          <option value="">All manufacturers</option>
+          <option value="">All clients</option>
           {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
       </div>

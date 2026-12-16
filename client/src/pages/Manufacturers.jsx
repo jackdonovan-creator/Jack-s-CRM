@@ -91,14 +91,14 @@ export default function Manufacturers() {
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Manufacturers</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Clients</h1>
         <p className="text-sm text-gray-500 mt-1">The product lines we represent</p>
       </div>
 
       <div className="mb-4">
         <input
           className="input w-64"
-          placeholder="Search manufacturers..."
+          placeholder="Search clients..."
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -149,7 +149,7 @@ export default function Manufacturers() {
 
           {filtered.length === 0 && (
             <div className="col-span-3 text-center py-12 text-gray-400">
-              No manufacturers found
+              No clients found
             </div>
           )}
         </div>

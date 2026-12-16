@@ -355,6 +355,7 @@ Pick the operators and product bundles that best close the rep's gaps against th
 4. Trade show contacts nobody followed up on: name the show and contact.
 
 Rules:
+- In any text you write for the rep, call the manufacturers "clients" (the agency's word for them), never "manufacturers".
 - Every lead must include at least two manufacturers from the gap list, and only products from the catalog (by product_id) that belong to that manufacturer.
 - Prefer manufacturers with the biggest gaps, and operators where several signals line up.
 - Don't pitch a manufacturer the operator already buys unless the evidence shows a new product fit.
@@ -708,7 +709,7 @@ function acceptLead(db, leadId, { lines: editedLines, title, today } = {}) {
       return { ...l, est_annual_cases: Number.isFinite(est) && est >= 0 ? Math.round(est) : l.est_annual_cases };
     });
   }
-  if (!lines.length) throw Object.assign(new Error('Keep at least one manufacturer'), { status: 400 });
+  if (!lines.length) throw Object.assign(new Error('Keep at least one client'), { status: 400 });
   // If the rep dropped manufacturers, the generated title would name ones no longer in the deal.
   const dealTitle = title || (lines.length === lead.lines.length ? lead.title : `${lead.account_name}: ${lines.map(l => l.manufacturer).join(' + ')}`);
 

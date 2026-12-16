@@ -47,11 +47,11 @@ function RequestForm({ onCreated }) {
     <form onSubmit={submit} className="card p-5 space-y-4">
       <div>
         <h2 className="text-lg font-bold text-gray-900">Request samples</h2>
-        <p className="text-sm text-gray-500">Pick a manufacturer and how many of each product you need. The office manager adds it to the next order to that manufacturer's rep.</p>
+        <p className="text-sm text-gray-500">Pick a client and how many of each product you need. The office manager adds it to the next order to that client's rep.</p>
       </div>
       <div className="grid md:grid-cols-3 gap-3">
         <div>
-          <label className="label">Manufacturer *</label>
+          <label className="label">Client *</label>
           <select className="input" value={mfrId} onChange={e => setMfrId(e.target.value)} required>
             <option value="">Choose…</option>
             {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -321,7 +321,7 @@ export default function SampleOrders() {
     <div className="p-6 space-y-5 max-w-5xl">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Sample orders</h1>
-        <p className="text-sm text-gray-500">Account managers request samples here. The office manager combines every request with the standing order and sends one order to each manufacturer's rep.</p>
+        <p className="text-sm text-gray-500">Account managers request samples here. The office manager combines every request with the standing order and sends one order to each client's rep.</p>
       </div>
 
       {flash && <div className="card px-4 py-3 text-sm bg-green-50 border-green-200 text-green-800">{flash}</div>}
@@ -330,7 +330,7 @@ export default function SampleOrders() {
         <div className="space-y-3">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Next orders to send</h2>
-            <p className="text-sm text-gray-500">Each card is one email: the standing order (what gets the baseline back up, less what's already coming) plus every rep request for that manufacturer. Adjust the standing quantities if you need to.</p>
+            <p className="text-sm text-gray-500">Each card is one email: the standing order (what gets the baseline back up, less what's already coming) plus every rep request for that client. Adjust the standing quantities if you need to.</p>
           </div>
           {consolidated.map(c => (
             <ConsolidatedCard key={c.manufacturer_id} order={c} onSent={(o, n) => {

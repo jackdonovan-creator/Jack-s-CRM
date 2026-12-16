@@ -12,7 +12,7 @@ router.get('/manufacturer/:id', (req, res) => {
   const mfrId = req.params.id;
 
   const manufacturer = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(mfrId);
-  if (!manufacturer) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!manufacturer) return res.status(404).json({ error: 'Client not found' });
 
   const products = db.prepare(`
     SELECT * FROM products WHERE manufacturer_id = ? AND active = 1 ORDER BY category, name
@@ -545,7 +545,7 @@ router.post('/account/:id/pptx', async (req, res) => {
         model: 'claude-opus-4-6',
         max_tokens: 4000,
         thinking: { type: 'adaptive' },
-        system: `You are a senior foodservice sales analyst preparing a concise PowerPoint account brief. Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
+        system: `You are a senior foodservice sales analyst preparing a concise PowerPoint account brief. In every string you write, call the manufacturer the "client" (the agency's word for it). Given CRM data, return ONLY a valid JSON object — no markdown fences, no extra text. Use this exact schema:
 {
   "executive_summary": "2-3 sentence overview of the account relationship and status",
   "relationship_health": "Strong|Growing|Needs Attention|At Risk",
@@ -654,7 +654,7 @@ function buildManufacturerPptx(mfr, summary, products, opps, campaigns, tradeSho
   const cover = prs.addSlide();
   cover.background = { color: NAVY };
   cover.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 0.12, h: '100%', fill: { color: BLUE } });
-  cover.addText('MANUFACTURER CLIENT REPORT', {
+  cover.addText('CLIENT REPORT', {
     x: 0.5, y: 1.8, w: 9, h: 0.45, fontSize: 11, bold: true, color: '93C5FD', charSpacing: 3,
   });
   cover.addText(mfr.name, {
@@ -908,7 +908,7 @@ router.post('/manufacturer/:id/pptx', async (req, res) => {
   const mfrId = req.params.id;
 
   const manufacturer = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(mfrId);
-  if (!manufacturer) return res.status(404).json({ error: 'Manufacturer not found' });
+  if (!manufacturer) return res.status(404).json({ error: 'Client not found' });
 
   const products = db.prepare(
     'SELECT * FROM products WHERE manufacturer_id = ? AND active = 1 ORDER BY category, name'
@@ -1030,7 +1030,7 @@ The rep_highlights array should have one entry per top sales rep listed in the c
       const raw = msg.content.find(b => b.type === 'text')?.text || '{}';
       insights = JSON.parse(raw.replace(/```json\s*|\s*```/g, '').trim());
     } catch (err) {
-      console.error('Claude API error for manufacturer report:', err.message);
+      console.error('Claude API error for client report:', err.message);
       insights = sampleMfrInsights(manufacturer, opps, campaigns, tradeShows);
     }
   }

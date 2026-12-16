@@ -108,7 +108,7 @@ function LeadCard({ lead, onAccepted, onDismissed }) {
           <h3 className="font-semibold text-gray-900 leading-snug">{lead.title}</h3>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <span className="text-[11px] font-semibold text-gray-500">{lines.length} manufacturers</span>
+          <span className="text-[11px] font-semibold text-gray-500">{lines.length} clients</span>
           {lead.status === 'accepted' && (
             <Link to={`/opportunities/${lead.opportunity_id}`} className="text-[11px] font-semibold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">✓ In pipeline</Link>
           )}
@@ -236,7 +236,7 @@ export default function Leads() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Leads</h1>
           <p className="text-sm text-gray-500 max-w-xl">
-            Multi-manufacturer opportunities picked from your real sales, operator menus, past visits and unfollowed trade show contacts, aimed at your quarterly gaps. Nothing goes into your pipeline until you add it.
+            Multi-client opportunities picked from your real sales, operator menus, past visits and unfollowed trade show contacts, aimed at your quarterly gaps. Nothing goes into your pipeline until you add it.
           </p>
         </div>
         <GenerateButton onClick={generate} busy={busy} />
@@ -265,7 +265,7 @@ export default function Leads() {
 
           {open.length === 0 && !busy && (
             <div className="card p-8 text-center text-sm text-gray-500">
-              {run ? 'No new leads this time. Every operator either already buys your gap manufacturers or was reviewed this quarter.' : 'Hit Generate Leads to find multi-manufacturer opportunities for this quarter.'}
+              {run ? 'No new leads this time. Every operator either already buys your gap clients or was reviewed this quarter.' : 'Hit Generate Leads to find multi-client opportunities for this quarter.'}
             </div>
           )}
 

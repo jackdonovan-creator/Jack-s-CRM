@@ -20,7 +20,7 @@ const INFO_SALES = {
   items: [
     { to: '/accounts', label: 'Operators' },
     { to: '/contacts', label: 'Contacts' },
-    { to: '/manufacturers', label: 'Manufacturers' },
+    { to: '/manufacturers', label: 'Clients' },
     { to: '/products', label: 'Products' },
     { to: '/distributors', label: 'Distributors' },
   ],
@@ -96,7 +96,7 @@ const NAV_BY_ROLE = {
       PULL_LIST, SAMPLE_ORDERS, SAMPLE_SUMMARY, WALKTHROUGH,
     ] },
     { label: 'Information', items: [
-      { to: '/manufacturers', label: 'Manufacturers' },
+      { to: '/manufacturers', label: 'Clients' },
       { to: '/products', label: 'Products' },
     ] },
   ],
@@ -109,7 +109,7 @@ const NAV_BY_ROLE = {
   business_developer: [
     { label: 'Business Development', items: [
       { to: '/', label: 'New Client Pipeline', end: true },
-      { to: '/manufacturers', label: 'Current Manufacturers' },
+      { to: '/manufacturers', label: 'Current Clients' },
     ] },
   ],
 };
@@ -213,7 +213,7 @@ const MOBILE_TABS_BY_ROLE = {
   ],
   business_developer: [
     { to: '/', end: true, icon: 'pipeline', label: 'Pipeline' },
-    { to: '/manufacturers', icon: 'manufacturers', label: 'Manufacturers' },
+    { to: '/manufacturers', icon: 'manufacturers', label: 'Clients' },
   ],
 };
 

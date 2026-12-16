@@ -224,7 +224,7 @@ function ClientBlock({ client, idx, onUpdate, onRemove, canRemove, typeLabel, cl
         value={client.client_name}
         onChange={val => onUpdate('client_name', val)}
         options={clientSuggestions}
-        placeholder="Manufacturer / client name (e.g. Kraft Heinz)"
+        placeholder="Client name (e.g. Kraft Heinz)"
         className={inputCls}
       />
 
@@ -413,7 +413,7 @@ function VoiceToFormModal({ type, distributors, manufacturers, accounts, contact
         {/* Hint */}
         <p className="text-sm text-gray-500 -mt-2">
           {type === 'trade_show'
-            ? 'Describe the trade show — who hosted it, which manufacturer, products showcased, operators you met, outcomes.'
+            ? 'Describe the trade show — who hosted it, which client, products showcased, operators you met, outcomes.'
             : type === 'distributor_presentation'
             ? 'Describe the presentation — which distributor, who you presented to, clients and SKUs covered, outcomes.'
             : 'Describe your visit — who you saw, what you pitched, the result, how many cases per week.'}
@@ -801,14 +801,14 @@ export default function NewSalesLog() {
 
           {/* ── Manufacturer (trade show + distributor presentation) ────────── */}
           {(type === 'trade_show' || isPresentationType) && (
-            <Field label="Manufacturer featured" required>
+            <Field label="Client featured" required>
               <select
                 value={form.manufacturer_id}
                 onChange={e => set('manufacturer_id', e.target.value)}
                 className={selectCls}
                 required
               >
-                <option value="">Select manufacturer…</option>
+                <option value="">Select client…</option>
                 {manufacturers.map(m => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}

@@ -116,12 +116,12 @@ export default function ClientManagerReports() {
           {/* ── Revenue by Manufacturer ───────────────────────────────────── */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">Revenue by Manufacturer — Annual Cases Won</h2>
+              <h2 className="font-semibold text-gray-900">Revenue by Client — Annual Cases Won</h2>
               <p className="text-xs text-gray-500 mt-0.5">Won opportunity product quantities · {periodLabel}</p>
             </div>
             <div className="divide-y divide-gray-50">
               {mfrs.length === 0 && (
-                <div className="px-5 py-8 text-sm text-gray-400 text-center">No manufacturer data.</div>
+                <div className="px-5 py-8 text-sm text-gray-400 text-center">No client data.</div>
               )}
               {mfrs.map(m => (
                 <div key={m.id} className={`px-5 py-4 ${m.tier === 'KH' ? 'bg-amber-50/30' : ''}`}>
@@ -175,7 +175,7 @@ export default function ClientManagerReports() {
 
             {/* Totals footer */}
             <div className="px-5 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between text-sm">
-              <span className="font-semibold text-gray-700">Totals ({mfrs.length} manufacturers)</span>
+              <span className="font-semibold text-gray-700">Totals ({mfrs.length} clients)</span>
               <div className="flex items-center gap-6">
                 <span><strong className="text-green-700">{fmt(totalCases)}</strong> <span className="text-gray-400">sold</span></span>
                 <span><strong className="text-blue-600">{fmt(totalPipeline)}</strong> <span className="text-gray-400">pipeline</span></span>
@@ -193,7 +193,7 @@ export default function ClientManagerReports() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b border-gray-100">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Manufacturer</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Client</th>
                     {qRevs.map(q => (
                       <th key={q.quarter} className="px-3 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">
                         Q{q.quarter}

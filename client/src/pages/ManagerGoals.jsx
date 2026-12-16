@@ -204,7 +204,7 @@ export default function ManagerGoals() {
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Rep targets</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Each division manager splits the manufacturer targets among reps: quarterly sales calls and campaigns per rep, per manufacturer.
+            Each division manager splits the client targets among reps: quarterly sales calls and campaigns per rep, per client.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -277,7 +277,7 @@ export default function ManagerGoals() {
             <thead>
               {/* Quarter group headers */}
               <tr className="bg-gray-100 border-b border-gray-200">
-                <th className="text-left px-4 py-2 font-semibold text-gray-600 sticky left-0 bg-gray-100 w-44">Manufacturer</th>
+                <th className="text-left px-4 py-2 font-semibold text-gray-600 sticky left-0 bg-gray-100 w-44">Client</th>
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-24 text-center">Initiative</th>
                 <th className="px-3 py-2 font-semibold text-gray-500 text-xs w-16">Tier</th>
                 {QUARTERS.map(q => (
@@ -420,7 +420,7 @@ export default function ManagerGoals() {
             <tfoot>
               <tr className={`border-t-2 border-gray-300 font-semibold ${isTeamView ? 'bg-indigo-50 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>
                 <td className={`px-4 py-2 sticky left-0 ${isTeamView ? 'bg-indigo-50' : 'bg-gray-100'}`}>
-                  {isTeamView ? 'All Manufacturers — Team Total' : 'All Manufacturers'}
+                  {isTeamView ? 'All Clients — Team Total' : 'All Clients'}
                 </td>
                 <td></td>
                 <td></td>

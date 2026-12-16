@@ -211,7 +211,7 @@ export default function SampleRoom() {
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{officeManager?.name || 'Office Manager'}</h1>
           <div className="text-sm text-gray-600">{officeManager?.title || 'Office Manager'}{officeManager?.email ? ` · ${officeManager.email}` : ''}</div>
           <p className="text-sm text-gray-600 mt-2 max-w-2xl">
-            Keeps the freezer, fridge and warehouse stocked to baseline, logs every sample in and out, and sends sample orders to manufacturer reps.
+            Keeps the freezer, fridge and warehouse stocked to baseline, logs every sample in and out, and sends sample orders to client reps.
           </p>
         </div>
         <div className="flex flex-col gap-2 items-stretch">

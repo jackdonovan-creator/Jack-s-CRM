@@ -124,7 +124,7 @@ router.post('/', (req, res) => {
   }
 
   const mfr = db.prepare('SELECT name FROM manufacturers WHERE id = ?').get(manufacturer_id);
-  if (!mfr) return res.status(400).json({ error: 'Invalid manufacturer' });
+  if (!mfr) return res.status(400).json({ error: 'Invalid client' });
 
   const result = db.prepare(`
     INSERT INTO operator_call_targets

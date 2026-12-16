@@ -114,14 +114,14 @@ function ProspectModal({ prospect, meta, canEdit, userId, onClose, onSaved }) {
       {!isNew && (
         <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
           <StagePill stage={prospect.stage} stages={meta.stages} />
-          {prospect.stage === 'signed' && <span className="text-gray-600">Signed {shortDate(prospect.signed_at)}{prospect.manufacturer_id && <> · <Link to="/manufacturers" className="text-brand-700 hover:underline">in Manufacturers as {prospect.manufacturer_name}</Link></>}</span>}
+          {prospect.stage === 'signed' && <span className="text-gray-600">Signed {shortDate(prospect.signed_at)}{prospect.manufacturer_id && <> · <Link to="/manufacturers" className="text-brand-700 hover:underline">in Clients as {prospect.manufacturer_name}</Link></>}</span>}
           {prospect.stage === 'lost' && <span className="text-gray-600">Lost {shortDate(prospect.lost_at)}{prospect.lost_reason ? ` · ${prospect.lost_reason}` : ''}</span>}
           {prospect.owner_name && <span className="text-gray-500">· Owner: {prospect.owner_name}</span>}
         </div>
       )}
 
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Company *">{input('company', { placeholder: 'Manufacturer name' })}</Field>
+        <Field label="Company *">{input('company', { placeholder: 'Client name' })}</Field>
         <Field label="Category">{input('category', { placeholder: 'e.g. Frozen appetizers' })}</Field>
         <Field label="Headquarters">{input('hq_city', { placeholder: 'City, ST' })}</Field>
         <Field label="Website">{input('website')}</Field>
@@ -176,7 +176,7 @@ function ProspectModal({ prospect, meta, canEdit, userId, onClose, onSaved }) {
           <div className="font-semibold text-green-900">Mark {prospect.company} as signed</div>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={addMfr} onChange={e => setAddMfr(e.target.checked)} />
-            Add to Manufacturers so reps can start selling the line
+            Add to Clients so reps can start selling the line
           </label>
           {addMfr && (
             <label className="flex items-center gap-2">Tier
@@ -251,7 +251,7 @@ export default function BusinessDevelopment() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">New client pipeline</h1>
-          <p className="text-sm text-gray-500">Manufacturers we're working to sign, what they're worth, and what's next.</p>
+          <p className="text-sm text-gray-500">Companies we're working to sign, what they're worth, and what's next.</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm">
@@ -296,7 +296,7 @@ export default function BusinessDevelopment() {
           <table className="w-full text-sm">
             <thead>
               <tr className="font-mono text-[11px] uppercase tracking-wide text-gray-500 border-b border-gray-100 bg-gray-50">
-                <th className="text-left px-4 py-2 font-medium">Manufacturer</th>
+                <th className="text-left px-4 py-2 font-medium">Client</th>
                 <th className="text-left px-3 py-2 font-medium">Stage</th>
                 <th className="text-right px-3 py-2 font-medium">Annual revenue</th>
                 <th className="text-right px-3 py-2 font-medium hidden md:table-cell">Commission/yr</th>

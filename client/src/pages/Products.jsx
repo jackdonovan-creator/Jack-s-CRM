@@ -27,9 +27,9 @@ function ProductForm({ initial = {}, manufacturers = [], onSubmit, onCancel }) {
           <input className="input" value={form.name} onChange={set('name')} required />
         </div>
         <div>
-          <label className="label">Manufacturer *</label>
+          <label className="label">Client *</label>
           <select className="input" value={form.manufacturer_id} onChange={set('manufacturer_id')} required>
-            <option value="">— Select manufacturer —</option>
+            <option value="">— Select client —</option>
             {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </div>
@@ -135,7 +135,7 @@ export default function Products() {
       <div className="flex flex-wrap gap-3 mb-5">
         <input className="input max-w-xs" placeholder="Search products..." value={search} onChange={e => setSearch(e.target.value)} />
         <select className="input w-48" value={filterMfr} onChange={e => setFilterMfr(e.target.value)}>
-          <option value="">All Manufacturers</option>
+          <option value="">All Clients</option>
           {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
         <select className="input w-auto" value={filterCategory} onChange={e => setFilterCategory(e.target.value)}>

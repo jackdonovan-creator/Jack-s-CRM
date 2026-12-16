@@ -369,7 +369,7 @@ async function createRecapDraft(db, {
   manufacturerId, userId = null, senderName, dateFrom, dateTo, periodLabel, source = 'manual', data,
 }) {
   const manufacturer = db.prepare('SELECT * FROM manufacturers WHERE id = ?').get(manufacturerId);
-  if (!manufacturer) throw Object.assign(new Error('Manufacturer not found'), { status: 404 });
+  if (!manufacturer) throw Object.assign(new Error('Client not found'), { status: 404 });
 
   const recapData = data || gatherRecapData(db, manufacturer.id, dateFrom, dateTo);
   const label = periodLabel || `Week of ${formatShortDate(dateFrom)}`;

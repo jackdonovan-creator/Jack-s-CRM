@@ -140,7 +140,7 @@ export default function ClientManagerTargets() {
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900 mb-0.5">Manufacturer targets</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-0.5">Client targets</h2>
           <p className="text-gray-500 text-sm">
             Set per-division call counts and case volume targets for KH &amp; Tier 1 accounts.
             These flow down to the division manager to delegate among reps.
@@ -179,7 +179,7 @@ export default function ClientManagerTargets() {
 
       {/* ── Context banner ────────────────────────────────────────────────── */}
       <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-5 py-3 text-sm text-indigo-800">
-        <strong>How this works:</strong> Enter your target call counts and case volumes per manufacturer per division.
+        <strong>How this works:</strong> Enter your target call counts and case volumes per client per division.
         Bob Henderson (Chicago) then splits them among the division's reps on the Rep targets tab.
       </div>
 
@@ -303,7 +303,7 @@ export default function ClientManagerTargets() {
 
       {!loading && (manufacturers.length === 0 || divisions.length === 0) && (
         <div className="text-center py-12 text-gray-400 text-sm">
-          {manufacturers.length === 0 ? 'No KH or Tier 1 manufacturers found.' : 'No divisions configured.'}
+          {manufacturers.length === 0 ? 'No KH or Tier 1 clients found.' : 'No divisions configured.'}
         </div>
       )}
     </div>

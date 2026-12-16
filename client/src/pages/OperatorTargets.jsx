@@ -582,7 +582,7 @@ function InitiativeCard({
               }} />
           ))}
           {clients.length === 0 && <p className="text-xs text-gray-400 italic py-1">No clients yet</p>}
-          <QuickAdd placeholder="+ Add a client: type a manufacturer" options={mfrOptions}
+          <QuickAdd placeholder="+ Add a client: type a name" options={mfrOptions}
             className="mt-1 max-w-sm"
             onPick={async o => { await api.addInitiativeClient(target.id, { client_name: o.label }); await refresh(); }} />
         </div>
@@ -621,7 +621,7 @@ function NewInitiativeForm({
     e.preventDefault();
     if (!form.operator_name.trim()) { setError('Operator name is required.'); return; }
     if (!formUserId)  { setError('Please select a rep.'); return; }
-    if (!formMfrId)   { setError('Please select a manufacturer.'); return; }
+    if (!formMfrId)   { setError('Please select a client.'); return; }
 
     const validClients = form.clients
       .filter(c => c.client_name?.trim())
@@ -672,7 +672,7 @@ function NewInitiativeForm({
             </div>
           )}
           <div>
-            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Manufacturer *</label>
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Client *</label>
             <select value={formMfrId} onChange={e => setFormMfrId(e.target.value)} className={inputCls} required>
               <option value="">— select —</option>
               {manufacturers.map(m => <option key={m.id} value={String(m.id)}>{m.name}</option>)}
@@ -721,7 +721,7 @@ function NewInitiativeForm({
                 onChange={e => setForm(p => ({
                   ...p, clients: p.clients.map((c, i) => i === ci ? { ...c, client_name: e.target.value } : c)
                 }))}
-                placeholder="Manufacturer name…"
+                placeholder="Client name…"
                 className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
               <datalist id={`cl-list-${ci}`}>
                 {manufacturers.map(m => <option key={m.id} value={m.name} />)}
