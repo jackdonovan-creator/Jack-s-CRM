@@ -907,6 +907,7 @@ try {
 // Also lets users be office_manager or warehouse_manager.
 try {
   require('./lib/samples').ensureSchema(db);
+  require('./lib/samplePull').ensureSchema(db);
 } catch (e) { console.error('sample room schema:', e.message); }
 
 // ── Business development (prospective manufacturers to sign) ────────────────
