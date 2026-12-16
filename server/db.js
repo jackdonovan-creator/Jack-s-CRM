@@ -1085,3 +1085,16 @@ db.exec(`
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
   );
 `);
+
+// Key 50: the operators each rep has a close personal relationship with (easy
+// appointments). Shown first on the Operators list and weighted up in Generate Leads.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS rep_key_accounts (
+    user_id    INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    added_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, account_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  );
+`);

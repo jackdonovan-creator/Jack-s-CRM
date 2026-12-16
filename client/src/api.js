@@ -35,7 +35,8 @@ export const api = {
 
   // Accounts
   getAccounts: (params = {}) => request(`/accounts?${new URLSearchParams(params)}`),
-  getAccount: (id) => request(`/accounts/${id}`),
+  getAccount: (id, userId) => request(`/accounts/${id}${userId ? `?user_id=${userId}` : ''}`),
+  setKeyAccount: (id, userId, key) => request(`/accounts/${id}/key`, { method: 'PUT', body: { user_id: userId, key } }),
   createAccount: (data) => request('/accounts', { method: 'POST', body: data }),
   updateAccount: (id, data) => request(`/accounts/${id}`, { method: 'PUT', body: data }),
   deleteAccount: (id) => request(`/accounts/${id}`, { method: 'DELETE' }),

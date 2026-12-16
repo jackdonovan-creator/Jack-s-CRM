@@ -4,6 +4,8 @@ import { api } from '../api';
 import { AccountStatusBadge, AccountTypeBadge, StageBadge, ActivityTypeBadge } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import CalendarView from '../components/CalendarView';
+import KeyStar, { KeyBadge } from '../components/KeyStar';
+import { useUser } from '../context/UserContext';
 
 const fmt = (n) => n != null ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n) : '—';
 
@@ -158,6 +160,10 @@ function MenuCard({ account, onSaved }) {
 export default function AccountDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useUser();
+  const isRep = currentUser?.role === 'rep';
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyError, setKeyError] = useState(null);
   const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showContactForm, setShowContactForm] = useState(false);
@@ -169,7 +175,7 @@ export default function AccountDetail() {
 
   const load = async () => {
     try {
-      const data = await api.getAccount(id);
+      const data = await api.getAccount(id, isRep ? currentUser.id : null);
       setAccount(data);
     } catch {
       navigate('/accounts');
@@ -178,7 +184,7 @@ export default function AccountDetail() {
     }
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { if (currentUser) load(); }, [id, currentUser?.id]);
 
   if (loading) return <div className="p-8 text-gray-500">Loading...</div>;
   if (!account) return null;
@@ -211,6 +217,19 @@ export default function AccountDetail() {
     if (!confirm('Delete this activity?')) return;
     await api.deleteActivity(aid);
     load();
+  };
+
+  const toggleKey = async () => {
+    setKeyBusy(true);
+    setKeyError(null);
+    try {
+      const r = await api.setKeyAccount(account.id, currentUser.id, !account.is_key);
+      setAccount(a => ({ ...a, is_key: r.is_key }));
+    } catch (e) {
+      setKeyError(e.message);
+    } finally {
+      setKeyBusy(false);
+    }
   };
 
   const handleGenerateReport = async () => {
@@ -250,7 +269,11 @@ export default function AccountDetail() {
             <div className="flex gap-2 mt-2">
               <AccountTypeBadge type={account.type} />
               <AccountStatusBadge status={account.status} />
+              {isRep && account.is_key && <KeyBadge />}
             </div>
+            {!isRep && account.key_reps?.length > 0 && (
+              <div className="text-xs text-amber-700 mt-2">★ On the Key 50 for {account.key_reps.join(', ')}</div>
+            )}
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
               {account.phone && <div><span className="text-gray-500">Phone: </span>{account.phone}</div>}
               {account.email && <div><span className="text-gray-500">Email: </span><a href={`mailto:${account.email}`} className="text-brand-600">{account.email}</a></div>}
@@ -261,7 +284,9 @@ export default function AccountDetail() {
               {account.purchase_potential != null && <div><span className="text-gray-500">Purchase Potential: </span><span className="font-medium">{fmt(account.purchase_potential)}</span></div>}
             </div>
           </div>
-          <div className="flex flex-col items-end gap-1 shrink-0">
+          <div className="flex flex-col items-end gap-2 shrink-0">
+            {isRep && <KeyStar label isKey={account.is_key} busy={keyBusy} onToggle={toggleKey} />}
+            {keyError && <p className="text-xs text-red-500 max-w-[200px] text-right">{keyError}</p>}
             <button
               onClick={handleGenerateReport}
               disabled={generatingReport}

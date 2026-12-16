@@ -4,6 +4,7 @@
 
 const { callIdeas } = require('./callIdeas');
 const { makeEstimator } = require('./caseEstimate');
+const { keyAccountIds } = require('./keyAccounts');
 const DAY_MS = 86400000;
 const DUE_SOON_DAYS = 14;      // a due date this close counts as "due soon"
 const STALE_DEAL_DAYS = 21;    // an open deal untouched this long needs a follow-up
@@ -286,6 +287,8 @@ function buildToday(db, { userId, today }) {
       WHERE ia.user_id = ? AND ia.status = 'open' AND i.year = ? AND i.quarter = ?`).all(userId, yy, qq)) segmentAccounts.set(r.account_id, r.name);
   } catch (_) { /* no initiatives table (tests) */ }
 
+  const keyIds = keyAccountIds(db, userId); // the rep's Key 50 relationships
+
   const accounts = db.prepare(`
     SELECT a.id, a.name, a.city, a.status, a.purchase_potential, a.unit_count,
       (SELECT COUNT(*) FROM opportunities o WHERE o.account_id = a.id AND o.stage IN ('planning','in_process')) AS open_deals,
@@ -309,13 +312,15 @@ function buildToday(db, { userId, today }) {
     if (since !== null && since < RECENT_TOUCH_DAYS) continue;
     const segmentName = segmentAccounts.get(a.id);
     const onMyList = myTargetAccounts.has(a.id) || myTargetNames.has(a.name.toLowerCase()) || Boolean(segmentName);
-    if (!onMyList && !a.open_deals && !a.purchase_potential) continue;
+    const isKey = keyIds.has(a.id);
+    if (!onMyList && !isKey && !a.open_deals && !a.purchase_potential) continue;
 
     const stake = 0.6 * (a.open_cases / maxCases) + 0.4 * ((a.purchase_potential || 0) / maxPotential);
     const neglect = since === null ? 1 : Math.min(1, since / 90);
-    const score = stake + 0.5 * neglect + (onMyList ? 0.5 : 0);
+    const score = stake + 0.5 * neglect + (onMyList ? 0.5 : 0) + (isKey ? 0.6 : 0);
 
     const reasons = [];
+    if (isKey) reasons.push('On your Key 50');
     if (segmentName) reasons.push(`On your ${segmentName} initiative`);
     else if (onMyList) reasons.push('On your initiative list');
     if (a.open_deals) reasons.push(`${a.open_deals} open deal${a.open_deals === 1 ? '' : 's'}${a.open_cases ? `, ${Math.round(a.open_cases).toLocaleString('en-US')} cases/yr in play` : ''}`);
@@ -324,7 +329,7 @@ function buildToday(db, { userId, today }) {
 
     suggestions.push({
       account_id: a.id, name: a.name, city: a.city, status: a.status,
-      last_touch: a.last_touch, days_since_touch: since, score: Math.round(score * 100) / 100,
+      is_key: isKey, last_touch: a.last_touch, days_since_touch: since, score: Math.round(score * 100) / 100,
       reasons,
     });
   }

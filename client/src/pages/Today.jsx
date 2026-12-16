@@ -202,6 +202,7 @@ function LeadOptionsBubble({ date, anchor, userId, onClose, onAdded }) {
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-semibold text-gray-900 leading-snug">
                   <span className="font-mono text-[10px] text-gray-400 mr-1.5">{i + 1}</span>{o.account_name}
+                  {o.sources?.some(e => e.kind === 'key50') && <span className="ml-1.5 text-[10px] font-semibold text-amber-700">★ Key 50</span>}
                 </p>
                 <span className="flex-shrink-0 text-[10px] font-semibold text-brand-700 opacity-0 group-hover:opacity-100">
                   {adding === o.account_id ? 'Adding…' : '+ Add'}
