@@ -33,6 +33,18 @@ export const api = {
   signProspect: (id, data) => request(`/prospects/${id}/sign`, { method: 'POST', body: data }),
   deleteProspect: (id, userId) => request(`/prospects/${id}?user_id=${userId}`, { method: 'DELETE' }),
 
+  // Client newsletters (marketing)
+  getNewsletterMeta: () => request('/newsletters/meta'),
+  getNewsletters: () => request('/newsletters'),
+  getNewsletter: (id) => request(`/newsletters/${id}`),
+  getNewsletterPreview: (id, contactId) => request(`/newsletters/${id}/preview?${new URLSearchParams(contactId ? { contact_id: contactId } : {})}`),
+  createNewsletter: (data) => request('/newsletters', { method: 'POST', body: data }),
+  updateNewsletter: (id, data) => request(`/newsletters/${id}`, { method: 'PUT', body: data }),
+  deleteNewsletter: (id, userId) => request(`/newsletters/${id}?user_id=${userId}`, { method: 'DELETE' }),
+  sendNewsletter: (id, userId) => request(`/newsletters/${id}/send`, { method: 'POST', body: { user_id: userId } }),
+  draftNewsletterRepEmails: (id, userId) => request(`/newsletters/${id}/rep-emails`, { method: 'POST', body: { user_id: userId } }),
+  setNewsletterOptOut: (contactId, userId, optedOut) => request(`/newsletters/contacts/${contactId}/opt-out`, { method: 'PUT', body: { user_id: userId, opted_out: optedOut } }),
+
   // Accounts
   getAccounts: (params = {}) => request(`/accounts?${new URLSearchParams(params)}`),
   getAccount: (id, userId) => request(`/accounts/${id}${userId ? `?user_id=${userId}` : ''}`),

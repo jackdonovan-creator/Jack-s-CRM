@@ -36,6 +36,7 @@ import WarehouseCheck from './pages/WarehouseCheck';
 import Leads from './pages/Leads';
 import BusinessDevelopment from './pages/BusinessDevelopment';
 import CommunicationHub from './pages/CommunicationHub';
+import Newsletters from './pages/Newsletters';
 import { UserProvider, useUser } from './context/UserContext';
 import { useIsMobile } from './hooks/useIsMobile';
 
@@ -49,6 +50,7 @@ function HomeScreen() {
     case 'office_manager':     return <SampleRoom />;
     case 'warehouse_manager':  return <WarehouseCheck />;
     case 'business_developer': return <BusinessDevelopment />;
+    case 'marketing':          return <Newsletters />;
     case 'ceo':                return <CeoDashboard />;
     case 'client_manager':     return <ClientManagerDashboard />;
     case 'manager':            return isMobile ? <MobileHome /> : <ManagerDashboard />;
@@ -76,6 +78,7 @@ export default function App() {
           <Route path="manufacturers" element={<Manufacturers />} />
           <Route path="distributors" element={<Distributors />} />
           <Route path="campaigns" element={<Campaigns />} />
+          <Route path="newsletters" element={<Newsletters />} />
           <Route path="trade-shows" element={<TradeShows />} />
           <Route path="reports" element={<Reports />} />
           <Route path="hub" element={<CommunicationHub />} />

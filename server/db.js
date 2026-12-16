@@ -921,6 +921,11 @@ try {
   require('./lib/comms').ensureSchema(db);
 } catch (e) { console.error('communication hub schema:', e.message); }
 
+// ── Client newsletters (marketing, top clients × segment) ───────────────────
+try {
+  require('./lib/newsletters').ensureSchema(db);
+} catch (e) { console.error('newsletters schema:', e.message); }
+
 // ── Generate Leads ──────────────────────────────────────────────────────────
 // Menu information on accounts, follow-up tracking on trade show attendees, and
 // the leads Claude drafts for a rep. A lead becomes an opportunity only when the

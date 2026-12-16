@@ -29,6 +29,7 @@ const INFO_ADMIN = { ...INFO_SALES, items: [...INFO_SALES.items, { to: '/import-
 const MARKETING = {
   label: 'Marketing',
   items: [
+    { to: '/newsletters', label: 'Client Newsletters' },
     { to: '/campaigns', label: 'Campaigns' },
     { to: '/trade-shows', label: 'Trade Shows' },
   ],
@@ -108,6 +109,19 @@ const NAV_BY_ROLE = {
       PULL_LIST, SAMPLE_ROOM,
     ] },
   ],
+  marketing: [
+    { label: 'Marketing', items: [
+      { to: '/', label: 'Client Newsletters', end: true },
+      { to: '/campaigns', label: 'Campaigns' },
+      { to: '/trade-shows', label: 'Trade Shows' },
+    ] },
+    { label: 'Information', items: [
+      { to: '/contacts', label: 'Contacts' },
+      { to: '/accounts', label: 'Operators' },
+      { to: '/manufacturers', label: 'Clients' },
+      { to: '/products', label: 'Products' },
+    ] },
+  ],
   business_developer: [
     { label: 'Business Development', items: [
       { to: '/', label: 'New Client Pipeline', end: true },
@@ -125,6 +139,7 @@ const roleLabel = (role) => {
   if (role === 'warehouse_manager') return 'Warehouse Manager';
   if (role === 'client_manager') return 'Client Manager';
   if (role === 'business_developer') return 'Business Developer';
+  if (role === 'marketing')      return 'Marketing';
   if (role === 'manager')        return 'Manager';
   if (role === 'rep')            return 'Sales Rep';
   return role;
@@ -213,6 +228,11 @@ const MOBILE_TABS_BY_ROLE = {
   warehouse_manager: [
     { to: '/', end: true, icon: 'walkthrough', label: 'Walkthrough' },
     { to: '/samples', icon: 'samples', label: 'Sample room' },
+  ],
+  marketing: [
+    { to: '/', end: true, icon: 'orders', label: 'Newsletters' },
+    { to: '/contacts', icon: 'contacts', label: 'Contacts' },
+    { to: '/campaigns', icon: 'hub', label: 'Campaigns' },
   ],
   business_developer: [
     { to: '/', end: true, icon: 'pipeline', label: 'Pipeline' },

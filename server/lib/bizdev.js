@@ -20,7 +20,7 @@ const OPEN_STAGES = STAGE_KEYS.filter(k => k !== 'signed' && k !== 'lost');
 const SOURCES = ['Trade show', 'Referral', 'Inbound', 'Cold outreach', 'Distributor intro', 'Broker network'];
 // Who can add and change prospects. Everyone else may look.
 const EDIT_ROLES = ['business_developer', 'ceo', 'manager'];
-const ROLES = ['manager', 'rep', 'ceo', 'client_manager', 'office_manager', 'warehouse_manager', 'business_developer'];
+const ROLES = ['manager', 'rep', 'ceo', 'client_manager', 'office_manager', 'warehouse_manager', 'business_developer', 'marketing'];
 
 const stageProbability = (stage) => (STAGES.find(s => s.key === stage) || {}).probability ?? 0;
 
@@ -28,7 +28,7 @@ const stageProbability = (stage) => (STAGES.find(s => s.key === stage) || {}).pr
 
 function ensureRole(db) {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get();
-  if (!row || row.sql.includes("'business_developer'")) return;
+  if (!row || ROLES.every(r => row.sql.includes(`'${r}'`))) return;
   // SQLite can't alter a CHECK constraint, so rebuild users keeping every column.
   const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
   const extra = cols.filter(c => !['id', 'name', 'role', 'email', 'title', 'created_at'].includes(c));
@@ -50,7 +50,7 @@ function ensureRole(db) {
       db.exec('DROP TABLE users');
       db.exec('ALTER TABLE users_roles_new RENAME TO users');
     })();
-    console.log('[migration] users table now allows business_developer');
+    console.log('[migration] users table now allows every role:', ROLES.join(', '));
   } finally {
     db.pragma('foreign_keys = ON');
   }
