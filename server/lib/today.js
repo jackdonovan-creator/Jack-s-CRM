@@ -278,6 +278,13 @@ function buildToday(db, { userId, today }) {
 
   const myTargetAccounts = new Set(opTargets.filter(t => !t.resolved && t.account_id).map(t => t.account_id));
   const myTargetNames = new Set(opTargets.filter(t => !t.resolved).map(t => t.operator_name.toLowerCase()));
+  // Operators on this rep's segment initiatives this quarter (e.g. "Q1 Pizza").
+  const segmentAccounts = new Map();
+  try {
+    const [yy, qq] = [Number(today.slice(0, 4)), Math.ceil(Number(today.slice(5, 7)) / 3)];
+    for (const r of db.prepare(`SELECT ia.account_id, i.name FROM initiative_accounts ia JOIN initiatives i ON i.id = ia.initiative_id
+      WHERE ia.user_id = ? AND ia.status = 'open' AND i.year = ? AND i.quarter = ?`).all(userId, yy, qq)) segmentAccounts.set(r.account_id, r.name);
+  } catch (_) { /* no initiatives table (tests) */ }
 
   const accounts = db.prepare(`
     SELECT a.id, a.name, a.city, a.status, a.purchase_potential, a.unit_count,
@@ -300,7 +307,8 @@ function buildToday(db, { userId, today }) {
     if (upcomingNames.has(a.name.toLowerCase())) continue;
     const since = daysBetween(a.last_touch, today);
     if (since !== null && since < RECENT_TOUCH_DAYS) continue;
-    const onMyList = myTargetAccounts.has(a.id) || myTargetNames.has(a.name.toLowerCase());
+    const segmentName = segmentAccounts.get(a.id);
+    const onMyList = myTargetAccounts.has(a.id) || myTargetNames.has(a.name.toLowerCase()) || Boolean(segmentName);
     if (!onMyList && !a.open_deals && !a.purchase_potential) continue;
 
     const stake = 0.6 * (a.open_cases / maxCases) + 0.4 * ((a.purchase_potential || 0) / maxPotential);
@@ -308,7 +316,8 @@ function buildToday(db, { userId, today }) {
     const score = stake + 0.5 * neglect + (onMyList ? 0.5 : 0);
 
     const reasons = [];
-    if (onMyList) reasons.push('On your initiative list');
+    if (segmentName) reasons.push(`On your ${segmentName} initiative`);
+    else if (onMyList) reasons.push('On your initiative list');
     if (a.open_deals) reasons.push(`${a.open_deals} open deal${a.open_deals === 1 ? '' : 's'}${a.open_cases ? `, ${Math.round(a.open_cases).toLocaleString('en-US')} cases/yr in play` : ''}`);
     if (a.purchase_potential) reasons.push(`$${Math.round(a.purchase_potential).toLocaleString('en-US')} purchase potential`);
     reasons.push(since === null ? 'No visit on record' : `Last touch ${since} days ago`);

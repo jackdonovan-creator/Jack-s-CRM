@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../api';
+import SegmentInitiatives from '../components/SegmentInitiatives';
 import { useUser } from '../context/UserContext';
 
 const YEARS = [2025, 2026, 2027];
@@ -920,6 +921,7 @@ export default function OperatorTargets() {
   const [distInitiatives, setDistInitiatives] = useState([]);
   const [loading, setLoading]             = useState(true);
   const [showNewForm, setShowNewForm]     = useState(false);
+  const [segmentCount, setSegmentCount]   = useState(0);
 
   const isManager = currentUser?.role === 'manager';
   const isCeo     = currentUser?.role === 'ceo';
@@ -1006,13 +1008,24 @@ export default function OperatorTargets() {
             {reps.map(u => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
           </select>
         )}
-        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gray-500">
+        {(targets.length > 0 || segmentCount === 0) && <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-gray-500">
           {groups.length} operators · {targets.length} initiatives{distInitiatives.length > 0 && ` · ${distInitiatives.length} distributor`}
-        </span>
+        </span>}
         <button onClick={() => setShowNewForm(true)} disabled={showNewForm} className="btn-primary ml-auto disabled:opacity-50">
           + Add Initiative
         </button>
       </div>
+
+      {/* Segment initiatives planned by the client manager (e.g. "Q1 Pizza") */}
+      {!manufacturerId && currentUser && (
+        <SegmentInitiatives
+          year={year} quarter={quarter}
+          userId={isCeo ? null : (!isManager ? currentUser.id : (selectedUserId || null))}
+          divisionId={isCeo ? (selectedDivisionId || null) : null}
+          showRep={isManager || isCeo}
+          onLoaded={setSegmentCount}
+        />
+      )}
 
       {/* New initiative form */}
       {showNewForm && (
@@ -1035,7 +1048,8 @@ export default function OperatorTargets() {
       {/* All initiatives (operator groups + distributor initiatives) */}
       {loading ? (
         <div className="text-center text-gray-400 text-sm py-12">Loading…</div>
-      ) : groups.length === 0 && distInitiatives.length === 0 ? (
+      ) : groups.length === 0 && distInitiatives.length === 0 && segmentCount > 0 ? null
+        : groups.length === 0 && distInitiatives.length === 0 ? (
         <div className="text-center py-12 text-gray-400 border-2 border-dashed border-gray-100 rounded-xl">
           <p className="font-medium text-gray-500">No initiatives for this period</p>
           <p className="text-sm mt-1">Click "Add Initiative" above to create the first one.</p>
