@@ -44,8 +44,8 @@ function SeriesCard({ s, active, onOpen }) {
   );
 }
 
-function NewNewsletterModal({ meta, userId, onClose, onCreated }) {
-  const [clientId, setClientId] = useState(meta.clients[0]?.id || '');
+function NewNewsletterModal({ meta, userId, defaultClientId, onClose, onCreated }) {
+  const [clientId, setClientId] = useState(defaultClientId || meta.clients[0]?.id || '');
   const [segment, setSegment] = useState('mexican');
   const [sendDate, setSendDate] = useState(() => localISO(new Date(Date.now() + 7 * 864e5)));
   const [busy, setBusy] = useState(false);
@@ -66,9 +66,9 @@ function NewNewsletterModal({ meta, userId, onClose, onCreated }) {
         <label className="block">
           <span className="label">Client</span>
           <select className="input" value={clientId} onChange={e => setClientId(Number(e.target.value))}>
-            {meta.clients.map(c => <option key={c.id} value={c.id}>{c.name} ({tierLabel(c.tier)})</option>)}
+            {meta.clients.map(c => <option key={c.id} value={c.id}>{c.rank}. {c.name} ({tierLabel(c.tier)})</option>)}
           </select>
-          <span className="text-xs text-gray-500">Top clients only: Kraft Heinz and Tier 1.</span>
+          <span className="text-xs text-gray-500">Top 10 clients: Kraft Heinz, then the most cases won this year.</span>
         </label>
         <label className="block">
           <span className="label">Segment</span>
@@ -350,7 +350,7 @@ function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
     <div className="space-y-4">
       <div className="card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-[420px]">
             <div className="flex items-center gap-2"><StatusPill status={nl.status} /><span className="text-xs text-gray-500">{nl.manufacturer_name} · {nl.segment_label}</span></div>
             {editable
               ? <input className="text-xl font-display font-bold text-gray-900 mt-1 w-full bg-transparent border-b border-transparent hover:border-gray-200 focus:border-brand-400 focus:outline-none" value={form.title} onChange={set('title')} />
@@ -472,6 +472,31 @@ function Editor({ nl, canEdit, userId, meta, onReload, onDeleted }) {
   );
 }
 
+// Pick a top-10 client and flip between them; the list below shows that client's newsletters.
+function ClientPicker({ clients, value, onChange, series }) {
+  const idx = clients.findIndex(c => c.id === value);
+  const go = (d) => { const n = clients[(idx + d + clients.length) % clients.length]; if (n) onChange(n.id); };
+  const count = (id) => (series || []).filter(s => s.manufacturer_id === id).reduce((n, s) => n + s.issues.length, 0);
+  const cur = clients[idx];
+  return (
+    <div className="card p-3 flex flex-wrap items-center gap-3">
+      <span className="font-mono text-[11px] uppercase tracking-wide text-gray-500">Top 10 clients</span>
+      <div className="flex items-center gap-1 flex-1 min-w-[260px]">
+        <button className="btn-neutral px-3" onClick={() => go(-1)} aria-label="Previous client">‹</button>
+        <select className="input font-semibold text-gray-900" value={value || ''} onChange={e => onChange(Number(e.target.value))}>
+          {clients.map(c => (
+            <option key={c.id} value={c.id}>
+              {c.rank}. {c.name} · {c.cases_won.toLocaleString()} cases won · {count(c.id) ? `${count(c.id)} newsletter${count(c.id) === 1 ? '' : 's'}` : 'none yet'}
+            </option>
+          ))}
+        </select>
+        <button className="btn-neutral px-3" onClick={() => go(1)} aria-label="Next client">›</button>
+      </div>
+      {cur && <span className="text-xs text-gray-500">{tierLabel(cur.tier)} · #{cur.rank} by cases won this year</span>}
+    </div>
+  );
+}
+
 export default function Newsletters() {
   const { currentUser } = useUser();
   const [params, setParams] = useSearchParams();
@@ -484,15 +509,26 @@ export default function Newsletters() {
 
   const loadList = useCallback(() => api.getNewsletters().then(setSeries), []);
   useEffect(() => { api.getNewsletterMeta().then(setMeta); loadList(); }, [loadList]);
-  const open = (id) => setParams(id ? { id: String(id) } : {});
-  useEffect(() => {
-    if (!series) return;
-    if (!selectedId && series.length) { const s = series.find(x => x.draft) || series[0]; open(s.draft?.id || s.issues[0].id); return; }
-    if (selectedId) api.getNewsletter(selectedId).then(setNl).catch(() => setNl(null));
-  }, [selectedId, series]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selectedSeries = series?.find(s => s.issues.some(i => i.id === selectedId));
+  const clientId = Number(params.get('client')) || selectedSeries?.manufacturer_id || meta?.clients[0]?.id || null;
+  const visible = (series || []).filter(s => s.manufacturer_id === clientId);
+  const open = (id, client = clientId) => setParams(id ? { client: String(client), id: String(id) } : client ? { client: String(client) } : {});
+  const firstIssue = (list) => { const s = list.find(x => x.draft) || list[0]; return s ? (s.draft?.id || s.issues[0].id) : null; };
 
+  useEffect(() => {
+    if (!series || !meta) return;
+    if (!selectedId || (selectedSeries && selectedSeries.manufacturer_id !== clientId)) {
+      const id = firstIssue(visible);
+      if (id) { open(id); return; }
+      setNl(null); return;
+    }
+    api.getNewsletter(selectedId).then(setNl).catch(() => setNl(null));
+  }, [selectedId, series, meta, clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickClient = (id) => { const list = (series || []).filter(s => s.manufacturer_id === id); const first = firstIssue(list); open(first, id); };
   const reload = async () => { await loadList(); setNl(await api.getNewsletter(selectedId)); };
-  const current = series?.find(s => s.issues.some(i => i.id === selectedId));
+  const current = selectedSeries;
+  const client = meta?.clients.find(c => c.id === clientId);
 
   return (
     <div className="p-4 md:p-6 space-y-5">
@@ -504,11 +540,18 @@ export default function Newsletters() {
         {canEdit && meta && <button className="btn-primary" onClick={() => setShowNew(true)}>+ New newsletter</button>}
       </div>
 
-      {!series ? <div className="text-sm text-gray-500">Loading…</div> : (
+      {meta && <ClientPicker clients={meta.clients} value={clientId} onChange={pickClient} series={series} />}
+
+      {!series || !meta ? <div className="text-sm text-gray-500">Loading…</div> : (
         <div className="grid lg:grid-cols-[300px_1fr] gap-5 items-start">
           <div className="space-y-2">
-            {series.map(s => <SeriesCard key={s.key} s={s} active={current?.key === s.key} onOpen={open} />)}
-            {!series.length && <div className="card p-4 text-sm text-gray-500">No newsletters yet. Start one for a top client and a segment.</div>}
+            {visible.map(s => <SeriesCard key={s.key} s={s} active={current?.key === s.key} onOpen={open} />)}
+            {!visible.length && (
+              <div className="card p-4 text-sm text-gray-600 space-y-3">
+                <div>No newsletters for {client?.name || 'this client'} yet.</div>
+                {canEdit && <button className="btn-primary w-full" onClick={() => setShowNew(true)}>Start a {client?.name} newsletter</button>}
+              </div>
+            )}
             {current && current.issues.length > 1 && (
               <div className="card p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wide text-gray-400 mb-1">{current.manufacturer_name} · {current.segment_label} issues</div>
@@ -520,13 +563,13 @@ export default function Newsletters() {
               </div>
             )}
           </div>
-          <div>{nl && meta ? <Editor nl={nl} canEdit={canEdit} userId={currentUser?.id} meta={meta} onReload={reload} onDeleted={() => { open(null); loadList(); }} /> : null}</div>
+          <div>{nl && current && current.manufacturer_id === clientId ? <Editor nl={nl} canEdit={canEdit} userId={currentUser?.id} meta={meta} onReload={reload} onDeleted={() => { open(null); loadList(); }} /> : null}</div>
         </div>
       )}
 
       {showNew && meta && (
-        <NewNewsletterModal meta={meta} userId={currentUser?.id} onClose={() => setShowNew(false)}
-          onCreated={async (created) => { setShowNew(false); await loadList(); open(created.id); }} />
+        <NewNewsletterModal meta={meta} userId={currentUser?.id} defaultClientId={clientId} onClose={() => setShowNew(false)}
+          onCreated={async (created) => { setShowNew(false); await loadList(); open(created.id, created.manufacturer_id); }} />
       )}
     </div>
   );

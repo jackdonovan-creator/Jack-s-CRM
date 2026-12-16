@@ -1,5 +1,5 @@
-// Client newsletters: marketing sends one newsletter per top client (Kraft Heinz
-// and Tier 1) and segment, e.g. "Kraft Heinz for Mexican kitchens". The audience
+// Client newsletters: marketing sends one newsletter per top-10 client (Kraft Heinz
+// first, then by cases won this year) and segment, e.g. "Kraft Heinz for Mexican kitchens". The audience
 // is never stored ahead of time: it is read from the contact list each time, so a
 // contact added today at a taqueria is on the next Mexican issue.
 //
@@ -13,7 +13,7 @@ const { renderNewsletterHtml, KITCHENS } = require('./newsletterHtml');
 
 const MODEL = 'claude-opus-5-5';
 const AI_TIMEOUT_MS = 30000;
-const TOP_TIERS = ['KH', '1'];
+const TOP_LIMIT = 10;
 const EDIT_ROLES = ['marketing', 'manager', 'ceo', 'client_manager'];
 // How close together the newsletter and the rep's email have to land to count as "two shots".
 const PAIR_WINDOW_DAYS = 21;
@@ -83,10 +83,20 @@ const clip = (text, n) => {
 };
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
 
-function topClients(db) {
-  return db.prepare(`SELECT id, name, tier FROM manufacturers WHERE active = 1 AND tier IN (${TOP_TIERS.map(() => '?').join(',')})`)
-    .all(...TOP_TIERS)
-    .sort((a, b) => (a.tier === 'KH' ? -1 : b.tier === 'KH' ? 1 : a.name.localeCompare(b.name)));
+/**
+ * The top 10 clients newsletters are for: Kraft Heinz first, then by this year's
+ * Annual Cases Won (won deals' SKU lines by expected close date), ties by tier then name.
+ */
+function topClients(db, { limit = TOP_LIMIT, year = Number(today().slice(0, 4)) } = {}) {
+  const rows = db.prepare(`SELECT m.id, m.name, m.tier, COALESCE((
+      SELECT SUM(op.quantity) FROM opportunity_products op JOIN opportunities o ON o.id = op.opportunity_id
+      JOIN products p ON p.id = op.product_id
+      WHERE p.manufacturer_id = m.id AND o.stage = 'won' AND substr(o.expected_close_date, 1, 4) = ?), 0) AS cases_won
+    FROM manufacturers m WHERE m.active = 1`).all(String(year));
+  const tierRank = t => (t === 'KH' ? 0 : Number(t) || 9);
+  return rows.sort((a, b) => (a.tier === 'KH' ? -1 : b.tier === 'KH' ? 1 : 0) || b.cases_won - a.cases_won
+    || tierRank(a.tier) - tierRank(b.tier) || a.name.localeCompare(b.name))
+    .slice(0, limit).map((c, i) => ({ ...c, rank: i + 1, cases_won: Math.round(c.cases_won) }));
 }
 
 /** The rep who works each account: the rep on its initiative, else whoever last logged a call there. */
@@ -282,7 +292,10 @@ function pickProducts(db, manufacturerId, segmentKey, initiativeId) {
       WHERE ip.initiative_id = ? AND p.manufacturer_id = ? ORDER BY p.name`).all(initiativeId, manufacturerId).map(r => r.id);
     if (ids.length) return ids.slice(0, 4);
   }
-  return seg.suggestProducts(db, segmentKey, [manufacturerId]).slice(0, 4);
+  const fit = seg.suggestProducts(db, segmentKey, [manufacturerId]).slice(0, 4);
+  if (fit.length) return fit;
+  // Nothing in the line names the segment's ingredients: lead with the client's first few products.
+  return db.prepare('SELECT id FROM products WHERE manufacturer_id = ? AND active = 1 ORDER BY id LIMIT 3').all(manufacturerId).map(r => r.id);
 }
 
 // What's showing up on menus, per segment, for the newsletter's ON TREND block.
@@ -294,37 +307,52 @@ const SEGMENT_TRENDS = {
   burgers: [['Swicy', 'Hot honey chicken sandwiches and wings.'], ['House cremas', 'Signature burger sauces guests ask for by name.']],
 };
 
+// "Yellow Onions 50lb" → "Yellow Onions", "Heinz Tomato Ketchup #10 Can" → "Heinz Tomato Ketchup".
+const shortName = (name) => String(name || '').replace(/\s+#?\d[\d./]*\s*(lb|lbs|oz|gal|qt|pt|ct|can|kg|%)?\b.*$/i, '').trim() || name;
+
 function draftByRules({ client, segment, products, initiative, sendDate }) {
   const month = MONTHS[Number(sendDate.slice(5, 7)) - 1];
   const kitchens = KITCHENS[segment.key] || `${segment.label.toLowerCase()} operators`;
-  const names = products.map(p => p.name);
+  const short = products.map(p => shortName(p.name));
+  const pair = short.slice(0, 2).join(' and ');
   const key = initiative?.notes
     ? initiative.notes.split(/[.;]/)[0].trim()
-    : names.length ? `Put ${names.slice(0, 2).join(' and ')} to work on your menu` : `${client.name} products built for ${kitchens}`;
+    : short.length ? `${pair} from ${client.name}, picked for ${kitchens}` : `${client.name} products built for ${kitchens}`;
+  const dishes = segment.menu.slice(0, 3);
   const lines = [
     `Hi {{first_name}},`,
     '',
-    `Here is your ${month} update from ${client.name}, written for ${kitchens} like yours.`,
-    '',
-    'THIS MONTH',
-    `${key}.`,
+    `Here is your ${month} playbook from ${client.name}, written for ${kitchens} like yours: what to put on the menu, why it sells, and how to try it free.`,
     '',
   ];
+  if (short.length) {
+    lines.push('BY THE NUMBERS',
+      `${products.length} | ${products.length === 1 ? 'product' : 'products'} picked for ${kitchens}`,
+      `${Math.max(1, Math.min(dishes.length, short.length))} | menu ideas in this issue`,
+      '$0 | for samples, dropped off by your rep', '');
+  }
+  lines.push(`THIS MONTH: ${(short[0] || client.name).toUpperCase()}`,
+    `${key}. ${short[0] ? `${short[0]} holds up on a busy line and tastes the same on every plate, so guests get the dish they came back for.` : ''}`.trim(), '');
+  const trends = SEGMENT_TRENDS[segment.key];
+  if (trends && short[0]) {
+    lines.push('ON TREND');
+    for (const [name, what] of trends) lines.push(`${name} | ${what} | Make it with ${short[0]}.`);
+    lines.push('');
+  }
+  if (short.length && dishes.length) {
+    const ideas = dishes.slice(0, Math.max(1, Math.min(dishes.length, short.length))).map((d, i) => `${short[i % short.length]} in your ${d}`);
+    lines.push(`MENU IDEA: ${ideas[0].toUpperCase()}`,
+      `Start with ${ideas.join(', then ')}. Run it as a special for two weeks and watch what guests reorder.`, '');
+  } else {
+    lines.push('MENU IDEA',
+      `Pick one dish your guests already order and swap in ${short[0] || `a ${client.name} product`}. Most kitchens see the difference in consistency and prep time within a week.`, '');
+  }
   if (products.length) {
     lines.push('FEATURED PRODUCTS');
     for (const p of products) lines.push(`• ${p.name}${p.pack_size ? ` (${p.pack_size})` : ''}${p.description ? `: ${p.description}` : ''}`);
     lines.push('');
   }
-  const trends = SEGMENT_TRENDS[segment.key];
-  if (trends && names[0]) {
-    lines.push('ON TREND');
-    for (const [name, what] of trends) lines.push(`${name} | ${what} | Make it with ${names[0]}.`);
-    lines.push('');
-  }
   lines.push(
-    'MENU IDEA',
-    `Pick one dish your guests already order and swap in ${names[0] || `a ${client.name} product`}. Most kitchens see the difference in consistency and prep time within a week.`,
-    '',
     'WANT TO TRY IT?',
     `Reply to this email or ask {{rep_name}}, your rep, for samples. We'll bring them by.`,
     '',
@@ -332,7 +360,7 @@ function draftByRules({ client, segment, products, initiative, sendDate }) {
   );
   return {
     title: `${client.name} for ${segment.label}: ${month}`,
-    subject: clip(`${month}: ${key}`, 80),
+    subject: clip(short.length ? `Your ${month} menu playbook: ${short.slice(0, 2).join(' + ')}` : `${month}: ${key}`, 80),
     key_message: key,
     body: lines.join('\n'),
   };
@@ -368,7 +396,7 @@ async function askClaude(client, system, prompt, maxTokens = 2500) {
 async function draftNewsletter(db, anthropic, { manufacturerId, segmentKey, sendDate, userId }) {
   const client = db.prepare('SELECT id, name, tier FROM manufacturers WHERE id = ?').get(manufacturerId);
   if (!client) throw new Error('Client not found');
-  if (!TOP_TIERS.includes(client.tier)) throw new Error('Newsletters are for top clients (Kraft Heinz and Tier 1) only');
+  if (!topClients(db).some(c => c.id === client.id)) throw new Error('Newsletters are for the top 10 clients only');
   const segment = seg.segmentByKey(segmentKey);
   if (!segment) throw new Error(`Unknown segment ${segmentKey}`);
   const date = sendDate || today();
@@ -561,6 +589,6 @@ function preview(db, id, contactId, overrides = {}) {
 
 module.exports = {
   preview,
-  TOP_TIERS, EDIT_ROLES, PAIR_WINDOW_DAYS, ensureSchema, topClients, audience, loadNewsletter, detail, listSeries,
+  TOP_LIMIT, EDIT_ROLES, PAIR_WINDOW_DAYS, ensureSchema, topClients, audience, loadNewsletter, detail, listSeries,
   repsByAccount, draftByRules, draftNewsletter, updateNewsletter, sendNewsletter, draftRepFollowUps, repEmailByRules, merge, matchingInitiatives,
 };
