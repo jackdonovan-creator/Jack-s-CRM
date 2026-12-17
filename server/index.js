@@ -84,4 +84,5 @@ app.listen(PORT, () => {
   console.log(`Jack's CRM server running on http://localhost:${PORT}`);
   require('./lib/recapScheduler').startRecapScheduler(db);
   require('./lib/samplePull').startPullScheduler(db);
+  require('./lib/inactiveDeals').startInactiveDealSweep(db);
 });

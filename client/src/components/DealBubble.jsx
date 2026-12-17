@@ -11,7 +11,7 @@ const STAGE_PILL = {
   won: 'bg-green-50 text-green-700 ring-green-200',
   lost: 'bg-red-50 text-red-700 ring-red-200',
 };
-const LOSS_REASONS = { price: 'Price', quality: 'Quality', distribution: 'Distribution', no_activity: 'No activity' };
+const LOSS_REASONS = { price: 'Price', quality: 'Quality', distribution: 'Distribution', no_activity: 'No activity', inactivity: 'Inactivity' };
 const num = n => Math.round(Number(n) || 0).toLocaleString();
 
 export function StagePill({ stage, className = '' }) {
