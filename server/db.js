@@ -722,26 +722,8 @@ db.exec(`
   )
 `);
 
-// Demo coverage (once only): Kraft Heinz in every area, Tier 1 in several,
-// Tier 2 in a few, Tier 3 in Chicago only. Real coverage is edited on the
-// Manufacturers page.
-try {
-  const hasRows = db.prepare('SELECT COUNT(*) AS c FROM manufacturer_divisions').get().c > 0;
-  const divs = db.prepare('SELECT id FROM divisions ORDER BY sort_order, id').all().map(d => d.id);
-  if (!hasRows && divs.length) {
-    const ins = db.prepare('INSERT OR IGNORE INTO manufacturer_divisions (manufacturer_id, division_id) VALUES (?, ?)');
-    const mfrs = db.prepare('SELECT id, tier FROM manufacturers').all();
-    db.transaction(() => {
-      for (const m of mfrs) {
-        const n = m.tier === 'KH' ? divs.length
-          : m.tier === '1' ? 3 + (m.id % 6)
-          : m.tier === '2' ? 1 + (m.id % 4)
-          : 1;
-        for (const d of divs.slice(0, Math.min(n, divs.length))) ins.run(m.id, d);
-      }
-    })();
-  }
-} catch (e) { console.error('manufacturer areas seed:', e.message); }
+// Demo coverage is seeded from index.js (lib/manufacturerAreas.js), after
+// seed.js has created the manufacturers.
 
 // Seed Sarah Mitchell as client_manager.
 // Strategy: try the INSERT first; if it fails because the role constraint
