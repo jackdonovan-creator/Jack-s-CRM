@@ -4,11 +4,9 @@
 
 const { callIdeas } = require('./callIdeas');
 const { makeEstimator } = require('./caseEstimate');
-const { keyAccountIds } = require('./keyAccounts');
 const DAY_MS = 86400000;
 const DUE_SOON_DAYS = 14;      // a due date this close counts as "due soon"
 const STALE_DEAL_DAYS = 21;    // an open deal untouched this long needs a follow-up
-const RECENT_TOUCH_DAYS = 14;  // accounts touched this recently aren't suggested
 const MISSED_CALL_DAYS = 14;   // how far back unlogged planned calls are surfaced
 const LIST_LIMIT = 6;
 
@@ -60,8 +58,6 @@ function initiativeStatus({ dueDate, year, quarter, lastCallDate }, today) {
   return null;
 }
 
-const STATUS_ORDER = { overdue: 0, due_soon: 1, not_started: 2 };
-const TIER_ORDER = { KH: 0, '1': 1, '2': 2, '3': 3 };
 
 // Monday..Friday of the week that contains `iso` (a weekend date counts toward
 // the week just ending).
@@ -124,74 +120,6 @@ function buildToday(db, { userId, today }) {
   }
 
 
-  // ── Initiatives that are behind ───────────────────────────────────────────
-  const behind = [];
-  const coveredDeals = new Set(); // deals already shown through a behind initiative
-  const oppIdsForTarget = db.prepare('SELECT opportunity_id FROM operator_call_target_clients WHERE target_id = ? AND opportunity_id IS NOT NULL');
-  const opTargets = db.prepare(`
-    SELECT oct.id, oct.operator_name, oct.year, oct.quarter, oct.due_date, oct.manufacturer_id,
-      m.name AS manufacturer_name, m.tier,
-      (SELECT MIN(octc.account_id) FROM operator_call_target_clients octc WHERE octc.target_id = oct.id) AS account_id,
-      EXISTS (SELECT 1 FROM operator_call_target_clients octc JOIN opportunities o ON o.id = octc.opportunity_id
-              WHERE octc.target_id = oct.id AND o.stage IN ('won','lost')) AS resolved,
-      (SELECT MAX(activity_date) FROM sales_logs sl WHERE sl.user_id = oct.user_id AND sl.stage = 'complete'
-         AND LOWER(sl.operator_name) = LOWER(oct.operator_name) AND sl.manufacturer_id = oct.manufacturer_id) AS last_call
-    FROM operator_call_targets oct
-    JOIN manufacturers m ON m.id = oct.manufacturer_id
-    WHERE oct.user_id = ?
-  `).all(userId);
-  for (const t of opTargets) {
-    if (t.resolved) continue;
-    const s = initiativeStatus({ dueDate: t.due_date, year: t.year, quarter: t.quarter, lastCallDate: t.last_call }, today);
-    if (!s) continue;
-    for (const id of oppIdsForTarget.all(t.id)) coveredDeals.add(id.opportunity_id);
-    behind.push({
-      kind: 'operator',
-      title: `${t.manufacturer_name} at ${t.operator_name}`,
-      manufacturer_name: t.manufacturer_name,
-      tier: t.tier,
-      due_date: t.due_date,
-      ...s,
-      last_call: t.last_call,
-      account_id: t.account_id,
-      link: `/operator-targets/${t.manufacturer_id}?year=${t.year}&quarter=${t.quarter}&user_id=${userId}`,
-    });
-  }
-
-  const distInits = db.prepare(`
-    SELECT di.id, di.distributor_name, di.year, di.quarter, di.due_date, di.manufacturer_id,
-      m.name AS manufacturer_name, m.tier,
-      (SELECT COUNT(*) FROM distributor_initiative_products p WHERE p.initiative_id = di.id) AS products,
-      (SELECT COUNT(*) FROM distributor_initiative_products p WHERE p.initiative_id = di.id AND p.stage IN ('won','lost')) AS products_resolved,
-      (SELECT MAX(activity_date) FROM sales_logs sl WHERE sl.user_id = di.user_id AND sl.stage = 'complete'
-         AND sl.type = 'distributor_call' AND sl.manufacturer_id = di.manufacturer_id
-         AND (sl.distributor_id = di.distributor_id OR LOWER(sl.distributor_name) = LOWER(di.distributor_name))) AS last_call
-    FROM distributor_initiatives di
-    JOIN manufacturers m ON m.id = di.manufacturer_id
-    WHERE di.user_id = ?
-  `).all(userId);
-  for (const t of distInits) {
-    if (t.products > 0 && t.products_resolved === t.products) continue;
-    const s = initiativeStatus({ dueDate: t.due_date, year: t.year, quarter: t.quarter, lastCallDate: t.last_call }, today);
-    if (!s) continue;
-    behind.push({
-      kind: 'distributor',
-      title: `${t.manufacturer_name} at ${t.distributor_name}`,
-      manufacturer_name: t.manufacturer_name,
-      tier: t.tier,
-      due_date: t.due_date,
-      ...s,
-      last_call: t.last_call,
-      progress: t.products ? `${t.products_resolved} of ${t.products} products decided` : null,
-      link: '/distributor-initiatives',
-    });
-  }
-  behind.sort((a, b) =>
-    (STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
-    || ((TIER_ORDER[a.tier] ?? 9) - (TIER_ORDER[b.tier] ?? 9))
-    // overdue: most recently due first (still recoverable); due soon: soonest first
-    || (a.status === 'overdue' ? (a.days ?? 0) - (b.days ?? 0) : (a.days ?? 0) - (b.days ?? 0)));
-
   // ── Follow-ups ────────────────────────────────────────────────────────────
   const followUps = [];
 
@@ -220,8 +148,7 @@ function buildToday(db, { userId, today }) {
   }
 
   // Open deals tied to this rep (through their initiatives) that are past or near
-  // their close date, or that nobody has touched in a while. Deals whose initiative
-  // is already listed as behind are left out so the same item doesn't show twice.
+  // their close date, or that nobody has touched in a while.
   const deals = db.prepare(`
     SELECT o.id, o.title, o.stage, o.expected_close_date, o.account_id,
       acc.name AS account_name,
@@ -237,12 +164,11 @@ function buildToday(db, { userId, today }) {
       )
   `).all(userId, userId);
   for (const d of deals) {
-    if (coveredDeals.has(d.id)) continue;
     const toClose = daysBetween(today, d.expected_close_date);
     const sinceTouch = daysBetween(d.last_touch, today);
     let reason = null;
     if (toClose !== null && toClose < 0) reason = `Close date passed ${-toClose} days ago`;
-    else if (toClose !== null && toClose <= DUE_SOON_DAYS) reason = `Closes in ${toClose} day${toClose === 1 ? '' : 's'}`;
+    else if (toClose !== null && toClose <= DUE_SOON_DAYS) reason = toClose === 0 ? 'Closes today' : `Closes in ${toClose} day${toClose === 1 ? '' : 's'}`;
     else if (d.stage === 'in_process' && (sinceTouch === null || sinceTouch >= STALE_DEAL_DAYS)) {
       reason = sinceTouch === null ? 'In process, no activity logged' : `In process, no activity in ${sinceTouch} days`;
     }
@@ -267,74 +193,6 @@ function buildToday(db, { userId, today }) {
     return (a.date || '9999').localeCompare(b.date || '9999');
   });
 
-  // ── Suggested accounts to visit ───────────────────────────────────────────
-  // Every operator is a candidate (accounts have no owning rep yet). Rank by what's
-  // at stake there, boosted when it's on this rep's initiative list, and skip anything
-  // touched recently or already on the calendar this week.
-  const upcomingNames = new Set(db.prepare(`
-    SELECT LOWER(operator_name) AS n FROM sales_logs
-    WHERE user_id = ? AND stage = 'planning' AND operator_name IS NOT NULL
-      AND activity_date BETWEEN ? AND ?
-  `).all(userId, today, lastDay).map(r => r.n));
-
-  const myTargetAccounts = new Set(opTargets.filter(t => !t.resolved && t.account_id).map(t => t.account_id));
-  const myTargetNames = new Set(opTargets.filter(t => !t.resolved).map(t => t.operator_name.toLowerCase()));
-  // Operators on this rep's segment initiatives this quarter (e.g. "Q1 Pizza").
-  const segmentAccounts = new Map();
-  try {
-    const [yy, qq] = [Number(today.slice(0, 4)), Math.ceil(Number(today.slice(5, 7)) / 3)];
-    for (const r of db.prepare(`SELECT ia.account_id, i.name FROM initiative_accounts ia JOIN initiatives i ON i.id = ia.initiative_id
-      WHERE ia.user_id = ? AND ia.status = 'open' AND i.year = ? AND i.quarter = ?`).all(userId, yy, qq)) segmentAccounts.set(r.account_id, r.name);
-  } catch (_) { /* no initiatives table (tests) */ }
-
-  const keyIds = keyAccountIds(db, userId); // the rep's Key 50 relationships
-
-  const accounts = db.prepare(`
-    SELECT a.id, a.name, a.city, a.status, a.purchase_potential, a.unit_count,
-      (SELECT COUNT(*) FROM opportunities o WHERE o.account_id = a.id AND o.stage IN ('planning','in_process')) AS open_deals,
-      (SELECT COALESCE(SUM(COALESCE(o.annual_cases,
-         (SELECT SUM(op.quantity) FROM opportunity_products op WHERE op.opportunity_id = o.id), 0)), 0)
-       FROM opportunities o WHERE o.account_id = a.id AND o.stage IN ('planning','in_process')) AS open_cases,
-      (SELECT MAX(d) FROM (
-         SELECT MAX(activity_date) AS d FROM activities WHERE account_id = a.id AND activity_date <= ?
-         UNION ALL
-         SELECT MAX(activity_date) FROM sales_logs WHERE LOWER(operator_name) = LOWER(a.name) AND stage = 'complete' AND activity_date <= ?
-      )) AS last_touch
-    FROM accounts a
-  `).all(today, today);
-
-  const maxPotential = Math.max(1, ...accounts.map(a => a.purchase_potential || 0));
-  const maxCases = Math.max(1, ...accounts.map(a => a.open_cases || 0));
-  const suggestions = [];
-  for (const a of accounts) {
-    if (upcomingNames.has(a.name.toLowerCase())) continue;
-    const since = daysBetween(a.last_touch, today);
-    if (since !== null && since < RECENT_TOUCH_DAYS) continue;
-    const segmentName = segmentAccounts.get(a.id);
-    const onMyList = myTargetAccounts.has(a.id) || myTargetNames.has(a.name.toLowerCase()) || Boolean(segmentName);
-    const isKey = keyIds.has(a.id);
-    if (!onMyList && !isKey && !a.open_deals && !a.purchase_potential) continue;
-
-    const stake = 0.6 * (a.open_cases / maxCases) + 0.4 * ((a.purchase_potential || 0) / maxPotential);
-    const neglect = since === null ? 1 : Math.min(1, since / 90);
-    const score = stake + 0.5 * neglect + (onMyList ? 0.5 : 0) + (isKey ? 0.6 : 0);
-
-    const reasons = [];
-    if (isKey) reasons.push('On your Key 50');
-    if (segmentName) reasons.push(`On your ${segmentName} initiative`);
-    else if (onMyList) reasons.push('On your initiative list');
-    if (a.open_deals) reasons.push(`${a.open_deals} open deal${a.open_deals === 1 ? '' : 's'}${a.open_cases ? `, ${Math.round(a.open_cases).toLocaleString('en-US')} cases/yr in play` : ''}`);
-    if (a.purchase_potential) reasons.push(`$${Math.round(a.purchase_potential).toLocaleString('en-US')} purchase potential`);
-    reasons.push(since === null ? 'No visit on record' : `Last touch ${since} days ago`);
-
-    suggestions.push({
-      account_id: a.id, name: a.name, city: a.city, status: a.status,
-      is_key: isKey, last_touch: a.last_touch, days_since_touch: since, score: Math.round(score * 100) / 100,
-      reasons,
-    });
-  }
-  suggestions.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
-
   return {
     user: { id: user.id, name: user.name, role: user.role },
     today,
@@ -350,8 +208,6 @@ function buildToday(db, { userId, today }) {
     // This week's calls, for the phone's compact list.
     scheduled: scheduled.filter(s => s.activity_date <= week.end),
     follow_ups: { total: followUps.length, items: followUps.slice(0, LIST_LIMIT) },
-    behind_initiatives: { total: behind.length, items: behind.slice(0, LIST_LIMIT) },
-    suggested_accounts: { total: suggestions.length, items: suggestions.slice(0, LIST_LIMIT) },
   };
 }
 

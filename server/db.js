@@ -538,6 +538,12 @@ try {
   }
 } catch (e) { console.error('opportunity_products migration:', e.message); }
 
+// Add loss_reason to opportunities (e.g. 'inactivity' when a deal goes 14 days untouched)
+try {
+  const oCols = db.prepare('PRAGMA table_info(opportunities)').all().map(c => c.name);
+  if (!oCols.includes('loss_reason')) db.exec(`ALTER TABLE opportunities ADD COLUMN loss_reason TEXT`);
+} catch (e) { console.error('opportunities.loss_reason migration:', e.message); }
+
 // Add loss_reason to sales_log_products if missing
 try {
   const slpCols = db.prepare('PRAGMA table_info(sales_log_products)').all().map(c => c.name);

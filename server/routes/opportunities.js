@@ -222,7 +222,8 @@ router.put('/:id', (req, res) => {
   db.prepare(`
     UPDATE opportunities SET
       account_id = ?, contact_id = ?, title = ?, stage = ?, annual_cases = ?,
-      expected_close_date = ?, notes = ?, initiative_id = ?, updated_at = datetime('now')
+      expected_close_date = ?, notes = ?, initiative_id = ?,
+      loss_reason = CASE WHEN ? = 'lost' THEN loss_reason END, updated_at = datetime('now')
     WHERE id = ?
   `).run(
     account_id || opp.account_id,
@@ -233,6 +234,7 @@ router.put('/:id', (req, res) => {
     expected_close_date !== undefined ? expected_close_date : opp.expected_close_date,
     notes !== undefined ? notes : opp.notes,
     newInitiativeId,
+    newStage,
     req.params.id
   );
   // Deals with SKU lines always carry the SKU total, whatever was typed.
@@ -284,7 +286,7 @@ router.put('/:id/products/:productId', (req, res) => {
   const allowed = ['planning', 'in_process', 'won', 'lost'];
   if (!allowed.includes(stage)) return res.status(400).json({ error: 'Invalid stage' });
 
-  const LOSS_REASONS = ['price', 'quality', 'distribution', 'no_activity'];
+  const LOSS_REASONS = ['price', 'quality', 'distribution', 'no_activity', 'inactivity'];
   const resolvedLossReason = stage === 'lost' && LOSS_REASONS.includes(loss_reason) ? loss_reason : null;
 
   db.prepare('UPDATE opportunity_products SET stage = ?, loss_reason = ? WHERE opportunity_id = ? AND id = ?')
@@ -297,8 +299,8 @@ router.put('/:id/products/:productId', (req, res) => {
   else if (rows.some(r => r.stage === 'in_process')) derivedStage = 'in_process';
   else if (rows.length > 0 && rows.every(r => r.stage === 'lost')) derivedStage = 'lost';
 
-  db.prepare(`UPDATE opportunities SET stage = ?, updated_at = datetime('now') WHERE id = ?`)
-    .run(derivedStage, req.params.id);
+  db.prepare(`UPDATE opportunities SET stage = ?, loss_reason = CASE WHEN ? = 'lost' THEN loss_reason END, updated_at = datetime('now') WHERE id = ?`)
+    .run(derivedStage, derivedStage, req.params.id);
 
   res.json({ success: true, derivedStage });
 });

@@ -74,19 +74,12 @@ test('builds a rep home from calendar, deals and initiatives', () => {
 
   assert.deepStrictEqual(d.scheduled.map(s => s.name), ['Golden Fork']);
 
-  assert.deepStrictEqual(d.behind_initiatives.items.map(b => [b.title, b.status]), [['Kraft Heinz at Golden Fork', 'overdue']]);
-
-  // Golden Fork's deal is covered by the behind initiative, so follow-ups are the
-  // missed call and the Sysco deal that closes in a week.
-  assert.deepStrictEqual(d.follow_ups.items.map(f => f.kind), ['unlogged_call', 'deal']);
+  // Follow-ups: the missed call, then Golden Fork's overdue deal, then the Sysco deal closing in a week.
+  assert.deepStrictEqual(d.follow_ups.items.map(f => f.kind), ['unlogged_call', 'deal', 'deal']);
   assert.match(d.follow_ups.items[0].title, /Quiet Diner/);
-  assert.match(d.follow_ups.items[1].detail, /Closes in 7 days/);
-
-  // Golden Fork is scheduled today and Fresh Visit was just touched: neither is suggested.
-  // Big Hotel has open deals (cases from SKU lines when annual_cases is blank) and potential.
-  const names = d.suggested_accounts.items.map(s => s.name);
-  assert.deepStrictEqual(names, ['Big Hotel']);
-  assert.ok(d.suggested_accounts.items[0].reasons.some(r => r.includes('100 cases/yr')));
+  assert.match(d.follow_ups.items[2].detail, /Closes in 7 days/);
+  assert.strictEqual(d.behind_initiatives, undefined);
+  assert.strictEqual(d.suggested_accounts, undefined);
 });
 
 test('returns null for an unknown user', () => {
